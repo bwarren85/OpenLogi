@@ -41,6 +41,7 @@ VideoControl interface 0. Standard entities: camera terminal (unit 1), processin
 - Confirmed with `brio-xu set 10 5 01` with Options+ untouched: the picture changed to 78°, and the value held (the Options+ background agent didn't revert it).
 - Before Options+ first ran in this session the camera was at `2` (65°): the setting is stored in the camera.
 - Other changes seen once and not repeated: unit 22 selector 1 bytes 4–5 went `0x0228` → `0x025a` on the first 90 → 78 change only.
+- Pan and tilt (`CT_PANTILT_ABSOLUTE`, ±72000 arc-seconds = ±20°) are digital: they only move the picture when zoomed in (zoom 100–400 = 1–4×). The camera reads back any value written, but moves its crop only in whole degrees: 0 to 2400 gave an identical picture and 3600 moved it, at 4× about 7% of the width per degree, so about 57 pan degrees span the picture at 1× (90°). Found in Phase 3b while adding drag-to-frame; dragging steps a degree at a time.
 - At 3840 × 2160, 78° and 65° stutter: the camera crops its sensor for them and can't keep the frame rate. Every lower resolution, at 24, 30 and 60 fps, stays smooth at all three. Found in Phase 3b; MXBar notes it under the field-of-view control.
 
 ## What Options+ writes when it opens

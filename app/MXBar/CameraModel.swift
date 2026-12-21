@@ -137,7 +137,10 @@ final class CameraModel {
         for (control, target) in targets {
             guard let shown = gliding[control] else { continue }
             let gap = Double(target) - shown
-            let next = abs(gap) < 1 ? Double(target) : shown + gap * Self.glideShare
+            // Pan and tilt only move in whole degrees, so gliding them adds
+            // lag and nothing else: they go straight to their target.
+            let share = control == .pan || control == .tilt ? 1 : Self.glideShare
+            let next = abs(gap) < 1 ? Double(target) : shown + gap * share
             gliding[control] = next
             if next.rounded() != shown.rounded() {
                 values.append(ControlValue(control: control, value: Int32(next.rounded())))
