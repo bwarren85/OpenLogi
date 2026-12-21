@@ -95,7 +95,7 @@ Key facts from reading the upstream code:
 - An `NSPanel` (not a menu bar popover), opened from the menu bar and closed only by you.
 - Shows on all desktops and over full-screen apps (desktops are switched constantly with the haptic panel).
 - Remembers position and size; resizes at a locked aspect ratio; optional corner snapping.
-- Doesn't change the camera's format if another app already has the camera.
+- Doesn't change the camera's format if another app already has the camera, unless the user picks a resolution (which then applies to that app too).
 - Excluded from screen sharing (test on the current macOS; newer capture paths may ignore it).
 - Mirror and framing-grid toggles (preview only).
 - Global keyboard shortcut to toggle it, so a mouse button can trigger it through the agent's custom-shortcut action.
@@ -160,7 +160,7 @@ Key facts from reading the upstream code:
 | Upstream churn (pre-1.0, protocol bumps every release, `openlogi-core` types change) | Never edit upstream crates. Rebase on upstream regularly; bridge fixes are the only expected conflicts. |
 | TCC permissions reset on every rebuild | Phase 5 helper identity + consistent signing. Until then, use the officially installed agent. |
 | Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. macOS 26 target keeps the option open; add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
-| Preview or auto-framing capture changes the format another app gets | Never set the device format while another client holds the camera. |
+| Preview or auto-framing capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
 
 ## Decisions log (21 Dec 2026)
 

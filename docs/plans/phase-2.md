@@ -52,6 +52,7 @@ Phase 2a comes first; 2b (camera panel) and 2c (floating preview) are planned in
 - Sliders write while dragging, rate-limited, and are saved when the drag ends. Controls the camera doesn't report are hidden.
 - Preview: native AVFoundation (`AVCaptureSession` with a preview layer). Resolution and frame-rate picker from the device's formats, labelled "Preview only", saved as `camera_stream_mode`.
 - If another app is using the camera, the preview opens without touching the active format, and the picker is disabled with a note saying why.
+  - Changed after testing (21 Dec 2026): the user wants to raise the resolution other apps get, so a resolution picked in MXBar now applies even while another app uses the camera. Opening the preview still never changes it on its own. `isInUseByAnotherApplication` stays false while FaceTime streams, so the check uses CoreMediaIO's `kCMIODevicePropertyDeviceIsRunningSomewhere`.
 - Camera permission: `NSCameraUsageDescription` plus the camera entitlement under the hardened runtime. Show a clear state, with a link to System Settings, when access is denied.
 - Slow-USB-link warning shown under the picker, as upstream does.
 

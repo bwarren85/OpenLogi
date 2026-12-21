@@ -89,7 +89,7 @@ private struct PreviewSection: View {
                     Text(mode.label).tag(Optional(mode))
                 }
             }
-            .disabled(!preview.canChooseMode || preview.modes.isEmpty)
+            .disabled(preview.modes.isEmpty)
             LabeledContent("Floating preview") {
                 Button(floating.isShown ? "Hide" : "Pop Out") { floating.toggle() }
             }
@@ -98,9 +98,11 @@ private struct PreviewSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if preview.keptOtherAppsFormat {
-                    Text("Another app is using the camera, so the preview keeps that app's resolution.")
+                    Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
+                } else if preview.sharesCamera {
+                    Text("This resolution also applies to the other app using the camera.")
                 } else {
-                    Text("Changes only this preview. Video apps choose their own resolution.")
+                    Text("Apps that open the camera while the preview is showing get this resolution too.")
                 }
                 if let slow = camera.panel?.slowLink {
                     Label("The camera is on a \(slow.speed) link but supports \(slow.capable), so it offers fewer resolutions. Connect it directly or through a faster hub to see them all.",
