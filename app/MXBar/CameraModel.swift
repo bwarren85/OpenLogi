@@ -20,8 +20,12 @@ final class CameraModel {
 
     @ObservationIgnored private let bridge: Bridge
     @ObservationIgnored private let queue = DispatchQueue(label: "mxbar.camera", qos: .userInitiated)
-    @ObservationIgnored private var pendingDrags: [Control: Int32] = [:]
-    @ObservationIgnored private var dragInFlight = false
+    /// Where each moving control is headed, and the value it's gliding
+    /// through on the way.
+    @ObservationIgnored private var targets: [Control: Int32] = [:]
+    @ObservationIgnored private var gliding: [Control: Double] = [:]
+    @ObservationIgnored private var glideTimer: Timer?
+    @ObservationIgnored private var glideWriteInFlight = false
     @ObservationIgnored private var calls = 0
 
     init(bridge: Bridge) {
@@ -37,22 +41,28 @@ final class CameraModel {
     func clear() {
         panel = nil
         problem = nil
-        pendingDrags = [:]
+        stopGlide()
     }
 
     func dismissProblem() { problem = nil }
 
     /// A slider or framing gesture moved: set the camera live without saving.
-    /// Only the newest value per control is sent, batched, at most every
-    /// `dragInterval`.
+    /// The camera doesn't jump to `value`; it glides there in small, even
+    /// steps, one per frame (see `glide()`).
     func drag(_ control: Control, to value: Int32) {
-        pendingDrags[control] = value
-        if !dragInFlight { sendNextDrag() }
+        if gliding[control] == nil {
+            let current = panel?.controls.first { $0.control == control }?.current ?? value
+            gliding[control] = Double(current)
+        }
+        targets[control] = value
+        startGlide()
     }
 
     /// A slider was let go, or a discrete control changed: set and save.
     func commit(_ control: Control, _ value: Int32) {
-        pendingDrags[control] = nil
+        targets[control] = nil
+        gliding[control] = nil
+        if targets.isEmpty { stopGlide() }
         run { try $0.commitControl(control: control, value: value) }
     }
 
@@ -92,26 +102,59 @@ final class CameraModel {
         }
     }
 
-    /// The shortest gap between live writes. Each write seizes the camera's
-    /// USB device, which makes the stream stutter, so a drag sends its newest
-    /// values about 10 times a second rather than on every mouse move: fewer
-    /// hiccups, at the cost of coarser steps.
-    private static let dragInterval: TimeInterval = 0.1
+    /// The glide's tick: about one camera frame at 30 fps.
+    private static let glideTick: TimeInterval = 1.0 / 30
+    /// How much of the remaining distance each tick covers. Mouse moves come
+    /// in uneven bursts; sending them as they come makes the picture and its
+    /// settings visibly step. Covering a share of the gap per frame turns
+    /// them into small, even changes.
+    private static let glideShare = 0.35
 
-    private func sendNextDrag() {
-        guard !pendingDrags.isEmpty else {
-            dragInFlight = false
+    private func startGlide() {
+        guard glideTimer == nil else { return }
+        let timer = Timer(timeInterval: Self.glideTick, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.glide() }
+        }
+        // `.common` keeps it ticking while a slider is being dragged.
+        RunLoop.main.add(timer, forMode: .common)
+        glideTimer = timer
+    }
+
+    private func stopGlide() {
+        glideTimer?.invalidate()
+        glideTimer = nil
+        targets = [:]
+        gliding = [:]
+    }
+
+    /// One tick: move each control a share of the way to its target, and send
+    /// the ones whose value changed in one batch.
+    private func glide() {
+        // A write still on its way: skip this tick rather than queue up.
+        guard !glideWriteInFlight else { return }
+        var values: [ControlValue] = []
+        for (control, target) in targets {
+            guard let shown = gliding[control] else { continue }
+            let gap = Double(target) - shown
+            let next = abs(gap) < 1 ? Double(target) : shown + gap * Self.glideShare
+            gliding[control] = next
+            if next.rounded() != shown.rounded() {
+                values.append(ControlValue(control: control, value: Int32(next.rounded())))
+            }
+        }
+        guard !values.isEmpty else {
+            // Everything has arrived: rest until the next move.
+            glideTimer?.invalidate()
+            glideTimer = nil
             return
         }
-        let values = pendingDrags.map { ControlValue(control: $0.key, value: $0.value) }
-        pendingDrags = [:]
-        dragInFlight = true
+        glideWriteInFlight = true
         let bridge = bridge
         queue.async {
             // A live value that doesn't land is corrected by the commit.
             try? bridge.previewControls(values: values)
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragInterval) {
-                MainActor.assumeIsolated { self.sendNextDrag() }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.glideWriteInFlight = false }
             }
         }
     }
