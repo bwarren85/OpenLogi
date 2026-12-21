@@ -86,9 +86,7 @@ struct ButtonMap: View {
                 Text(state.control.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                summaryText(state)
-                    .lineLimit(state.isGesture ? 4 : 2)
-                    .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+                summaryView(state, alignment: alignment)
                     .foregroundStyle(state.hasAppOverride || buttons.app == nil ? .primary : .secondary)
                 if state.hasAppOverride, let app = buttons.app {
                     Label("Only in \(AppInfo.name(app))", systemImage: "app.badge")
@@ -151,19 +149,39 @@ struct ButtonMap: View {
         control == hovered || control == editing
     }
 
-    /// A callout's height: one more line for the app note, two more for a
-    /// gesture button's directions.
+    /// A callout's height: a line per direction for gestures and the thumb
+    /// wheel, and one more for the app note.
     private func calloutHeight(_ state: ControlState) -> CGFloat {
-        46 + (state.isGesture ? 36 : 0) + (state.hasAppOverride && buttons.app != nil ? 15 : 0)
+        let parts = summary(state)
+        let body: CGFloat = parts.contains { $0.symbol != nil } ? 26 + 17 * CGFloat(parts.count) : 46
+        return body + (state.hasAppOverride && buttons.app != nil ? 15 : 0)
     }
 
     /// What the button does, in the profile shown, shown with arrows.
-    private func summaryText(_ state: ControlState) -> Text {
-        summary(state).enumerated().reduce(Text(verbatim: "")) { text, item in
-            let (index, part) = item
-            let separator = index == 0 ? "" : "   "
-            guard let symbol = part.symbol else { return Text("\(text)\(separator)\(part.text)") }
-            return Text("\(text)\(separator)\(Image(systemName: symbol)) \(part.text)")
+    /// Directions go one to a line with their arrow in front, so a wrap
+    /// never strands an arrow beside the wrong action; anything else is one
+    /// run of text.
+    @ViewBuilder
+    private func summaryView(_ state: ControlState, alignment: HorizontalAlignment) -> some View {
+        let parts = summary(state)
+        if parts.contains(where: { $0.symbol != nil }) {
+            VStack(alignment: alignment, spacing: 1) {
+                // Each part's spoken text names its direction, so it's unique.
+                ForEach(parts, id: \.spoken) { part in
+                    Group {
+                        if let symbol = part.symbol {
+                            Text("\(Image(systemName: symbol)) \(part.text)")
+                        } else {
+                            Text(part.text)
+                        }
+                    }
+                    .lineLimit(1)
+                }
+            }
+        } else {
+            Text(parts.map(\.text).joined(separator: ", "))
+                .lineLimit(2)
+                .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
         }
     }
 
@@ -220,10 +238,6 @@ private struct SummaryPart {
 
 extension ControlState {
     var isPrimaryClick: Bool { control == .left || control == .right }
-
-    var isGesture: Bool {
-        if case .gesture = binding { true } else { false }
-    }
 
     /// The app profile shown sets its own action for this control.
     var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
