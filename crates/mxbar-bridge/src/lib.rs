@@ -25,7 +25,7 @@ use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
-pub use art::{ArtError, ControlMarker, MouseArt};
+pub use art::{ArtDevice, ArtError, ControlMarker, MouseArt};
 pub use bindings::{
     ActionChoice, BindingError, BindingSlot, BindingsPanel, ControlBinding, ControlState,
     Direction, DirectionAction, MouseControl,
