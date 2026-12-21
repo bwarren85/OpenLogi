@@ -12,7 +12,12 @@ struct MainWindow: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
-            if let selection {
+            if selection == .brio, model.isBrioConnected, let camera = model.camera {
+                CameraPanelView()
+                    .environment(camera)
+                    .environment(model.preview)
+                    .navigationTitle(DeviceID.brio.displayName)
+            } else if let selection {
                 DeviceDetail(id: selection)
             } else {
                 ContentUnavailableView("Select a device", systemImage: "sidebar.left")
@@ -97,12 +102,7 @@ private struct DeviceDetail: View {
                     LabeledContent("Status", value: "Waiting for the OpenLogi agent")
                 }
             case .brio:
-                if model.isBrioConnected {
-                    LabeledContent("Status", value: "Connected")
-                    LabeledContent("Connection", value: "USB")
-                } else {
-                    LabeledContent("Status", value: "Not connected")
-                }
+                LabeledContent("Status", value: "Not connected")
             }
         }
         .formStyle(.grouped)

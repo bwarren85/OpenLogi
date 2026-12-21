@@ -110,9 +110,9 @@ impl Bridge {
     ///
     /// # Errors
     /// See [`CameraError`].
-    pub fn set_auto(&self, auto: Auto, on: bool) -> Result<CameraPanel, CameraError> {
+    pub fn set_auto(&self, mode: Auto, on: bool) -> Result<CameraPanel, CameraError> {
         self.write(Plan {
-            autos: vec![(auto.to_camera(), on)],
+            autos: vec![(mode.to_camera(), on)],
             ..Plan::default()
         })
     }

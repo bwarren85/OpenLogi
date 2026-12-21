@@ -234,8 +234,10 @@
 				DEVELOPMENT_TEAM = 523NAPDU5L;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MXBar;
+				INFOPLIST_KEY_NSCameraUsageDescription = "MXBar shows a live preview from your MX Brio while you adjust it.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -261,8 +263,10 @@
 				DEVELOPMENT_TEAM = 523NAPDU5L;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MXBar;
+				INFOPLIST_KEY_NSCameraUsageDescription = "MXBar shows a live preview from your MX Brio while you adjust it.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -293,15 +297,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A10000000000000000000017 /* Build configuration list for PBXAggregateTarget "MXBarBridge" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				A10000000000000000000018 /* Debug */,
-				A10000000000000000000019 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		A1000000000000000000000A /* Build configuration list for PBXNativeTarget "MXBar" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -316,6 +311,15 @@
 			buildConfigurations = (
 				A10000000000000000000010 /* Debug */,
 				A10000000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000017 /* Build configuration list for PBXAggregateTarget "MXBarBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000018 /* Debug */,
+				A10000000000000000000019 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

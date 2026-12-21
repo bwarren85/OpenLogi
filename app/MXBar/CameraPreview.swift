@@ -1,0 +1,269 @@
+import AVFoundation
+import AppKit
+import Observation
+import SwiftUI
+
+/// The Brio's live preview: one capture session, shared by every preview on
+/// screen (the camera page and the floating panel), running while at least
+/// one of them is visible.
+///
+/// The camera's format is only ever chosen while no other app is using the
+/// camera. On macOS a session resets the device to its preset's format when
+/// it starts unless this process holds the device's configuration lock, so
+/// the lock is held for as long as the preview runs: with a chosen mode when
+/// the camera was free, and with the format untouched when it wasn't.
+@MainActor
+@Observable
+final class CameraPreview {
+    enum Status: Equatable {
+        /// No preview is on screen.
+        case idle
+        /// macOS hasn't asked for Camera access yet.
+        case needsAccess
+        /// Camera access was refused or is restricted.
+        case denied
+        case starting
+        case running
+        /// The Brio isn't connected.
+        case unavailable
+        case failed(String)
+    }
+
+    private(set) var status: Status = .idle
+    /// Every frame size and rate the camera offers on its current USB link.
+    private(set) var modes: [PreviewMode] = []
+    /// What the camera is streaming at.
+    private(set) var activeMode: PreviewMode?
+    /// Another app was using the camera when the preview started, so its
+    /// format was left alone.
+    private(set) var keptOtherAppsFormat = false
+
+    var mirrored: Bool {
+        didSet { UserDefaults.standard.set(mirrored, forKey: Keys.mirrored) }
+    }
+    var showsGrid: Bool {
+        didSet { UserDefaults.standard.set(showsGrid, forKey: Keys.grid) }
+    }
+
+    /// Only touched on `sessionQueue`, apart from handing it to preview
+    /// layers, which AVFoundation allows from the main thread.
+    @ObservationIgnored nonisolated(unsafe) let session = AVCaptureSession()
+    @ObservationIgnored private let sessionQueue = DispatchQueue(label: "mxbar.preview")
+    /// The device whose configuration lock the running session holds. Only
+    /// touched on `sessionQueue`.
+    @ObservationIgnored nonisolated(unsafe) private var lockedDevice: AVCaptureDevice?
+    @ObservationIgnored private var viewers = 0
+    @ObservationIgnored private var uniqueID: String?
+    @ObservationIgnored private var preferred: PreviewMode?
+
+    private enum Keys {
+        static let mirrored = "preview.mirrored"
+        static let grid = "preview.grid"
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        mirrored = defaults.object(forKey: Keys.mirrored) as? Bool ?? true
+        showsGrid = defaults.bool(forKey: Keys.grid)
+    }
+
+    /// A preview came on screen.
+    func attach() {
+        viewers += 1
+        if viewers == 1 { start() }
+    }
+
+    /// A preview left the screen.
+    func detach() {
+        viewers = max(0, viewers - 1)
+        if viewers == 0 { stop(then: .idle) }
+    }
+
+    /// The Brio appeared (with its capture id) or went away (`nil`).
+    func setCamera(_ uniqueID: String?) {
+        guard uniqueID != self.uniqueID else { return }
+        self.uniqueID = uniqueID
+        restartIfShowing()
+    }
+
+    /// The mode saved for the preview, used the next time it starts.
+    func setPreferred(_ mode: PreviewMode?) {
+        preferred = mode
+    }
+
+    /// Switch to `mode` now. Ignored while another app is using the camera.
+    func choose(_ mode: PreviewMode) {
+        guard !keptOtherAppsFormat, mode != activeMode else { return }
+        preferred = mode
+        restartIfShowing()
+    }
+
+    func requestAccess() {
+        AVCaptureDevice.requestAccess(for: .video) { _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.restartIfShowing() }
+            }
+        }
+    }
+
+    private func restartIfShowing() {
+        guard viewers > 0 else { return }
+        stop(then: .starting)
+        start()
+    }
+
+    private func start() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: break
+        case .notDetermined:
+            status = .needsAccess
+            return
+        default:
+            status = .denied
+            return
+        }
+        guard let uniqueID else {
+            status = .unavailable
+            return
+        }
+        status = .starting
+        let preferred = preferred
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let outcome = self.run(uniqueID: uniqueID, preferred: preferred)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.started(outcome) }
+            }
+        }
+    }
+
+    private func stop(then next: Status) {
+        status = next
+        let session = session
+        sessionQueue.async { [weak self] in
+            session.stopRunning()
+            session.beginConfiguration()
+            session.inputs.forEach(session.removeInput)
+            session.commitConfiguration()
+            self?.releaseLock()
+        }
+    }
+
+    nonisolated private func releaseLock() {
+        lockedDevice?.unlockForConfiguration()
+        lockedDevice = nil
+    }
+
+    private struct Outcome: Sendable {
+        var failure: Status?
+        var modes: [PreviewMode] = []
+        var active: PreviewMode?
+        var keptOtherAppsFormat = false
+    }
+
+    private func started(_ outcome: Outcome) {
+        // A stop or restart since this start was queued wins.
+        guard status == .starting, viewers > 0 else { return }
+        modes = outcome.modes
+        activeMode = outcome.active
+        keptOtherAppsFormat = outcome.keptOtherAppsFormat
+        status = outcome.failure ?? .running
+    }
+
+    /// Build and start the session. Runs on `sessionQueue`.
+    nonisolated private func run(uniqueID: String, preferred: PreviewMode?) -> Outcome {
+        guard let device = AVCaptureDevice(uniqueID: uniqueID) else {
+            return Outcome(failure: .unavailable)
+        }
+        let input: AVCaptureDeviceInput
+        do {
+            input = try AVCaptureDeviceInput(device: device)
+        } catch {
+            return Outcome(failure: .failed(error.localizedDescription))
+        }
+        var outcome = Outcome(modes: PreviewFormats.offered(by: device))
+        let otherAppHasIt = device.isInUseByAnotherApplication
+        outcome.keptOtherAppsFormat = otherAppHasIt
+
+        session.beginConfiguration()
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            return Outcome(failure: .failed("The camera couldn't be added to the preview."))
+        }
+        session.addInput(input)
+        let locked = (try? device.lockForConfiguration()) != nil
+        if locked, !otherAppHasIt,
+           let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {
+            PreviewFormats.apply(mode, to: device)
+        }
+        session.commitConfiguration()
+        session.startRunning()
+        // Held until the preview stops; see the type's documentation.
+        if locked { lockedDevice = device }
+        outcome.active = PreviewFormats.active(on: device)
+        return outcome
+    }
+}
+
+/// Reading and choosing the camera's frame sizes and rates.
+enum PreviewFormats {
+    /// The mode a preview opens at when none was picked.
+    static let fallback = PreviewMode(width: 1280, height: 720, fps: 30)
+
+    /// Every distinct size and whole frame rate the device offers, largest
+    /// and fastest first.
+    nonisolated static func offered(by device: AVCaptureDevice) -> [PreviewMode] {
+        var modes = Set<PreviewMode>()
+        for format in device.formats {
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            for range in format.videoSupportedFrameRateRanges {
+                let fps = UInt32(range.maxFrameRate.rounded())
+                guard size.width > 0, size.height > 0, fps > 0 else { continue }
+                modes.insert(PreviewMode(width: UInt32(size.width), height: UInt32(size.height), fps: fps))
+            }
+        }
+        return modes.sorted {
+            ($0.width, $0.height, $0.fps) > ($1.width, $1.height, $1.fps)
+        }
+    }
+
+    /// `preferred` if the camera offers it, else 720p at 30 fps, else the
+    /// first mode offered.
+    nonisolated static func resolve(_ preferred: PreviewMode?, among modes: [PreviewMode]) -> PreviewMode? {
+        if let preferred, modes.contains(preferred) { return preferred }
+        if modes.contains(fallback) { return fallback }
+        return modes.first
+    }
+
+    /// Set `mode` on a device this process has locked for configuration.
+    /// Uses the frame duration the format itself reports, so it can't fall
+    /// outside the format's range (which AVFoundation answers with an
+    /// exception, not an error).
+    nonisolated static func apply(_ mode: PreviewMode, to device: AVCaptureDevice) {
+        let candidates = device.formats.compactMap { format -> (AVCaptureDevice.Format, AVFrameRateRange)? in
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            guard UInt32(size.width) == mode.width, UInt32(size.height) == mode.height else { return nil }
+            guard let range = format.videoSupportedFrameRateRanges
+                .first(where: { UInt32($0.maxFrameRate.rounded()) == mode.fps }) else { return nil }
+            return (format, range)
+        }
+        // Prefer the camera's uncompressed 4:2:0 output, the cheapest to draw.
+        let chosen = candidates.first {
+            CMFormatDescriptionGetMediaSubType($0.0.formatDescription)
+                == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        } ?? candidates.first
+        guard let (format, range) = chosen else { return }
+        device.activeFormat = format
+        device.activeVideoMinFrameDuration = range.minFrameDuration
+        device.activeVideoMaxFrameDuration = range.minFrameDuration
+    }
+
+    /// The size and rate the device is streaming at.
+    nonisolated static func active(on device: AVCaptureDevice) -> PreviewMode? {
+        let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+        let duration = device.activeVideoMinFrameDuration
+        guard size.width > 0, size.height > 0, duration.isValid, duration.seconds > 0 else { return nil }
+        return PreviewMode(width: UInt32(size.width), height: UInt32(size.height),
+                           fps: UInt32((1 / duration.seconds).rounded()))
+    }
+}

@@ -9,7 +9,7 @@ struct MXBarApp: App {
             MainWindow()
                 .environment(model)
         }
-        .defaultSize(width: 720, height: 460)
+        .defaultSize(width: 1100, height: 760)
 
         MenuBarExtra("MXBar", systemImage: "computermouse") {
             MenuBarContent()
