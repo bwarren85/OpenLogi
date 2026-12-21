@@ -86,3 +86,6 @@ node_modules/
 
 # Lake build output and the Mathlib checkout.
 /proofs/.lake/
+
+# Brainstorming mockups (local only)
+.superpowers/
