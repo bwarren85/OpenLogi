@@ -9,23 +9,25 @@ use openlogi_core::device::{
 };
 use openlogi_core::hid::route::is_receiver_pid;
 
-/// Firmware codename and per-transport PID of the MX Master 4 (fixture
-/// `mx-master-4-001`).
+/// The MX Master 4. The "for Mac" edition reports its own codename but the
+/// same wireless PID (read from the real mouse; the plain one is upstream's
+/// `mx-master-4-001` fixture).
 const MASTER_4: Model = Model {
-    codename: "MX Master 4",
+    codenames: &["MX Master 4 for Mac", "MX Master 4"],
     pid: 0xb042,
 };
 
-/// Firmware codename and BTLE PID of the MX Anywhere 3S (fixture
-/// `mx-anywhere-3s-001`).
+/// The MX Anywhere 3S: codename and BTLE PID from upstream's
+/// `mx-anywhere-3s-001` fixture.
 const ANYWHERE_3S: Model = Model {
-    codename: "MX Anywhere 3S",
+    codenames: &["MX Anywhere 3S"],
     pid: 0xb037,
 };
 
 /// How one supported mouse is recognized in the inventory.
 struct Model {
-    codename: &'static str,
+    /// Firmware codenames, the first used as the name when none is reported.
+    codenames: &'static [&'static str],
     pid: u16,
 }
 
@@ -34,7 +36,10 @@ impl Model {
     /// reported one. An offline Bolt slot may carry only its wireless PID.
     fn matches(&self, device: &PairedDevice) -> bool {
         if let Some(codename) = &device.codename {
-            return codename.eq_ignore_ascii_case(self.codename);
+            return self
+                .codenames
+                .iter()
+                .any(|known| codename.eq_ignore_ascii_case(known));
         }
         let model_pids = device.model_info.iter().flat_map(|info| info.model_ids);
         device
@@ -142,7 +147,7 @@ fn mouse(device: &PairedDevice, transport: Transport, model: &Model) -> Mouse {
         name: device
             .codename
             .clone()
-            .unwrap_or_else(|| model.codename.to_owned()),
+            .unwrap_or_else(|| model.codenames[0].to_owned()),
         transport,
         online: device.online,
         battery: device.battery.as_ref().map(battery),
@@ -252,6 +257,19 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_edition_of_the_master_4_is_recognized() {
+        let inventory = [entry(
+            BOLT_RECEIVER,
+            vec![device(Some("MX Master 4 for Mac"), Some(0xb042), true)],
+        )];
+
+        let master = mice(&inventory).master.expect("MX Master 4 for Mac");
+
+        assert_eq!(master.name, "MX Master 4 for Mac");
+        assert!(master.online);
+    }
+
+    #[test]
     fn other_devices_are_ignored() {
         let inventory = [entry(
             BOLT_RECEIVER,
@@ -273,7 +291,7 @@ mod tests {
 
         let master = mice(&inventory).master.expect("matched by wpid");
 
-        assert_eq!(master.name, "MX Master 4");
+        assert_eq!(master.name, "MX Master 4 for Mac");
         assert!(!master.online);
         assert_eq!(master.battery, None);
     }
