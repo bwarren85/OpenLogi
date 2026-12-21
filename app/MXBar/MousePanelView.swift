@@ -288,6 +288,9 @@ private struct SmartShiftRows: View {
                 format: { String(format: "%.1f turns/s", $0 / 4) },
                 commit: { threshold in
                     write { $0.threshold = UInt8(threshold.rounded()) }
+                },
+                reset: setting.threshold == setting.thresholdDefault ? nil : {
+                    write { $0.threshold = setting.thresholdDefault }
                 })
             .disabled(!setting.smart)
             if let torque = setting.torque {
