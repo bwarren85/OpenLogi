@@ -3,11 +3,11 @@ import Foundation
 extension ConnectionState {
     var summary: String {
         switch self {
-        case .connecting: "Connecting to the OpenLogi agent…"
-        case .connected: "Connected to the OpenLogi agent"
-        case .agentNotRunning: "The OpenLogi agent isn't running."
-        case .agentOutdated: "The OpenLogi agent is older than MXBar."
-        case .appOutdated: "MXBar is older than the OpenLogi agent."
+        case .connecting: "Connecting to MXBar Agent…"
+        case .connected: "Connected to MXBar Agent"
+        case .agentNotRunning: "MXBar Agent isn't running."
+        case .agentOutdated: "MXBar Agent is older than MXBar."
+        case .appOutdated: "MXBar is older than MXBar Agent."
         case .failed(let message): message
         }
     }
@@ -16,9 +16,8 @@ extension ConnectionState {
     var recovery: String? {
         switch self {
         case .connecting, .connected: nil
-        case .agentNotRunning: "Open OpenLogi to start it. MXBar connects on its own."
-        case .agentOutdated: "Update OpenLogi so both speak the same protocol."
-        case .appOutdated: "Rebuild MXBar against the current upstream."
+        case .agentNotRunning: "It normally starts on its own. If this stays, log out and back in."
+        case .agentOutdated, .appOutdated: "Run scripts/install.sh to update both."
         case .failed: "MXBar keeps retrying."
         }
     }
