@@ -5208,10 +5208,16 @@ dependencies = [
 name = "mxbar-bridge"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "backon",
+ "clap",
+ "objc2-core-foundation",
+ "objc2-io-kit",
  "openlogi-camera",
  "openlogi-core",
  "openlogi-ipc",
+ "serde",
+ "serde_json",
  "thiserror 2.0.18",
  "tokio",
  "uniffi",
