@@ -481,8 +481,14 @@ struct StatusDot: View {
 
     var body: some View {
         Circle()
-            .fill(isLive ? AnyShapeStyle(.red) : isPresent ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+            .fill(fill)
             .frame(width: 7, height: 7)
             .animation(.easeOut(duration: 0.2), value: isLive)
+    }
+
+    private var fill: AnyShapeStyle {
+        if isLive { return AnyShapeStyle(.red) }
+        if isPresent { return AnyShapeStyle(.green) }
+        return AnyShapeStyle(.tertiary)
     }
 }

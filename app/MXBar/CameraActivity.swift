@@ -21,7 +21,7 @@ enum CameraActivity {
         return isRunningSomewhere(uniqueID: uniqueID)
     }
 
-    nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
+    private nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
         guard let device = deviceID(forUID: uniqueID) else { return false }
         return isRunningSomewhere(device)
     }
@@ -56,7 +56,7 @@ enum CameraActivity {
             == kCMIOHardwareNoError
     }
 
-    nonisolated static func globalAddress(_ selector: Int) -> CMIOObjectPropertyAddress {
+    private nonisolated static func globalAddress(_ selector: Int) -> CMIOObjectPropertyAddress {
         CMIOObjectPropertyAddress(
             mSelector: CMIOObjectPropertySelector(selector),
             mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
