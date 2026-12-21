@@ -1,0 +1,48 @@
+#!/bin/sh
+# Builds mxbar-bridge for both Mac architectures and packages it for Xcode:
+#   app/Frameworks/MXBarBridge.xcframework  static library + C header + modulemap
+#   app/MXBar/Generated/mxbar_bridge.swift  UniFFI Swift bindings
+# Xcode runs this as a pre-build phase; it can also be run by hand.
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+
+# Xcode runs build phases with a minimal PATH and its own SDK settings.
+export PATH="$HOME/.cargo/bin:$PATH"
+unset SDKROOT
+export MACOSX_DEPLOYMENT_TARGET=26.0
+
+TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
+LIB=libmxbar_bridge.a
+OUT="$ROOT/target/mxbar-bridge"
+FRAMEWORK="$ROOT/app/Frameworks/MXBarBridge.xcframework"
+GENERATED="$ROOT/app/MXBar/Generated"
+
+for target in $TARGETS; do
+    cargo build -p mxbar-bridge --lib --release --target "$target"
+done
+
+rm -rf "$OUT"
+mkdir -p "$OUT/universal" "$OUT/headers" "$OUT/swift"
+lipo -create $(for t in $TARGETS; do echo "target/$t/release/$LIB"; done) \
+    -output "$OUT/universal/$LIB"
+
+# The frameworks the Rust crates link against (from `--print native-static-libs`),
+# so Swift picks them up through the modulemap with no extra Xcode settings.
+BINDGEN="cargo run -q -p mxbar-bridge --features bindgen --bin uniffi-bindgen-swift --"
+$BINDGEN "$OUT/universal/$LIB" "$OUT/headers" --headers --modulemap --xcframework \
+    --module-name mxbar_bridgeFFI --modulemap-filename module.modulemap \
+    --link-frameworks CoreFoundation --link-frameworks Foundation \
+    --link-frameworks IOKit --link-frameworks AVFoundation \
+    --link-frameworks CoreMedia --link-frameworks CoreVideo
+$BINDGEN "$OUT/universal/$LIB" "$OUT/swift" --swift-sources
+
+rm -rf "$FRAMEWORK"
+xcodebuild -create-xcframework \
+    -library "$OUT/universal/$LIB" -headers "$OUT/headers" \
+    -output "$FRAMEWORK" >/dev/null
+
+mkdir -p "$GENERATED"
+cp "$OUT"/swift/*.swift "$GENERATED/"
+echo "mxbar-bridge: $FRAMEWORK"
