@@ -84,9 +84,15 @@ private struct PreviewSection: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 6))
                 .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
-            Picker("Preview resolution", selection: modeSelection) {
-                ForEach(preview.modes, id: \.self) { mode in
-                    Text(mode.label).tag(Optional(mode))
+            Picker("Resolution", selection: sizeSelection) {
+                ForEach(sizes, id: \.self) { size in
+                    Text(size.label).tag(Optional(size))
+                }
+            }
+            .disabled(preview.modes.isEmpty)
+            Picker("Frame rate", selection: rateSelection) {
+                ForEach(rates, id: \.self) { fps in
+                    Text("\(fps) fps").tag(Optional(fps))
                 }
             }
             .disabled(preview.modes.isEmpty)
@@ -119,14 +125,56 @@ private struct PreviewSection: View {
         return CGFloat(mode.width) / CGFloat(mode.height)
     }
 
-    private var modeSelection: Binding<PreviewMode?> {
-        Binding {
-            preview.activeMode
-        } set: { mode in
-            guard let mode else { return }
-            preview.choose(mode)
-            camera.setPreviewMode(mode)
+    private var active: PreviewMode? { preview.activeMode }
+
+    /// The short list of sizes the camera offers, plus the one it's streaming
+    /// at if another app chose something else.
+    private var sizes: [FrameSize] {
+        var sizes = FrameSize.offered.filter { size in preview.modes.contains { size.matches($0) } }
+        if let active, !sizes.contains(where: { $0.matches(active) }) {
+            sizes.append(FrameSize(width: active.width, height: active.height))
         }
+        return sizes
+    }
+
+    /// The short list of rates the current size offers, plus the active one.
+    private var rates: [UInt32] {
+        guard let active else { return [] }
+        var rates = FrameSize.rates.filter { fps in
+            preview.modes.contains { $0.width == active.width && $0.height == active.height && $0.fps == fps }
+        }
+        if !rates.contains(active.fps) { rates.append(active.fps) }
+        return rates.sorted()
+    }
+
+    private var sizeSelection: Binding<FrameSize?> {
+        Binding {
+            active.map { FrameSize(width: $0.width, height: $0.height) }
+        } set: { size in
+            guard let size else { return }
+            // Keep the frame rate if the new size has it, else the fastest
+            // listed rate it does have.
+            let offered = preview.modes.filter(size.matches)
+            let fps = active.map(\.fps).flatMap { fps in offered.first { $0.fps == fps }?.fps }
+                ?? FrameSize.rates.reversed().first { fps in offered.contains { $0.fps == fps } }
+                ?? offered.first?.fps
+            guard let fps else { return }
+            choose(PreviewMode(width: size.width, height: size.height, fps: fps))
+        }
+    }
+
+    private var rateSelection: Binding<UInt32?> {
+        Binding {
+            active?.fps
+        } set: { fps in
+            guard let fps, let active else { return }
+            choose(PreviewMode(width: active.width, height: active.height, fps: fps))
+        }
+    }
+
+    private func choose(_ mode: PreviewMode) {
+        preview.choose(mode)
+        camera.setPreviewMode(mode)
     }
 }
 
@@ -434,8 +482,32 @@ extension Auto {
     }
 }
 
-extension PreviewMode {
-    var label: String { "\(width) × \(height) · \(fps) fps" }
+/// A frame size in the resolution picker.
+private struct FrameSize: Hashable {
+    let width: UInt32
+    let height: UInt32
+
+    /// The sizes worth offering; the camera has many smaller ones.
+    static let offered = [
+        FrameSize(width: 3840, height: 2160),
+        FrameSize(width: 2560, height: 1440),
+        FrameSize(width: 1920, height: 1080),
+        FrameSize(width: 1280, height: 720),
+    ]
+    /// The frame rates worth offering.
+    static let rates: [UInt32] = [24, 30, 60]
+
+    func matches(_ mode: PreviewMode) -> Bool { mode.width == width && mode.height == height }
+
+    var label: String {
+        switch (width, height) {
+        case (3840, 2160): "4K (3840 × 2160)"
+        case (2560, 1440): "1440p (2560 × 1440)"
+        case (1920, 1080): "1080p (1920 × 1080)"
+        case (1280, 720): "720p (1280 × 720)"
+        default: "\(width) × \(height)"
+        }
+    }
 }
 
 extension Control {
