@@ -112,6 +112,16 @@ Key facts from reading the upstream code:
 
 **Done when:** every setting round-trips (write → agent confirms → UI shows the read-back value).
 
+## Phase 3b: UI pass (added 21 Dec 2026)
+
+- Start with an Impeccable critique of the current screens: menu bar menu, mouse pages, camera page, floating preview, Settings.
+- Move past plain settings forms while keeping native controls (switches, sliders, pickers): a header for each device (picture, name, connection, battery), grouped sections that read as cards, and a preview-led camera page.
+- Menu bar menu as a glanceable panel: batteries, camera profile, preview toggle.
+- Device pictures: SF Symbols or our own drawings by default. Logitech product images only if Logitech's terms allow it, kept out of the public repo (see the decisions log).
+- Sets the visual style Phase 4's mouse layouts build on.
+
+**Done when:** the user signs off the look on every screen.
+
 ## Phase 4: remapping + per-app profiles
 
 - Hard-coded SwiftUI layouts, one per mouse (no generic geometry):
@@ -173,3 +183,4 @@ Key facts from reading the upstream code:
 - Preview resolution picker kept. Since Phase 2 a picked resolution also applies to other apps using the camera, at the user's request; MXBar never changes it on its own.
 - Auto-framing built in-house with Vision, with user-set head position.
 - No Apple Developer Program for now: sign with the free Personal Team certificate. Notarisation moves to the backlog until a work Mac needs it.
+- The GitHub fork is public, so anything committed is published. Logitech product images, if used, live in a git-ignored local folder that the build picks up when present, with SF Symbols as the fallback.
