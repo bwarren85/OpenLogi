@@ -198,6 +198,15 @@ impl UsbInterface {
         (unsafe { get(self.this(), &raw mut product) } == SUCCESS).then_some(product)
     }
 
+    /// Open the device for control transfers without ever seizing it, so a
+    /// video stream another app is running carries on. `None` if macOS
+    /// refuses the shared open.
+    pub(super) fn open_shared(self) -> Option<OpenDevice> {
+        let open = self.vtable().USBDeviceOpen?;
+        // SAFETY: as `vendor_id`; takes no out-parameter.
+        (unsafe { open(self.this()) } == SUCCESS).then(|| OpenDevice(self))
+    }
+
     /// Open the device for control transfers: shared first, which leaves the
     /// video driver alone, then seized if the shared open is refused.
     pub(super) fn open(self) -> Option<OpenDevice> {
