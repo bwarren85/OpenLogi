@@ -42,17 +42,19 @@ if ! build; then
 fi
 
 # Waits up to 5 seconds for no process to match the pgrep arguments given.
+# Wait up to 5 seconds for nothing to match; fails if something still does.
 wait_for_exit() {
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         pgrep -q "$@" || return 0
         sleep 0.5
     done
+    ! pgrep -q "$@"
 }
 
 if pgrep -xq MXBar; then
     echo "Quitting MXBar…"
     osascript -e "tell application id \"$APP_ID\" to quit" >/dev/null 2>&1 || true
-    wait_for_exit -x MXBar
+    wait_for_exit -x MXBar || { echo "MXBar didn't quit. Quit it and run this again."; exit 1; }
 fi
 
 # Stop the agent, however it was started: after a permission grant it
@@ -61,7 +63,10 @@ AGENT_EXE="MXBar Agent.app/Contents/MacOS/openlogi-agent"
 if pgrep -fq "$AGENT_EXE"; then
     echo "Stopping MXBar Agent…"
     pkill -f "$AGENT_EXE" || true
-    wait_for_exit -f "$AGENT_EXE"
+    if ! wait_for_exit -f "$AGENT_EXE"; then
+        pkill -9 -f "$AGENT_EXE" || true
+        wait_for_exit -f "$AGENT_EXE" || { echo "MXBar Agent didn't stop."; exit 1; }
+    fi
 fi
 
 echo "Installing to ${DEST}…"
