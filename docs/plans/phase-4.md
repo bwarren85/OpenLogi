@@ -26,7 +26,7 @@ Saved to `docs/plans/phase-4.md` before any code. The agent already runs remaps 
 - Test: switching apps switches the actions, with the real agent.
 
 ## 6. Menu bar and finish
-- The panel already has both mice's batteries, camera profiles and the preview. The auto-framing toggle comes with Phase 6.
+- The panel already has both mice's batteries, camera profiles and the preview. The auto-framing toggle comes with Phase 5.
 - Mock agent with the two recorded mouse profiles for UI work; your hardware checks for the real mapping. Impeccable review, code-simplifier, builds, checkpoint.
 
 ## Commits
