@@ -364,7 +364,7 @@ private struct ControlRow: View {
             let automatic = gatedBy.flatMap { auto in panel.autos.first { $0.auto == auto }?.on } ?? false
             switch control {
             case .lowLightCompensation where info.min == 0 && info.max == 1:
-                SwitchRow(info: info)
+                ControlSwitchRow(info: info)
             case .powerLineFrequency:
                 ChoiceRow(info: info)
             default:
@@ -374,7 +374,7 @@ private struct ControlRow: View {
     }
 }
 
-private struct SwitchRow: View {
+private struct ControlSwitchRow: View {
     @Environment(CameraModel.self) private var camera
     let info: ControlInfo
 
