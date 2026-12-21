@@ -52,7 +52,7 @@ struct MenuBarContent: View {
 
     /// The mice that are online right now.
     private var connectedMice: [DeviceID] {
-        [DeviceID.master, .anywhere].filter { model.mouse($0)?.online == true }
+        DeviceID.shown.filter { $0 != .brio && model.mouse($0)?.online == true }
     }
 
     /// Open the main window, at `device` when one is given.

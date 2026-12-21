@@ -30,7 +30,7 @@ final class DeviceImages {
 
     /// Load every device's render, mice in the default colour.
     func loadAll() {
-        for id in DeviceID.allCases { load(id) }
+        for id in DeviceID.shown { load(id) }
     }
 
     /// A mouse was seen and can report its colour: load its render again,

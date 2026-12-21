@@ -7,6 +7,11 @@ enum DeviceID: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// The devices the app shows, in order. The MX Anywhere 3S is left out
+    /// until it's needed on a work MacBook (2027): its support is all still
+    /// here, so adding `.anywhere` back is the whole change.
+    static let shown: [DeviceID] = [.master, .brio]
+
     var displayName: String {
         switch self {
         case .master: "MX Master 4"
@@ -40,6 +45,7 @@ final class AgentModel {
     private static var launchPage: DeviceID? {
         #if DEBUG
         ProcessInfo.processInfo.environment["MXBAR_OPEN"].flatMap(DeviceID.init(rawValue:))
+            .flatMap { DeviceID.shown.contains($0) ? $0 : nil }
         #else
         nil
         #endif

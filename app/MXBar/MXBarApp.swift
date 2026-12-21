@@ -22,7 +22,7 @@ struct MXBarApp: App {
             CommandGroup(before: .sidebar) {
                 Button("All Devices") { model.selection = nil }
                     .keyboardShortcut("0", modifiers: .command)
-                ForEach(Array(DeviceID.allCases.enumerated()), id: \.element) { index, id in
+                ForEach(Array(DeviceID.shown.enumerated()), id: \.element) { index, id in
                     Button(id.displayName) { model.selection = id }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
