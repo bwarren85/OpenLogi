@@ -30,8 +30,8 @@ fn each_mouse_lists_its_own_controls() {
     let config = Config::default();
     let master = panel(&config, KEY, MouseId::Master, None);
     let anywhere = panel(&config, KEY, MouseId::Anywhere, None);
-    assert_eq!(master.controls.len(), 9);
-    assert_eq!(anywhere.controls.len(), 6);
+    assert_eq!(master.controls.len(), 7);
+    assert_eq!(anywhere.controls.len(), 4);
     assert!(anywhere.controls.iter().all(|state| !matches!(
         state.control,
         MouseControl::ThumbWheel | MouseControl::GestureButton | MouseControl::HapticPanel
@@ -142,32 +142,21 @@ fn a_hold_action_pairs_with_the_tap_and_do_nothing_removes_it() {
 }
 
 #[test]
-fn the_primary_clicks_and_thumb_wheel_refuse_holds() {
+fn the_thumb_wheel_takes_neither_presses_nor_holds() {
     let mut config = Config::default();
-    for control in [MouseControl::Left, MouseControl::Right] {
+    for slot in [BindingSlot::Tap, BindingSlot::Hold] {
         assert_eq!(
             set_action(
                 &mut config,
                 KEY,
                 None,
-                control,
-                BindingSlot::Hold,
+                MouseControl::ThumbWheel,
+                slot,
                 Action::Copy
             ),
             Err(EditRefused::NoSuchSlot)
         );
     }
-    assert_eq!(
-        set_action(
-            &mut config,
-            KEY,
-            None,
-            MouseControl::ThumbWheel,
-            BindingSlot::Tap,
-            Action::Copy
-        ),
-        Err(EditRefused::NoSuchSlot)
-    );
 }
 
 #[test]

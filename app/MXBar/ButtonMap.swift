@@ -17,16 +17,13 @@ struct ButtonMap: View {
     private static let calloutWidth: CGFloat = 170
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let art = buttons.art, let image = NSImage(contentsOfFile: art.imagePath) {
-                picture(art: art, image: image)
-            } else if buttons.artUnavailable {
-                calloutList(panel.controls.filter { !$0.isPrimaryClick })
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 200)
-            }
-            primaryClicks
+        if let art = buttons.art, let image = NSImage(contentsOfFile: art.imagePath) {
+            picture(art: art, image: image)
+        } else if buttons.artUnavailable {
+            calloutList(panel.controls)
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 200)
         }
     }
 
@@ -119,18 +116,6 @@ struct ButtonMap: View {
         }
         .accessibilityLabel("\(state.control.label): \(summary(state).map(\.spoken).joined(separator: ", "))")
         .accessibilityHint("Choose what it does")
-    }
-
-    /// Left and right click have no marker on the side render, so they sit
-    /// under it: left click on the left, right click on the right.
-    private var primaryClicks: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ForEach(panel.controls.filter(\.isPrimaryClick), id: \.control) { state in
-                let alignment: HorizontalAlignment = state.control == .left ? .leading : .trailing
-                callout(state, alignment: alignment)
-                    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
-            }
-        }
     }
 
     /// Used when no render is available.
@@ -237,8 +222,6 @@ private struct SummaryPart {
 }
 
 extension ControlState {
-    var isPrimaryClick: Bool { control == .left || control == .right }
-
     /// The app profile shown sets its own action for this control.
     var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
 }

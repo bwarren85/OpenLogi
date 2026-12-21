@@ -172,8 +172,6 @@ extension BindingError {
 extension MouseControl {
     var label: String {
         switch self {
-        case .left: "Left button"
-        case .right: "Right button"
         case .middle: "Middle button"
         case .back: "Back"
         case .forward: "Forward"
