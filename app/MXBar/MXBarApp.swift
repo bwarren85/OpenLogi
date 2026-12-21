@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct MXBarApp: App {
+    static let mainWindowID = "main"
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AgentModel
     @State private var floating: FloatingPreview
@@ -17,15 +19,15 @@ struct MXBarApp: App {
     }
 
     var body: some Scene {
-        Window("MXBar", id: "main") {
+        Window("MXBar", id: Self.mainWindowID) {
             MainWindow()
                 .environment(model)
                 .environment(floating)
         }
         .defaultSize(width: 1280, height: 820)
-        // The app delegate decides whether it opens (not at login), so
-        // SwiftUI neither opens nor restores it on its own.
-        .defaultLaunchBehavior(.suppressed)
+        // Opens at launch and when MXBar is opened again; the app delegate
+        // closes it after a login launch. Never restored.
+        .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
         .commands {
             CommandGroup(before: .sidebar) {
@@ -45,7 +47,7 @@ struct MXBarApp: App {
                 .environment(floating)
                 .environment(loginItems)
         } label: {
-            MenuBarLabel(window: appDelegate.window)
+            Image(nsImage: MenuBarIcon.image)
         }
         .menuBarExtraStyle(.window)
 

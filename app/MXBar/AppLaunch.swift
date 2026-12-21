@@ -1,35 +1,22 @@
 import AppKit
-import Observation
 import SwiftUI
 
-/// Whether the main window should open, decided once MXBar has launched:
-/// not when macOS opened MXBar at login (menu bar only), otherwise yes.
-/// Asking again (opening MXBar while it runs) sets it once more.
+/// Closes the main window when macOS opened MXBar at login, so a login shows
+/// only the menu bar icon. Otherwise SwiftUI opens the window itself: at
+/// launch, and when MXBar is opened again while it runs
+/// (`defaultLaunchBehavior(.presented)`). MXBar is a menu bar app from launch
+/// (`LSUIElement`); it joins the Dock only while the window is open.
 @MainActor
-@Observable
-final class WindowRequest {
-    /// The main window has been asked for and not opened yet.
-    var isPending = false
-}
-
-/// Opens the main window at launch unless the launch was a login. MXBar is
-/// a menu bar app from launch (`LSUIElement`, as menu bar managers expect);
-/// it joins the Dock only while the main window is open (`showsInDock`).
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    @MainActor let window = WindowRequest()
-
     func applicationDidFinishLaunching(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            window.isPending = !Self.launchedAtLogin
+        guard Self.launchedAtLogin else { return }
+        // SwiftUI creates the window during launch; close it once it exists.
+        DispatchQueue.main.async {
+            for window in NSApplication.shared.windows
+            where window.identifier?.rawValue.hasPrefix(MXBarApp.mainWindowID) == true {
+                window.close()
+            }
         }
-    }
-
-    /// Opening MXBar again (Finder, Spotlight) while it runs shows the window.
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows {
-            MainActor.assumeIsolated { window.isPending = true }
-        }
-        return true
     }
 
     /// Whether macOS opened MXBar as a login item: the open-application
@@ -43,23 +30,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The menu bar icon. It's always on screen, so it's what opens the main
-/// window when one is asked for.
-struct MenuBarLabel: View {
-    @Environment(\.openWindow) private var openWindow
-    let window: WindowRequest
-
-    var body: some View {
-        // MXBar's "Pair" mark: the mouse and the camera.
-        Image("MenuBarIcon")
-            .accessibilityLabel("MXBar")
-            .onChange(of: window.isPending, initial: true) { _, pending in
-                guard pending else { return }
-                window.isPending = false
-                openWindow(id: "main")
-                NSApplication.shared.activate()
-            }
-    }
+/// MXBar's "Pair" mark (the mouse and the camera) for the menu bar: a plain
+/// template image, made once. A bare image label, with nothing attached, is
+/// what menu bar managers such as Thaw can move and hide.
+@MainActor
+enum MenuBarIcon {
+    static let image: NSImage = {
+        let image = NSImage(named: "MenuBarIcon")?.copy() as? NSImage ?? NSImage()
+        image.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true
+        image.accessibilityDescription = "MXBar"
+        return image
+    }()
 }
 
 extension View {
