@@ -6,9 +6,33 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		A10000000000000000000014 /* MXBarBridge */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = A10000000000000000000017 /* Build configuration list for PBXAggregateTarget "MXBarBridge" */;
+			buildPhases = (
+				A1000000000000000000000B /* Build Rust bridge */,
+			);
+			dependencies = (
+			);
+			name = MXBarBridge;
+			productName = MXBarBridge;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* MXBarBridge.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MXBarBridge.xcframework */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000015 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000000E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000014;
+			remoteInfo = MXBarBridge;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* MXBarBridge.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = MXBarBridge.xcframework; sourceTree = "<group>"; };
@@ -16,7 +40,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A10000000000000000000004 /* MXBar */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MXBar; sourceTree = "<group>"; };
+		A10000000000000000000004 /* MXBar */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MXBar;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,7 +91,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1000000000000000000000A /* Build configuration list for PBXNativeTarget "MXBar" */;
 			buildPhases = (
-				A1000000000000000000000B /* Build Rust bridge */,
 				A1000000000000000000000C /* Sources */,
 				A10000000000000000000005 /* Frameworks */,
 				A1000000000000000000000D /* Resources */,
@@ -71,6 +98,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000016 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000004 /* MXBar */,
@@ -105,6 +133,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000009 /* MXBar */,
+				A10000000000000000000014 /* MXBarBridge */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +180,14 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		A10000000000000000000016 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000014 /* MXBarBridge */;
+			targetProxy = A10000000000000000000015 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -190,10 +227,11 @@
 		A10000000000000000000012 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 523NAPDU5L;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -216,10 +254,11 @@
 		A10000000000000000000013 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 523NAPDU5L;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -239,9 +278,30 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		A10000000000000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A10000000000000000000017 /* Build configuration list for PBXAggregateTarget "MXBarBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000018 /* Debug */,
+				A10000000000000000000019 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		A1000000000000000000000A /* Build configuration list for PBXNativeTarget "MXBar" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
