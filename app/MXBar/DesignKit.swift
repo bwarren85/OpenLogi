@@ -33,6 +33,8 @@ struct DeviceTile: View {
 /// A battery's charge as a small bar plus its percentage, coloured by level.
 struct BatteryMeter: View {
     let battery: Battery
+    /// The bar's length.
+    var width: CGFloat = 26
 
     var body: some View {
         HStack(spacing: 6) {
@@ -43,9 +45,9 @@ struct BatteryMeter: View {
                 Capsule().fill(.fill.tertiary)
                 Capsule()
                     .fill(battery.tint)
-                    .frame(width: max(4, 26 * battery.fraction))
+                    .frame(width: max(4, width * battery.fraction))
             }
-            .frame(width: 26, height: 10)
+            .frame(width: width, height: width * 0.38)
             .overlay {
                 if battery.power == .charging {
                     Image(systemName: "bolt.fill")
@@ -55,7 +57,6 @@ struct BatteryMeter: View {
                 }
             }
         }
-        .font(.callout)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")
         .accessibilityValue(battery.label)
@@ -163,5 +164,176 @@ struct FlowLayout: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+// MARK: Pages
+
+/// A group of settings: a symbol and title, rows split by hairlines, and an
+/// optional note under them.
+struct SettingsCard<Content: View>: View {
+    let title: String
+    let systemImage: String
+    var note: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .labelStyle(CardTitleLabelStyle())
+                .padding(.bottom, 4)
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id {
+                        Divider()
+                    }
+                    row.padding(.vertical, 6)
+                }
+            }
+            if let note {
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14)
+    }
+}
+
+private struct CardTitleLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+            configuration.title
+        }
+    }
+}
+
+/// A row: its name on the leading side, the control on the trailing side.
+struct SettingRow<Control: View>: View {
+    let title: String
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(title)
+            Spacer(minLength: 12)
+            control
+        }
+        .frame(minHeight: 22)
+    }
+}
+
+/// A row with a switch.
+struct SwitchRow: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        SettingRow(title: title) {
+            Toggle(title, isOn: $isOn)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+        }
+    }
+}
+
+/// The top of a device's page: its tile, name, state and battery.
+struct DeviceHeader: View {
+    let id: DeviceID
+    let isPresent: Bool
+    let status: String
+    var battery: Battery?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            DeviceTile(id: id, size: 52, isPresent: isPresent)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(id.displayName)
+                    .font(.title2.weight(.semibold))
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(isPresent ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+                        .frame(width: 7, height: 7)
+                    Text(status)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 12)
+            if let battery {
+                BatteryMeter(battery: battery, width: 34)
+                    .font(.title3)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Why a page has nothing to show yet, and what to do about it.
+struct NoticeCard: View {
+    let title: String
+    let message: String
+    let systemImage: String
+    var tint: Color = .secondary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(message)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A device page: header, then content, in a scrolling column of readable width.
+struct DevicePage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                content
+            }
+            .padding(24)
+            .frame(maxWidth: 1040)
+            .frame(maxWidth: .infinity)
+        }
+        .toolbar(removing: .title)
+    }
+}
+
+/// Something went wrong, with a way to dismiss it.
+struct ProblemBanner: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+                .frame(width: 20)
+            Text(message)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Dismiss", action: dismiss)
+                .controlSize(.small)
+        }
+        .card(padding: 14)
     }
 }
