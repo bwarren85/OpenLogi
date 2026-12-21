@@ -47,17 +47,24 @@ private struct DeviceView: View {
 private struct HomeView: View {
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 20)], spacing: 20) {
-                ForEach(DeviceID.shown) { id in
-                    DeviceCard(id: id)
-                }
+            // Side by side and centred, or stacked when the window is too
+            // narrow for a row.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { cards }
+                VStack(spacing: 20) { cards }
             }
             .padding(32)
-            .frame(maxWidth: 1080)
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center)
         .navigationTitle("Devices")
+    }
+
+    private var cards: some View {
+        ForEach(DeviceID.shown) { id in
+            DeviceCard(id: id)
+                .frame(width: 300)
+        }
     }
 }
 
