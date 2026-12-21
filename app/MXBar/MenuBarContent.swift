@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The menu bar panel: both mice at a glance, the Brio with its profile and
-/// field of view, and the floating preview one click away.
+/// The menu bar panel: the connected mice at a glance, the Brio with its
+/// profile and field of view, and the floating preview one click away.
+/// Devices that aren't connected are left out.
 struct MenuBarContent: View {
     @Environment(AgentModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -13,12 +14,23 @@ struct MenuBarContent: View {
             if !model.connection.isConnected {
                 AgentNotice(state: model.connection)
             }
-            VStack(spacing: 2) {
-                MouseRow(id: .master, open: open)
-                MouseRow(id: .anywhere, open: open)
+            if !connectedMice.isEmpty {
+                VStack(spacing: 2) {
+                    ForEach(connectedMice) { id in
+                        MouseRow(id: id, open: open)
+                    }
+                }
+                .card(padding: 6)
             }
-            .card(padding: 6)
-            BrioCard(open: open)
+            if model.isBrioConnected {
+                BrioCard(open: open)
+            }
+            if connectedMice.isEmpty, !model.isBrioConnected, model.connection.isConnected {
+                Text("No devices connected")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 6)
+            }
             Divider()
                 .padding(.horizontal, 4)
             HStack(spacing: 14) {
@@ -36,6 +48,11 @@ struct MenuBarContent: View {
         }
         .padding(10)
         .frame(width: 340)
+    }
+
+    /// The mice that are online right now.
+    private var connectedMice: [DeviceID] {
+        [DeviceID.master, .anywhere].filter { model.mouse($0)?.online == true }
     }
 
     /// Open the main window, at `device` when one is given.
@@ -70,8 +87,8 @@ private struct AgentNotice: View {
     }
 }
 
-/// One mouse: tile, name, how it's connected, and its battery. Clicking it
-/// opens its page.
+/// One connected mouse: tile, name, how it's connected, and its battery.
+/// Clicking it opens its page.
 private struct MouseRow: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
@@ -82,15 +99,17 @@ private struct MouseRow: View {
         let mouse = model.mouse(id)
         Button { open(id) } label: {
             HStack(spacing: 10) {
-                DeviceTile(id: id, size: 30, isPresent: mouse?.online == true)
+                DeviceTile(id: id, size: 30, isPresent: true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(id.displayName)
-                    Text(subtitle(mouse))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if let mouse {
+                        Text(mouse.transport.label)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
-                if let mouse, mouse.online, let battery = mouse.battery {
+                if let battery = mouse?.battery {
                     BatteryMeter(battery: battery)
                         .font(.callout)
                 }
@@ -105,16 +124,9 @@ private struct MouseRow: View {
         .onHover { hovering = $0 }
         .help("Open \(id.displayName)'s settings")
     }
-
-    private func subtitle(_ mouse: Mouse?) -> String {
-        guard let mouse else {
-            return model.connection.isConnected ? "Off or out of range" : "Waiting for the agent"
-        }
-        return mouse.online ? mouse.transport.label : "Asleep or out of range"
-    }
 }
 
-/// The Brio: its state, profile buttons, field of view and the preview.
+/// The connected Brio: its profile buttons, field of view and the preview.
 private struct BrioCard: View {
     @Environment(AgentModel.self) private var model
     let open: (DeviceID?) -> Void
@@ -122,21 +134,19 @@ private struct BrioCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                DeviceTile(id: .brio, size: 30, isPresent: model.isBrioConnected)
+                DeviceTile(id: .brio, size: 30, isPresent: true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(DeviceID.brio.displayName)
-                    Text(model.isBrioConnected ? model.brioProfileName : "Not connected")
+                    Text(model.brioProfileName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                if model.isBrioConnected {
-                    PreviewButton()
-                }
+                PreviewButton()
             }
             .contentShape(.rect)
             .onTapGesture { open(.brio) }
-            if model.isBrioConnected, let camera = model.camera, let panel = camera.panel {
+            if let camera = model.camera, let panel = camera.panel {
                 FlowLayout(spacing: 6) {
                     ForEach(panel.profiles, id: \.id) { profile in
                         Chip(title: profile.displayName,
