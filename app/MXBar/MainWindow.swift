@@ -61,17 +61,16 @@ private struct DeviceRow: View {
     private var subtitle: String {
         switch id {
         case .master, .anywhere:
-            if let mouse = model.mouse(id) {
-                mouse.online ? [mouse.battery?.label, mouse.transport.label].compactMap(\.self).joined(separator: " · ")
-                    : "Asleep"
-            } else {
-                model.connection.isConnected ? "Not found" : "Agent not running"
+            guard let mouse = model.mouse(id) else {
+                return model.connection.isConnected ? "Not found" : "Agent not running"
             }
+            guard mouse.online else { return "Asleep" }
+            return [mouse.battery?.label, mouse.transport.label].compactMap(\.self).joined(separator: " · ")
         case .brio:
             switch model.brio {
-            case .none: "Checking…"
-            case .some(.none): "Not connected"
-            case .some(.some): model.camera?.panel?.activeProfileName ?? "Connected"
+            case .none: return "Checking…"
+            case .some(.none): return "Not connected"
+            case .some(.some): return model.brioProfileName
             }
         }
     }

@@ -38,7 +38,7 @@ struct BatteryMeter: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(battery.percent.map { "\($0)%" } ?? battery.level.label)
+            Text(battery.charge)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
             ZStack(alignment: .leading) {
@@ -298,6 +298,109 @@ struct NoticeCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A slider row: its name and value above, the track below. Holds the value
+/// under the thumb while dragging and until the model's answer to the release
+/// arrives, then shows the model's value again.
+///
+/// A live slider (one with `drag`) has already set each value as it moved, so
+/// it always commits on release to save it. Any other slider commits only when
+/// the value changed.
+struct SliderRow<BeforeValue: View, AfterValue: View>: View {
+    let title: String
+    let value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    /// Whether the model is applying a write; the held value clears once it isn't.
+    let isWorking: Bool
+    let format: (Double) -> String
+    let drag: ((Double) -> Void)?
+    let commit: (Double) -> Void
+    let showsValue: Bool
+    let showsProgress: Bool
+    let isAdjustable: Bool
+    let beforeValue: BeforeValue
+    let afterValue: AfterValue
+
+    @State private var held: Double?
+    @State private var editing = false
+
+    init(title: String,
+         value: Double,
+         range: ClosedRange<Double>,
+         step: Double = 1,
+         isWorking: Bool,
+         showsValue: Bool = true,
+         showsProgress: Bool = false,
+         isAdjustable: Bool = true,
+         format: @escaping (Double) -> String,
+         drag: ((Double) -> Void)? = nil,
+         commit: @escaping (Double) -> Void,
+         @ViewBuilder beforeValue: () -> BeforeValue = { EmptyView() },
+         @ViewBuilder afterValue: () -> AfterValue = { EmptyView() }) {
+        self.title = title
+        self.value = value
+        self.range = range
+        self.step = step
+        self.isWorking = isWorking
+        self.showsValue = showsValue
+        self.showsProgress = showsProgress
+        self.isAdjustable = isAdjustable
+        self.format = format
+        self.drag = drag
+        self.commit = commit
+        self.beforeValue = beforeValue()
+        self.afterValue = afterValue()
+    }
+
+    var body: some View {
+        let shown = held ?? value
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(title)
+                Spacer(minLength: 8)
+                if showsProgress, held != nil, !editing, isWorking {
+                    ProgressView().controlSize(.mini)
+                }
+                beforeValue
+                if showsValue {
+                    Text(format(shown))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                afterValue
+            }
+            // No `step:` here: it draws a tick for every step. Snap instead.
+            Slider(value: Binding {
+                shown
+            } set: { newValue in
+                let snapped = snap(newValue)
+                held = snapped
+                drag?(snapped)
+            }, in: range) { isEditing in
+                editing = isEditing
+                guard !isEditing, let held else { return }
+                if held != value || drag != nil {
+                    commit(held)
+                } else {
+                    self.held = nil
+                }
+            }
+            .labelsHidden()
+            .disabled(!isAdjustable)
+            .accessibilityLabel(title)
+            .accessibilityValue(format(shown))
+        }
+        .onChange(of: isWorking) { _, working in
+            if !working, !editing { held = nil }
+        }
+    }
+
+    private func snap(_ raw: Double) -> Double {
+        let steps = ((raw - range.lowerBound) / step).rounded()
+        return min(range.upperBound, range.lowerBound + steps * step)
     }
 }
 

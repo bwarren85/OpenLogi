@@ -125,7 +125,7 @@ private struct BrioCard: View {
                 DeviceTile(id: .brio, size: 30, isPresent: model.isBrioConnected)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(DeviceID.brio.displayName)
-                    Text(model.isBrioConnected ? activeProfileName : "Not connected")
+                    Text(model.isBrioConnected ? model.brioProfileName : "Not connected")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -145,25 +145,12 @@ private struct BrioCard: View {
                         }
                     }
                 }
-                Picker("Field of view", selection: Binding {
-                    panel.fov
-                } set: { if let fov = $0 { camera.setFov(fov) } }) {
-                    ForEach([Fov.wide, .medium, .narrow], id: \.self) { fov in
-                        Text(fov.label).tag(Optional(fov))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(panel.fov == nil)
-                .help("Field of view")
+                FovPicker(camera: camera, panel: panel)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("Field of view")
             }
         }
         .card()
-    }
-
-    private var activeProfileName: String {
-        model.camera?.panel?.activeProfileName ?? "Connected"
     }
 }
 
