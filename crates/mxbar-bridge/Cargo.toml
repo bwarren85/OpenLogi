@@ -27,6 +27,7 @@ required-features = ["bindgen"]
 openlogi-core = { path = "../openlogi-core" }
 openlogi-ipc = { path = "../openlogi-ipc" }
 openlogi-camera = { path = "../openlogi-camera" }
+openlogi-assets = { path = "../openlogi-assets" }
 anyhow = { workspace = true }
 backon = { workspace = true, features = ["tokio-sleep"] }
 clap = { workspace = true }

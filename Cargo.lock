@@ -5568,6 +5568,7 @@ dependencies = [
  "clap",
  "objc2-core-foundation",
  "objc2-io-kit",
+ "openlogi-assets",
  "openlogi-camera",
  "openlogi-core",
  "openlogi-ipc",
