@@ -360,3 +360,77 @@ fn a_recorded_shortcut_round_trips_through_its_id() {
     ));
     assert_eq!(shortcut("not a shortcut"), None);
 }
+
+#[test]
+fn the_thumb_wheel_reverses_by_swapping_its_actions() {
+    let mut config = Config::default();
+    let thumb = |config: &Config, app: Option<&str>| {
+        state(
+            &panel(config, KEY, MouseId::Master, app.map(str::to_owned)),
+            MouseControl::ThumbWheel,
+        )
+        .thumb_wheel_reversed
+    };
+    assert_eq!(thumb(&config, None), Some(false));
+    set_thumb_wheel_reversed(&mut config, KEY, None, true).unwrap();
+    assert_eq!(thumb(&config, None), Some(true));
+    let stored = config.stored_bindings(KEY);
+    assert_eq!(
+        stored
+            .get(&ButtonId::ThumbwheelScrollUp)
+            .map(Binding::click_action),
+        Some(Action::HorizontalScrollRight)
+    );
+    assert_eq!(
+        stored
+            .get(&ButtonId::ThumbwheelScrollDown)
+            .map(Binding::click_action),
+        Some(Action::HorizontalScrollLeft)
+    );
+    set_thumb_wheel_reversed(&mut config, KEY, None, false).unwrap();
+    assert_eq!(thumb(&config, None), Some(false));
+}
+
+#[test]
+fn an_app_can_reverse_the_thumb_wheel_on_its_own() {
+    let mut config = Config::default();
+    set_thumb_wheel_reversed(&mut config, KEY, Some("com.apple.Safari"), true).unwrap();
+    let in_app = panel(
+        &config,
+        KEY,
+        MouseId::Master,
+        Some("com.apple.Safari".to_owned()),
+    );
+    assert_eq!(
+        state(&in_app, MouseControl::ThumbWheel).thumb_wheel_reversed,
+        Some(true)
+    );
+    let everywhere = panel(&config, KEY, MouseId::Master, None);
+    assert_eq!(
+        state(&everywhere, MouseControl::ThumbWheel).thumb_wheel_reversed,
+        Some(false)
+    );
+}
+
+#[test]
+fn a_thumb_wheel_that_does_something_else_has_no_direction_to_reverse() {
+    let mut config = Config::default();
+    set_action(
+        &mut config,
+        KEY,
+        None,
+        MouseControl::ThumbWheel,
+        BindingSlot::ThumbUp,
+        Action::VolumeUp,
+    )
+    .unwrap();
+    let master = panel(&config, KEY, MouseId::Master, None);
+    assert_eq!(
+        state(&master, MouseControl::ThumbWheel).thumb_wheel_reversed,
+        None
+    );
+    assert_eq!(
+        state(&master, MouseControl::Middle).thumb_wheel_reversed,
+        None
+    );
+}
