@@ -225,39 +225,31 @@ private struct FramingGestures: ViewModifier {
     @State private var scroll = ScrollZoom()
     /// What the gesture last sent each control, to save when it ends.
     @State private var sent: [Control: Int32] = [:]
-    /// While dragging: the shift that covers the part of a degree the camera
-    /// can't move yet, and the enlargement that hides the edge it opens.
-    @State private var remainder: CGSize = .zero
-    @State private var enlargement: CGFloat = 1
 
     func body(content: Content) -> some View {
-        ZStack {
-            content
-                .scaleEffect(enlargement)
-                .offset(remainder)
-        }
-        .contentShape(.rect)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(drag)
-        .simultaneousGesture(pinch)
-        .onTapGesture(count: 2, perform: reset)
-        .onHover { scroll.hovering = $0 }
-        .onAppear { scroll.start { zoom(byScrolling: $0) } }
-        .onDisappear { scroll.stop() }
-        .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
-        .overlay(alignment: .bottom) {
-            if showsZoomHint {
-                Text("Zoom in first to move the picture")
-                    .font(.callout)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.regularMaterial, in: .capsule)
-                    .padding(10)
-                    .transition(.opacity)
+        content
+            .contentShape(.rect)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .gesture(drag)
+            .simultaneousGesture(pinch)
+            .onTapGesture(count: 2, perform: reset)
+            .onHover { scroll.hovering = $0 }
+            .onAppear { scroll.start { zoom(byScrolling: $0) } }
+            .onDisappear { scroll.stop() }
+            .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
+            .overlay(alignment: .bottom) {
+                if showsZoomHint {
+                    Text("Zoom in first to move the picture")
+                        .font(.callout)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(10)
+                        .transition(.opacity)
+                }
             }
-        }
-        .animation(.easeOut(duration: 0.2), value: showsZoomHint)
-        .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
+            .animation(.easeOut(duration: 0.2), value: showsZoomHint)
+            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
     }
 
     private func info(_ control: Control) -> ControlInfo? {
@@ -285,21 +277,9 @@ private struct FramingGestures: ViewModifier {
                 // with the pointer, so the camera turns the other way.
                 let span = (panel?.fov ?? .wide).panDegreesAcross * 100 / Double(zoom.current)
                 let perPoint = span / Double(width) * 3600
-                let across: Double = preview.mirrored ? 1 : -1
-                let exactPan = clamp(Double(start.pan) + across * value.translation.width * perPoint, pan)
-                let exactTilt = clamp(Double(start.tilt) + value.translation.height * perPoint, tilt)
-                let stepPan = clampToStep(Double(exactPan), pan)
-                let stepTilt = clampToStep(Double(exactTilt), tilt)
-                send(.pan, stepPan)
-                send(.tilt, stepTilt)
-                // The camera moves a whole degree at a time; shift the preview
-                // by what's left so the picture follows the pointer exactly,
-                // and enlarge it just enough to hide the edge that opens: up
-                // to half a degree each way, taller than wide at 16:9.
-                remainder = CGSize(
-                    width: across * Double(exactPan - stepPan) / perPoint,
-                    height: Double(exactTilt - stepTilt) / perPoint)
-                enlargement = 1 + 1.8 * 3600 / (perPoint * Double(width))
+                let across = preview.mirrored ? value.translation.width : -value.translation.width
+                send(.pan, clampToStep(Double(start.pan) + across * perPoint, pan))
+                send(.tilt, clampToStep(Double(start.tilt) + value.translation.height * perPoint, tilt))
             }
             .onEnded { _ in
                 showsZoomHint = false
@@ -307,10 +287,6 @@ private struct FramingGestures: ViewModifier {
                 dragStart = nil
                 save(.pan)
                 save(.tilt)
-                withAnimation(.easeOut(duration: 0.2)) {
-                    remainder = .zero
-                    enlargement = 1
-                }
             }
     }
 
