@@ -40,6 +40,7 @@ struct BatteryMeter: View {
         HStack(spacing: 6) {
             Text(battery.charge)
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .foregroundStyle(.secondary)
             ZStack(alignment: .leading) {
                 Capsule().fill(.fill.tertiary)
@@ -48,6 +49,7 @@ struct BatteryMeter: View {
                     .frame(width: max(4, width * battery.fraction))
             }
             .frame(width: width, height: width * 0.38)
+            .animation(.easeOut(duration: 0.3), value: battery.fraction)
             .overlay {
                 if battery.power == .charging {
                     Image(systemName: "bolt.fill")
@@ -57,6 +59,7 @@ struct BatteryMeter: View {
                 }
             }
         }
+        .animation(.easeOut(duration: 0.3), value: battery.charge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")
         .accessibilityValue(battery.label)
@@ -100,6 +103,7 @@ struct Chip: View {
     let title: String
     let isSelected: Bool
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -108,13 +112,18 @@ struct Chip: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .background(
-                    isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary),
-                    in: .capsule)
+                .background(background, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var background: AnyShapeStyle {
+        if isSelected { return AnyShapeStyle(Color.accentColor) }
+        return hovering ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary)
     }
 }
 
