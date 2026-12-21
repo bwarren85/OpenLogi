@@ -46,6 +46,8 @@ VideoControl interface 0. Standard entities: camera terminal (unit 1), processin
 
 Opening Options+ applied its saved settings: auto exposure mode, white balance temperature, pan/tilt reset, and vendor values including unit 21 selector 1 (`0500d002` = 1280×720, its preview format) and unit 10 selector 5 (FOV, 65° → 90°).
 
-## HDR persistence across a KVM switch
+## Persistence across a KVM switch
 
-Not tested yet.
+Set HDR on and FOV 78° with `brio-xu`, switched the KVM to the other computer and back. HDR was still on; FOV was back at 90°, because the other computer runs Logi Options+, which applies its saved FOV when the camera connects there.
+
+So the camera stores both settings itself, and any other host can change them. MXBar must re-apply the active profile's FOV and force HDR off (backlight compensation `0`) on every reconnect, not trust what the camera had.
