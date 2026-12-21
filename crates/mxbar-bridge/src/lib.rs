@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
-use openlogi_ipc::{AgentClient, ClientKind};
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
+use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
@@ -201,7 +201,10 @@ mod tests {
     fn an_unreachable_socket_means_the_agent_is_not_running() {
         let error = ConnectError::Endpoint(io::Error::from(io::ErrorKind::NotFound));
         assert_eq!(connection_state(&error), ConnectionState::AgentNotRunning);
-        assert_eq!(connection_state(&ConnectError::Timeout), ConnectionState::AgentNotRunning);
+        assert_eq!(
+            connection_state(&ConnectError::Timeout),
+            ConnectionState::AgentNotRunning
+        );
     }
 
     #[test]
