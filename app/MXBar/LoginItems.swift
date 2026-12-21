@@ -11,7 +11,7 @@ import ServiceManagement
 @Observable
 final class LoginItems {
     /// The embedded agent's launchd plist, in `Contents/Library/LaunchAgents`.
-    static let agentPlist = "com.bwarren85.mxbar.agent.service.plist"
+    private static let agentPlist = "com.bwarren85.mxbar.agent.service.plist"
 
     /// Whether this copy of MXBar is the installed one.
     let isInstalled = Bundle.main.bundleURL.path.hasPrefix("/Applications/")
