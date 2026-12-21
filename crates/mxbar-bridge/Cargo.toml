@@ -15,6 +15,10 @@ crate-type = ["staticlib", "lib"]
 bindgen = ["uniffi/cli"]
 
 [[bin]]
+name = "brio-xu"
+path = "src/bin/brio-xu.rs"
+
+[[bin]]
 name = "uniffi-bindgen-swift"
 path = "src/bin/uniffi-bindgen-swift.rs"
 required-features = ["bindgen"]
@@ -23,10 +27,25 @@ required-features = ["bindgen"]
 openlogi-core = { path = "../openlogi-core" }
 openlogi-ipc = { path = "../openlogi-ipc" }
 openlogi-camera = { path = "../openlogi-camera" }
+anyhow = { workspace = true }
 backon = { workspace = true, features = ["tokio-sleep"] }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 uniffi = "0.33.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { workspace = true, features = ["std", "CFString", "CFUUID"] }
+objc2-io-kit = { workspace = true, features = [
+    "std",
+    "libc",
+    "usb",
+    "AppleUSBDefinitions",
+    "IOUSBLib",
+    "USB",
+] }
 
 [lints]
 workspace = true

@@ -6,6 +6,7 @@
 //! unset meets the installed agent.
 
 mod devices;
+pub mod uvc;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
