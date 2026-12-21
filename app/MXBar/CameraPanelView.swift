@@ -5,6 +5,7 @@ import SwiftUI
 /// preview on top in a narrow one.
 struct CameraPanelView: View {
     @Environment(CameraModel.self) private var camera
+    @Environment(AgentModel.self) private var model
 
     /// Below this page width the controls go under the preview.
     private static let wideWidth: CGFloat = 820
@@ -47,7 +48,9 @@ struct CameraPanelView: View {
     /// The part that doesn't scroll: header, any problem, and the preview.
     private func stage(maxPreviewHeight: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            DeviceHeader(id: .brio, isPresent: true, status: "Connected over USB")
+            DeviceHeader(id: .brio, isPresent: true,
+                         status: model.brioLiveLabel ?? "Connected over USB",
+                         isLive: model.brioLiveLabel != nil)
             if let problem = camera.problem {
                 ProblemBanner(message: problem, dismiss: camera.dismissProblem)
             }

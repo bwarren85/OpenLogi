@@ -77,4 +77,16 @@ extension AgentModel {
     var brioProfileName: String {
         camera?.panel?.activeProfileName ?? "Connected"
     }
+
+    /// What the Brio is streaming to, or `nil` while it's idle. CoreMediaIO
+    /// counts MXBar's own preview too.
+    var brioLiveLabel: String? {
+        guard cameraLive.isStreaming else { return nil }
+        return preview.status == .running ? "Live" : "In use by another app"
+    }
+
+    /// The Brio's one-line status for the sidebar and menu bar panel.
+    var brioStatus: String {
+        [brioLiveLabel, brioProfileName].compactMap(\.self).joined(separator: " · ")
+    }
 }

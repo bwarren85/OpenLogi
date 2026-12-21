@@ -7,6 +7,11 @@ import Foundation
 /// streams from the MX Brio (macOS 26), so MXBar asks CoreMediaIO instead.
 /// Its answer counts this process too: ask while the preview is stopped.
 enum CameraActivity {
+    /// The property `CameraLive` listens to.
+    nonisolated static var runningSomewhereAddress: CMIOObjectPropertyAddress {
+        globalAddress(kCMIODevicePropertyDeviceIsRunningSomewhere)
+    }
+
     /// Whether another process is streaming from the camera, asked while this
     /// process isn't. A "yes" is checked again shortly after, in case it was
     /// this process's own session still winding down.
@@ -16,13 +21,17 @@ enum CameraActivity {
         return isRunningSomewhere(uniqueID: uniqueID)
     }
 
-    private nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
+    nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
         guard let device = deviceID(forUID: uniqueID) else { return false }
+        return isRunningSomewhere(device)
+    }
+
+    nonisolated static func isRunningSomewhere(_ device: CMIOObjectID) -> Bool {
         var running: UInt32 = 0
         return read(device, kCMIODevicePropertyDeviceIsRunningSomewhere, into: &running) && running != 0
     }
 
-    private nonisolated static func deviceID(forUID uniqueID: String) -> CMIOObjectID? {
+    nonisolated static func deviceID(forUID uniqueID: String) -> CMIOObjectID? {
         var address = globalAddress(kCMIOHardwarePropertyDevices)
         let system = CMIOObjectID(kCMIOObjectSystemObject)
         var size: UInt32 = 0
@@ -47,7 +56,7 @@ enum CameraActivity {
             == kCMIOHardwareNoError
     }
 
-    private nonisolated static func globalAddress(_ selector: Int) -> CMIOObjectPropertyAddress {
+    nonisolated static func globalAddress(_ selector: Int) -> CMIOObjectPropertyAddress {
         CMIOObjectPropertyAddress(
             mSelector: CMIOObjectPropertySelector(selector),
             mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),

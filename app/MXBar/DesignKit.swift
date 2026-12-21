@@ -251,6 +251,8 @@ struct DeviceHeader: View {
     let isPresent: Bool
     let status: String
     var battery: Battery?
+    /// The camera is streaming: the dot turns red.
+    var isLive = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -259,9 +261,7 @@ struct DeviceHeader: View {
                 Text(id.displayName)
                     .font(.title2.weight(.semibold))
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(isPresent ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
-                        .frame(width: 7, height: 7)
+                    StatusDot(isPresent: isPresent, isLive: isLive)
                     Text(status)
                         .foregroundStyle(.secondary)
                 }
@@ -437,5 +437,18 @@ struct ProblemBanner: View {
                 .controlSize(.small)
         }
         .card(padding: 14)
+    }
+}
+
+/// Green while connected, red while a camera is streaming, grey otherwise.
+struct StatusDot: View {
+    let isPresent: Bool
+    var isLive = false
+
+    var body: some View {
+        Circle()
+            .fill(isLive ? AnyShapeStyle(.red) : isPresent ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+            .frame(width: 7, height: 7)
+            .animation(.easeOut(duration: 0.2), value: isLive)
     }
 }
