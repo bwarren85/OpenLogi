@@ -112,12 +112,12 @@ The rendered values below are the dark appearance. Light appearance and the user
 A neutral system palette with one user-chosen accent and a small set of state colours.
 
 ### Primary
-- **System Accent** (`Color.accentColor`, dark default #0A84FF): selected chips, the selected segment, switches and slider fill, card-title symbols (`.tint`), present device tiles (as `accentColor.gradient`), sidebar symbols of connected devices. Follows the user's macOS accent setting.
+- **System Accent** (`Color.accentColor`, dark default #0A84FF): selected chips, the selected segment, switches and slider fill, present device tiles (as `accentColor.gradient`), sidebar symbols of connected devices. Follows the user's macOS accent setting.
 
 ### Secondary (state only)
 - **Charged Green** (`.green`): battery 30% and over; the connected dot in a device header.
 - **Running-Low Amber** (`.orange`): battery under 30%.
-- **Nearly-Empty Red** (`.red`): battery under 15%.
+- **Nearly-Empty Red** (`.red`): battery under 15%; also the live dot while the Brio is streaming (to MXBar or another app).
 - **Warning Yellow** (`.yellow`): the triangle on problems (agent not running, a failed write).
 
 ### Neutral
@@ -126,7 +126,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 - **Label** (`.primary`) and **Secondary Label** (`.secondary`): names and values; status lines, notes, captions, percentages. `.tertiary` is the disconnected status dot.
 
 ### Named Rules
-**The State-Only Rule.** Colour other than the accent appears only to report state: battery level, connected, problem. Nothing is coloured to decorate.
+**The State-Only Rule.** Colour other than the accent appears only to report state: battery level, connected, live, problem. Nothing is coloured to decorate.
 
 **The Accent-for-Choice Rule.** The accent marks what is selected or adjustable (chip, segment, switch, slider, a present tile). It never marks a status.
 
@@ -151,7 +151,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 
 - **Menu bar panel:** fixed 340 pt wide, 10 pt padding, 10 pt between blocks. Order: an agent notice (only when the agent isn't reachable), one card holding a row per *connected* mouse, the Brio card (only when connected), then a divider and a borderless footer (Open MXBar, Settings…, a spacer, Quit). With nothing connected it says "No devices connected".
 - **Main window:** `NavigationSplitView`, sidebar 200 to 220 pt listing all three devices (symbol, name, caption subtitle with battery and transport, or the state). The window title is removed from the toolbar; the device header is the title.
-- **Device page:** a scrolling column, 24 pt padding, 16 pt between cards, capped at 1040 pt wide and centred. Mouse pages go two columns (pointer, haptic and scrolling left; wheel right) at 820 pt and up.
+- **Device page:** a scrolling column, 24 pt padding, 16 pt between cards, capped at 1040 pt wide and centred. Mouse pages go two columns at 820 pt and up: pointer and haptic panel left, scroll wheel and scrolling right on the MX Master 4; pointer and scrolling left, wheel and horizontal scrolling right on the MX Anywhere 3S, so the columns come out even.
 - **Camera page:** the header, any problem and the preview card form a stage that does not scroll; only the controls scroll. At 820 pt and up the stage sits left and a 380 pt controls column scrolls on the right; narrower, the preview (max 280 pt tall) sits on top, a divider below it, the controls scrolling underneath.
 - **Inside cards:** 4 pt stack, each row padded 6 pt vertically with a hairline divider between rows; rows put the name leading and the control trailing (12 pt minimum gap, 22 pt minimum height). Slider rows put name and value above the track.
 - **Wrapping choices** (chips) use a flow layout with 6 pt spacing.
@@ -182,24 +182,24 @@ Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill
 
 ### Cards
 - **Card:** content-sized, card fill, 12 pt corners, 12 pt padding (14 pt on pages, 10 pt for the menu notice and preview, 6 pt for the menu's mouse list).
-- **Settings Card:** accent-tinted symbol (20 pt column) and headline title, hairline-split rows, optional callout note in secondary text.
-- **Notice Card:** why a page is empty and what to do; symbol, headline, secondary message. Yellow symbol only for real problems.
+- **Settings Card:** headline title with no symbol (the device tile is the only ornament), hairline-split rows, optional callout note in secondary text.
+- **Notice Card:** why a page is empty and what to do; symbol, headline, secondary message, and a button when one click fixes it (Open Bluetooth Settings for a missing MX Anywhere 3S). Yellow symbol only for real problems.
 - **Problem Banner:** yellow triangle, message, small Dismiss button, in a card.
 
 ### Chips
-Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill and white text when selected, with the selected trait for accessibility. "Custom" shows as a selected, inert chip when no profile matches.
+Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill and white text when selected, with the selected trait for accessibility. Unselected chips darken to `.fill.secondary` on hover; selection changes ease over 0.15 s. "Custom" shows as a selected, inert chip when no profile matches.
 
 ### Inputs / Fields
-Native controls only, small control size inside cards: `.switch` toggles, sliders without tick marks (values snap in code), segmented pickers for the field of view and wheel mode, pop-up menus for resolution, frame rate, report rate and anti-flicker, button-style "Auto" toggles beside sliders. Live sliders write to the device while dragging and save on release.
+Native controls only, small control size inside cards: `.switch` toggles, sliders without tick marks (values snap in code), segmented pickers for the field of view and wheel mode, pop-up menus for resolution, frame rate, report rate and anti-flicker, button-style "Auto" toggles beside sliders. Live sliders write to the device while dragging and save on release. Every control shows a mini spinner beside it while its own write is in flight.
 
 ### Navigation
-The sidebar is a standard selection list. In the menu panel each mouse row is a plain button that opens its page: 6 by 5 pt padding, card-fill highlight with 8 pt corners on hover. The footer is borderless buttons.
+The sidebar is a standard selection list. In the menu panel each mouse row, and the Brio's tile and name, is a plain button that opens its page: 6 by 5 pt padding, card-fill highlight with 8 pt corners on hover. The footer is borderless buttons.
 
 ### Device Header
-Tile (52 pt), header name, and a status line with a 7 pt dot (green when connected, tertiary when not) and secondary text; battery meter trailing when known. Combined into one accessibility element.
+Tile (52 pt), header name, and a status line with a 7 pt dot (green when connected, red while the camera is live, tertiary when not) and secondary text; battery meter trailing when known. Combined into one accessibility element.
 
 ### Floating Preview
-A borderless always-on-top panel filled edge to edge by the video (aspect fill). Mirror and grid toggles appear on hover in a regular-material capsule at the bottom trailing corner, fading in over 0.15 s.
+A borderless always-on-top panel filled edge to edge by the video (aspect fill). Mirror and grid (`squareshape.split.3x3`, the same symbol as the camera page) toggles appear on hover in a regular-material capsule at the bottom trailing corner, fading in over 0.15 s.
 
 ## Do's and Don'ts
 
@@ -210,7 +210,8 @@ A borderless always-on-top panel filled edge to edge by the video (aspect fill).
 - **Do** use SwiftUI text styles and `.monospacedDigit()` on every changing number.
 - **Do** show asleep, disconnected and agent-not-running as plain, honest states with a next step.
 - **Do** keep the camera preview pinned while controls scroll.
-- **Do** keep motion short and functional (0.15 to 0.2 s ease-out fades for hover controls and hints).
+- **Do** keep motion short and functional: 0.15 to 0.2 s ease-out fades for hover controls, hints and the live dot; 0.3 s for battery changes, with the percentage rolling as a numeric transition.
+- **Do** say when the camera is streaming: "Live" while MXBar previews it, "In use by another app" otherwise, with the red dot, in the header, sidebar and menu panel.
 
 ### Don't:
 - **Don't** use Logitech product images, renders or photos of the devices. Devices are drawn with SF Symbols, or later with MXBar's own line drawings.
