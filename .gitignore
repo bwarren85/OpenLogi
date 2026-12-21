@@ -90,3 +90,6 @@ node_modules/
 /.flatpak-builder/
 /build/
 /repo/
+
+# Brainstorming mockups (local only)
+.superpowers/
