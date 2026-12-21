@@ -58,7 +58,14 @@ Both mice appear with transport and battery. Console `battery`/`offline`/`online
 - No automated mock-agent test. The mock is a binary, not a library, so the smoke test is manual with `scripts/run-mock-agent.sh`.
 - Swift needs `SWIFT_INCLUDE_PATHS = $(BUILT_PRODUCTS_DIR)/include` and a plain (not `framework`) modulemap to import the static-library XCFramework.
 
-### Blocked on you
+### After review (21 Dec 2026)
+- Installed upstream OpenLogi v0.9.1-beta.144 (protocol 46; same notarized Developer ID, so TCC grants carry over). The old 0.9.0 app is kept in the session scratchpad.
+- The real mouse reports the codename "MX Master 4 for Mac" (wpid 0xb042, extended model 4); the bridge now accepts it. `cargo run -p mxbar-bridge --example dump_inventory` prints what the agent reports.
+- Xcode could link a stale bridge: the script phase raced the XCFramework copy. The bridge now builds in its own aggregate target (`MXBarBridge`) that the app depends on.
+- Signing: Personal Team, "Development" certificate (not "Sign to Run Locally", which is ad-hoc).
+- Real agent: MX Master 4 for Mac shows battery and Bolt live. The MX Anywhere 3S wasn't in the agent's inventory at the time.
+
+### Blocked on you (original list)
 1. **Protocol skew with the installed agent.** OpenLogi 0.9.0 (installed) speaks protocol 45; the fork tracks upstream master (v0.9.1-beta.144 + later), which speaks 46. MXBar correctly reports "agent is older". Options: (a) install upstream's v0.9.1-beta.144 release, which speaks 46 (recommended; nothing in the IPC crate changed since), or (b) pin the fork to v0.9.0 and give up 215 upstream commits.
 2. **Signing.** Open `app/MXBar.xcodeproj` → MXBar target → Signing & Capabilities → Team: your Personal Team. CLI builds so far are unsigned.
 3. **Hardware Done-when.** With the OpenLogi GUI quit: both mice's battery and Brio presence live, including a KVM switch, a Brio unplug and a mouse sleeping.
