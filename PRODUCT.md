@@ -33,7 +33,7 @@ Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow 
 
 ## Brand Commitments
 
-- Name: MXBar. Its own icon (in Phase 6); OpenLogi's `design/` art is proprietary and not used.
+- Name: MXBar. Its own icon (in Phase 5); OpenLogi's `design/` art is proprietary and not used.
 - Devices are shown with Logitech's own renders, fetched at runtime from OpenLogi's public asset mirror into MXBar's cache on this Mac and never committed or distributed. MXBar is personal and never shipped. No photos of the devices; SF Symbols stand in where a render would be too small (the menu bar panel) or can't be fetched.
 
 ## Evidence on Hand

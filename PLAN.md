@@ -31,7 +31,7 @@ A native SwiftUI macOS app for three Logitech devices, sitting on top of the unc
 │  menu bar + main window │                             │  links openlogi-ipc client,   │
 │  floating preview panel │                             │  openlogi-core config types,  │
 │  AVFoundation preview   │                             │  openlogi-camera (UVC)        │
-│  Vision auto-framing    │                             └──────────────┬────────────────┘
+│                         │                             └──────────────┬────────────────┘
 └─────────────────────────┘                                            │ tarpc/bincode, local socket
                                                                        ▼
                                                       ┌──────────────────────────────────┐
@@ -131,23 +131,11 @@ Key facts from reading the upstream code:
 - Per-app profiles per device.
 - MXBar's default for the haptic panel is **Mission Control** (plus Previous/Next Desktop gestures if they match the current Options+ setup; confirm first). Never write upstream's default (`ShowActionsRing`).
 - Remove "Actions Ring" from the action picker.
-- Menu bar menu: both mice's batteries, camera profile switcher, preview toggle, auto-framing toggle.
+- Menu bar menu: both mice's batteries, camera profile switcher, preview toggle.
 
 **Done when:** the current Options+ mapping is reproduced on both mice, and switching apps switches profiles.
 
-## Phase 5: auto-framing (Center Stage with adjustable head position)
-
-- Background capture at low resolution and a few fps while any app is using the camera (CoreMediaIO "running somewhere" detection).
-- Vision face (and optionally upper-body) detection → target crop → smoothed writes to UVC zoom/pan/tilt through the bridge. The camera itself reframes, so Zoom/Meet/Teams see it.
-- **"Use this framing"**: sit normally, adjust until the preview looks right, press the button; MXBar stores face position and size relative to the frame as the target and holds it as you move.
-- Sliders for fine-tuning: headroom, tightness, horizontal offset, responsiveness, dead zone. **Lock framing** button.
-- Framing guide overlay in the preview while adjusting. Settings saved per camera profile.
-- FOV preset = how tight; auto-framing = keeping you there. Auto-framing needs a little zoom to have room to pan.
-- Limit: it can only crop what the lens sees. Aim the camera so you're roughly centred at 90°.
-
-**Done when:** it holds the chosen framing smoothly through normal movement in a real call, and never puts your head where you didn't put it.
-
-## Phase 6: packaging
+## Phase 5: packaging
 
 - Embed `openlogi-agent` (built from the fork) as a helper with its own bundle identity, launched the way upstream does it, so its Input Monitoring / Accessibility grants persist across rebuilds. Copy upstream's `xtask` bundling logic for the helper and plist tables; leave Sparkle out.
 - Don't bundle `openlogi-overlay`.
@@ -160,6 +148,8 @@ Key facts from reading the upstream code:
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
+- Auto-framing (Center Stage style, with user-set head position) as a virtual camera: MXBar crops the Brio's 4K picture itself, smoothly, and offers it as "MXBar Camera" for call apps to pick. Needs the paid Apple Developer Program, because a camera extension is a system extension and the free Personal Team can't sign one. Driving the camera's own pan and tilt was tried and rejected: it moves only in whole-degree hops (about 0.1 s per change), which looked too jumpy.
+- Per-app scroll settings for games (scroll speed and similar per app, like Options+). The agent only varies button bindings per app, so this needs either agent support or MXBar switching settings when a chosen app comes to the front.
 - Bolt pairing sheet for one receiver: pair (with the button-click authentication), unpair, list slots and clear stale pairings. The agent already supports all of it.
 
 ## Risks
@@ -170,11 +160,11 @@ Key facts from reading the upstream code:
 | Upstream churn (pre-1.0, protocol bumps every release, `openlogi-core` types change) | Never edit upstream crates. Rebase on upstream regularly; bridge fixes are the only expected conflicts. |
 | TCC permissions reset on every rebuild | Phase 5 helper identity + consistent signing. Until then, use the officially installed agent. |
 | Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. macOS 26 target keeps the option open; add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
-| Preview or auto-framing capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
+| Preview capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
 
 ## Decisions log (21 Dec 2026)
 
-- Auto-framing (now Phase 5) comes before packaging (now Phase 6), so packaging wraps up the finished app. Swapped at the user's request after Phase 4.
+- Auto-framing is dropped (after Phase 4). The camera's pan and tilt move only in whole-degree hops, and a hop test on the MX Brio looked too jumpy for calls. Smooth framing needs a virtual camera, which needs a paid Apple developer account; it's in the backlog. Packaging is Phase 5 again.
 
 - SwiftUI app over the unchanged OpenLogi agent, via a UniFFI Rust bridge. `openlogi api` (JSON CLI) is too thin.
 - Device scope: MX Master 4 for Mac (Bolt), MX Anywhere 3S, MX Brio. No other devices.
@@ -183,6 +173,6 @@ Key facts from reading the upstream code:
 - HDR is forced off on reconnect if the command is found.
 - FOV presets: vendor command, with zoom presets as the fallback.
 - Preview resolution picker kept. Since Phase 2 a picked resolution also applies to other apps using the camera, at the user's request; MXBar never changes it on its own.
-- Auto-framing built in-house with Vision, with user-set head position.
+- Auto-framing dropped: see the first entry above.
 - No Apple Developer Program for now: sign with the free Personal Team certificate. Notarisation moves to the backlog until a work Mac needs it.
 - No Logitech product images: Logitech's Assets License only allows them for promoting Logitech products by authorised sellers. The user chose SF Symbols (or MXBar's own drawings) over photographing the devices. The GitHub fork is public, so anything committed is published.
