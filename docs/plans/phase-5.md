@@ -32,6 +32,31 @@ Spec: `docs/superpowers/specs/2026-12-21-phase-5-packaging-design.md`. One commi
 - The official OpenLogi still installed: `install.sh` stops and says to remove it first.
 - Shortcuts without the virtual keyboard: they still type correctly, including modifier shortcuts.
 
+## Results
+
+All hardware checks passed on the installed build on 22 Dec 2026, checked by the user:
+- remaps, the thumb wheel, a custom shortcut, Back and Forward, and the camera page;
+- log out and back in: MXBar returns with only its menu bar icon and no window, and the buttons work;
+- `install.sh` run again: no permission prompts;
+- the menu bar switch hides and restores the icon;
+- the window adds and removes the Dock icon.
+
+Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (77 tests) on `mxbar-bridge`. Xcode Debug and Release builds succeed with no Swift warnings, and `codesign --verify --deep --strict` passes on both. The only warnings come from upstream's root `Cargo.toml` (an unused `description` field) and Xcode's App Intents metadata note. The only upstream change remains the workspace `members` line. Code-simplifier made three small changes, each committed on its own (e44919c6, ce8b0d73, deae58bc).
+
+Found and fixed during the phase:
+- The agent's own menu bar item showed. Upstream defaults `show_in_menu_bar` to on, so the bridge now turns it off on every connect (26c8ee5a).
+- A reinstall could leave two agents running, or none (49ebcec8, 4a9e5d80).
+- The login-item status was misread when the user switched MXBar off (db20d02e).
+- The menu bar icon on macOS 27: see below.
+
+macOS 27.3 doesn't let users add apps to Accessibility. MXBar Agent gets it through Privacy & Security > System & App Protection Override instead.
+
+Left for later (minor, from the final review):
+- the official-OpenLogi check in `install.sh` only looks at two paths;
+- `AppDelegate` has a redundant `@MainActor`/`assumeIsolated`;
+- `build-agent.sh` uses `--locked` but `build-bridge.sh` doesn't;
+- on a brand-new config, the agent can draw its own menu bar icon once before MXBar first connects.
+
 ## Menu bar icon on macOS 27
 
 Symptoms: MXBar's switch in System Settings > Menu Bar didn't hide its icon, so Thaw and Tuck, which hide apps by turning that switch off, couldn't hide it either. Separately, the icon was sometimes missing at launch with no menu bar tool running.
