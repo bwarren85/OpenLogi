@@ -18,6 +18,7 @@ struct MainWindow: View {
                     DeviceView(id: id)
                 }
         }
+        .showsInDock()
     }
 }
 

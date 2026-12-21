@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MXBarApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AgentModel
     @State private var floating: FloatingPreview
     @State private var loginItems: LoginItems
@@ -22,6 +23,10 @@ struct MXBarApp: App {
                 .environment(floating)
         }
         .defaultSize(width: 1280, height: 820)
+        // The app delegate decides whether it opens (not at login), so
+        // SwiftUI neither opens nor restores it on its own.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
         .commands {
             CommandGroup(before: .sidebar) {
                 Button("All Devices") { model.selection = nil }
@@ -34,11 +39,13 @@ struct MXBarApp: App {
             }
         }
 
-        MenuBarExtra("MXBar", systemImage: "computermouse") {
+        MenuBarExtra {
             MenuBarContent()
                 .environment(model)
                 .environment(floating)
                 .environment(loginItems)
+        } label: {
+            MenuBarLabel(window: appDelegate.window)
         }
         .menuBarExtraStyle(.window)
 
