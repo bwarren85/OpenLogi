@@ -211,75 +211,45 @@ private struct PreviewCard: View {
 // MARK: Manual framing
 
 /// Manual framing on the preview: drag to pan and tilt, pinch or scroll the
-/// wheel to zoom, double-click to reset.
-///
-/// While a gesture runs the picture moves and scales on screen only, and the
-/// camera gets one write when it ends: every camera write seizes its USB
-/// device, which makes the stream stutter. The on-screen move stops at the
-/// camera's limits, and stays until the camera has taken the new framing. The
-/// Brio's pan and tilt are digital, so a drag only moves the picture once
-/// zoomed in.
+/// wheel to zoom, double-click to reset. Values go to the camera live and are
+/// saved when the gesture ends, as the sliders do. The Brio's pan and tilt
+/// are digital, so a drag only moves the picture once zoomed in.
 private struct FramingGestures: ViewModifier {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
 
     @State private var width: CGFloat = 0
-    @State private var drag: DragState?
+    @State private var dragStart: (pan: Int32, tilt: Int32)?
     @State private var pinchStart: Int32?
     @State private var showsZoomHint = false
     @State private var scroll = ScrollZoom()
-    /// The on-screen stand-in for framing the camera hasn't taken yet.
-    @State private var offset: CGSize = .zero
-    @State private var scale: CGFloat = 1
-    /// A write is on its way; the stand-in clears once the camera answers.
-    @State private var settling = false
-
-    /// Where a drag started, and where it's taking the camera.
-    private struct DragState {
-        let startPan: Int32
-        let startTilt: Int32
-        var pan: Int32
-        var tilt: Int32
-    }
+    /// What the gesture last sent each control, to save when it ends.
+    @State private var sent: [Control: Int32] = [:]
 
     func body(content: Content) -> some View {
-        ZStack {
-            content
-                .scaleEffect(scale)
-                .offset(offset)
-        }
-        .contentShape(.rect)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(dragGesture)
-        .simultaneousGesture(pinch)
-        .onTapGesture(count: 2, perform: reset)
-        .onHover { scroll.hovering = $0 }
-        .onAppear { scroll.start { zoom(byScrolling: $0) } }
-        .onDisappear { scroll.stop() }
-        .onChange(of: camera.isWorking) { _, working in
-            guard !working, settling else { return }
-            // Give the camera a couple of frames to show the new framing.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                guard settling, drag == nil, pinchStart == nil, scroll.zoom == nil else { return }
-                settling = false
-                offset = .zero
-                scale = 1
+        content
+            .contentShape(.rect)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .gesture(drag)
+            .simultaneousGesture(pinch)
+            .onTapGesture(count: 2, perform: reset)
+            .onHover { scroll.hovering = $0 }
+            .onAppear { scroll.start { zoom(byScrolling: $0) } }
+            .onDisappear { scroll.stop() }
+            .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
+            .overlay(alignment: .bottom) {
+                if showsZoomHint {
+                    Text("Zoom in first to move the picture")
+                        .font(.callout)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(10)
+                        .transition(.opacity)
+                }
             }
-        }
-        .pointerStyle(isZoomed ? (drag == nil ? .grabIdle : .grabActive) : nil)
-        .overlay(alignment: .bottom) {
-            if showsZoomHint {
-                Text("Zoom in first to move the picture")
-                    .font(.callout)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.regularMaterial, in: .capsule)
-                    .padding(10)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: showsZoomHint)
-        .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
+            .animation(.easeOut(duration: 0.2), value: showsZoomHint)
+            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
     }
 
     private func info(_ control: Control) -> ControlInfo? {
@@ -291,14 +261,7 @@ private struct FramingGestures: ViewModifier {
         return zoom.current > zoom.min
     }
 
-    /// Arc-seconds of pan or tilt per point of drag: the visible width, in
-    /// degrees, over the preview's width.
-    private func arcSecondsPerPoint(zoom: Int32) -> Double {
-        let visible = (camera.panel?.fov ?? .wide).horizontalDegrees * 100 / Double(zoom)
-        return visible / Double(width) * 3600
-    }
-
-    private var dragGesture: some Gesture {
+    private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
                 guard let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
@@ -307,31 +270,23 @@ private struct FramingGestures: ViewModifier {
                     showsZoomHint = true
                     return
                 }
-                var state = drag ?? DragState(startPan: pan.current, startTilt: tilt.current,
-                                              pan: pan.current, tilt: tilt.current)
-                let perPoint = arcSecondsPerPoint(zoom: zoom.current)
-                // The picture follows the pointer, so the camera turns the
-                // other way; a mirrored preview flips that across.
-                let across: Double = preview.mirrored ? 1 : -1
-                state.pan = clamp(Double(state.startPan) + across * value.translation.width * perPoint, pan)
-                state.tilt = clamp(Double(state.startTilt) + value.translation.height * perPoint, tilt)
-                drag = state
-                // Show where the camera will end up, stopping at its limits.
-                offset = CGSize(
-                    width: Double(state.pan - state.startPan) / perPoint * across,
-                    height: Double(state.tilt - state.startTilt) / perPoint)
+                let start = dragStart ?? (pan.current, tilt.current)
+                dragStart = start
+                // Arc-seconds per point: the visible width, in degrees, over
+                // the preview's width. Dragging moves the picture with the
+                // pointer, so the camera turns the other way.
+                let visible = (panel?.fov ?? .wide).horizontalDegrees * 100 / Double(zoom.current)
+                let perPoint = visible / Double(width) * 3600
+                let across = preview.mirrored ? value.translation.width : -value.translation.width
+                send(.pan, clamp(Double(start.pan) + across * perPoint, pan))
+                send(.tilt, clamp(Double(start.tilt) + value.translation.height * perPoint, tilt))
             }
             .onEnded { _ in
                 showsZoomHint = false
-                guard let state = drag else { return }
-                drag = nil
-                guard state.pan != state.startPan || state.tilt != state.startTilt else {
-                    offset = .zero
-                    return
-                }
-                settling = true
-                if state.pan != state.startPan { camera.commit(.pan, state.pan) }
-                if state.tilt != state.startTilt { camera.commit(.tilt, state.tilt) }
+                guard dragStart != nil else { return }
+                dragStart = nil
+                save(.pan)
+                save(.tilt)
             }
     }
 
@@ -341,40 +296,27 @@ private struct FramingGestures: ViewModifier {
                 guard let zoom = info(.zoom) else { return }
                 let start = pinchStart ?? zoom.current
                 pinchStart = start
-                let target = clamp(Double(start) * value.magnification, zoom)
-                scale = CGFloat(target) / CGFloat(zoom.current)
+                send(.zoom, clamp(Double(start) * value.magnification, zoom))
             }
             .onEnded { _ in
-                guard pinchStart != nil, let zoom = info(.zoom) else { return }
+                guard pinchStart != nil else { return }
                 pinchStart = nil
-                let target = clamp(Double(zoom.current) * scale, zoom)
-                guard target != zoom.current else {
-                    scale = 1
-                    return
-                }
-                settling = true
-                camera.commit(.zoom, target)
+                save(.zoom)
             }
     }
 
     /// One scroll-wheel event over the preview: wheel away from you zooms in.
-    /// The camera gets the zoom once the wheel rests.
     private func zoom(byScrolling event: NSEvent) {
         guard let zoom = info(.zoom) else { return }
         let base = scroll.zoom ?? zoom.current
         // Undo natural scrolling so the wheel's direction always means the same.
         let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let rate = event.hasPreciseScrollingDeltas ? 0.004 : 0.06
-        let target = clamp(Double(base) * exp(delta * rate), zoom)
-        scroll.zoom = target
-        scale = CGFloat(target) / CGFloat(zoom.current)
+        let next = clamp(Double(base) * exp(delta * rate), zoom)
+        scroll.zoom = next
+        camera.drag(.zoom, to: next)
         scroll.commitSoon { [camera] in
-            guard target != zoom.current else {
-                scale = 1
-                return
-            }
-            settling = true
-            camera.commit(.zoom, target)
+            camera.commit(.zoom, next)
         }
     }
 
@@ -383,6 +325,20 @@ private struct FramingGestures: ViewModifier {
         if let zoom = info(.zoom) { camera.commit(.zoom, zoom.default) }
         if let pan = info(.pan) { camera.commit(.pan, pan.default) }
         if let tilt = info(.tilt) { camera.commit(.tilt, tilt.default) }
+    }
+
+    private var panel: CameraPanel? { camera.panel }
+
+    /// Set a control live while the gesture runs.
+    private func send(_ control: Control, _ value: Int32) {
+        sent[control] = value
+        camera.drag(control, to: value)
+    }
+
+    /// Save the value the gesture last sent, when it sent one.
+    private func save(_ control: Control) {
+        guard let value = sent.removeValue(forKey: control) else { return }
+        camera.commit(control, value)
     }
 
     private func clamp(_ value: Double, _ info: ControlInfo) -> Int32 {
