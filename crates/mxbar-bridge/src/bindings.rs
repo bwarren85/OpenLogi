@@ -28,6 +28,7 @@ use openlogi_core::config::Config;
 pub use service::BindingError;
 
 use crate::devices::MouseId;
+use crate::thumb_wheel;
 
 /// A control on a mouse that can be given an action. The left and right
 /// buttons aren't here: they always click.
@@ -342,48 +343,46 @@ pub(crate) fn panel(
             .cloned()
             .unwrap_or_else(|| default_for(button))
     };
-    // The thumb wheel's actions in the profile shown: an app's own, else
-    // All Apps'.
-    let thumb_action = |button: ButtonId| {
-        overrides
-            .and_then(|map| map.get(&button))
-            .cloned()
-            .unwrap_or_else(|| binding_of(button).click_action())
-    };
+    // The thumb wheel as it scrolls, which isn't always as it's stored.
+    let wheel = thumb_wheel::read(config, key);
+    let wheel_app = app.as_deref().and_then(|app| wheel.apps.get(app));
     let controls = MouseControl::all_on(mouse)
         .iter()
         .map(|&control| {
             let binding = if control == MouseControl::ThumbWheel {
                 ControlBinding::ThumbWheel {
-                    up: choice(&binding_of(ButtonId::ThumbwheelScrollUp).click_action()),
-                    down: choice(&binding_of(ButtonId::ThumbwheelScrollDown).click_action()),
+                    up: choice(&wheel.all_apps.up),
+                    down: choice(&wheel.all_apps.down),
                 }
             } else {
                 project(&binding_of(control.button()))
             };
-            let is_default = control.buttons().iter().all(|&button| {
-                stored
-                    .get(&button)
-                    .is_none_or(|binding| *binding == default_for(button))
-            }) && (control != MouseControl::HapticPanel
-                || stored.contains_key(&ButtonId::HapticPanel));
+            let is_default = if control == MouseControl::ThumbWheel {
+                wheel.all_apps.is_reversed() == Some(false)
+            } else {
+                control.buttons().iter().all(|&button| {
+                    stored
+                        .get(&button)
+                        .is_none_or(|binding| *binding == default_for(button))
+                }) && (control != MouseControl::HapticPanel
+                    || stored.contains_key(&ButtonId::HapticPanel))
+            };
             ControlState {
                 control,
                 binding,
-                app_override: override_for(control.button()),
+                app_override: if control == MouseControl::ThumbWheel {
+                    wheel_app.map(|pair| choice(&pair.up))
+                } else {
+                    override_for(control.button())
+                },
                 app_override_down: (control == MouseControl::ThumbWheel)
-                    .then(|| override_for(ButtonId::ThumbwheelScrollDown))
+                    .then(|| wheel_app.map(|pair| choice(&pair.down)))
                     .flatten(),
                 can_hold: control.can_hold(),
                 can_gesture: control.can_gesture(),
                 is_default,
                 thumb_wheel_reversed: (control == MouseControl::ThumbWheel)
-                    .then(|| {
-                        thumb_wheel_reversed(
-                            &thumb_action(ButtonId::ThumbwheelScrollUp),
-                            &thumb_action(ButtonId::ThumbwheelScrollDown),
-                        )
-                    })
+                    .then(|| wheel.pair(app.as_deref()).is_reversed())
                     .flatten(),
             }
         })
@@ -430,35 +429,6 @@ pub(crate) enum EditRefused {
 }
 
 /// Set one action of `control`, in all apps or in `app`'s profile.
-/// Whether a thumb wheel turning `up` and `down` scrolls the other way
-/// round: `None` unless the two scroll sideways in opposite directions.
-fn thumb_wheel_reversed(up: &Action, down: &Action) -> Option<bool> {
-    match (up, down) {
-        (Action::HorizontalScrollLeft, Action::HorizontalScrollRight) => Some(false),
-        (Action::HorizontalScrollRight, Action::HorizontalScrollLeft) => Some(true),
-        _ => None,
-    }
-}
-
-/// Point the thumb wheel's sideways scroll the other way, or back, by
-/// swapping which turn scrolls left and which right. Nothing is sent to the
-/// mouse: the agent just runs the other action.
-pub(crate) fn set_thumb_wheel_reversed(
-    config: &mut Config,
-    key: &str,
-    app: Option<&str>,
-    reversed: bool,
-) -> Result<(), EditRefused> {
-    let (up, down) = if reversed {
-        (Action::HorizontalScrollRight, Action::HorizontalScrollLeft)
-    } else {
-        (Action::HorizontalScrollLeft, Action::HorizontalScrollRight)
-    };
-    let control = MouseControl::ThumbWheel;
-    set_action(config, key, app, control, BindingSlot::ThumbUp, up)?;
-    set_action(config, key, app, control, BindingSlot::ThumbDown, down)
-}
-
 pub(crate) fn set_action(
     config: &mut Config,
     key: &str,
@@ -468,8 +438,12 @@ pub(crate) fn set_action(
     action: Action,
 ) -> Result<(), EditRefused> {
     let button = match (control, slot) {
-        (MouseControl::ThumbWheel, BindingSlot::ThumbUp) => ButtonId::ThumbwheelScrollUp,
-        (MouseControl::ThumbWheel, BindingSlot::ThumbDown) => ButtonId::ThumbwheelScrollDown,
+        // The thumb wheel's own rules decide how its actions are stored.
+        (MouseControl::ThumbWheel, BindingSlot::ThumbUp | BindingSlot::ThumbDown) => {
+            let up = matches!(slot, BindingSlot::ThumbUp);
+            thumb_wheel::set_action(config, key, app, up, action);
+            return Ok(());
+        }
         (MouseControl::ThumbWheel, _) | (_, BindingSlot::ThumbUp | BindingSlot::ThumbDown) => {
             return Err(EditRefused::NoSuchSlot);
         }
@@ -542,6 +516,10 @@ pub(crate) fn set_gesture_mode(
 /// Put `control` back to MXBar's default in all apps, or drop `app`'s
 /// override so the control follows all apps again.
 pub(crate) fn reset(config: &mut Config, key: &str, app: Option<&str>, control: MouseControl) {
+    if control == MouseControl::ThumbWheel {
+        thumb_wheel::reset(config, key, app);
+        return;
+    }
     for button in control.buttons() {
         match app {
             Some(app) => config.set_per_app_binding(key, app, button, None),

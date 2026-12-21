@@ -227,7 +227,7 @@ pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> Po
         },
         thumb_wheel_speed: caps
             .thumbwheel
-            .then(|| speed_position(config.thumbwheel_sensitivity(key).into_inner())),
+            .then(|| speed_position(crate::thumb_wheel::read(config, key).speed.into_inner())),
         wheel_hold: (caps.virtual_thumbwheel && !caps.thumbwheel).then(|| WheelHoldSetting {
             back: config.is_wheel_hold(key, ButtonId::Back),
             forward: config.is_wheel_hold(key, ButtonId::Forward),

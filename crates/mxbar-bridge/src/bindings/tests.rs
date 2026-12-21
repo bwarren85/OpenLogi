@@ -362,48 +362,45 @@ fn a_recorded_shortcut_round_trips_through_its_id() {
 }
 
 #[test]
-fn the_thumb_wheel_reverses_by_swapping_its_actions() {
+fn the_panel_shows_the_thumb_wheel_as_it_scrolls() {
     let mut config = Config::default();
     let thumb = |config: &Config, app: Option<&str>| {
         state(
             &panel(config, KEY, MouseId::Master, app.map(str::to_owned)),
             MouseControl::ThumbWheel,
         )
-        .thumb_wheel_reversed
+        .clone()
     };
-    assert_eq!(thumb(&config, None), Some(false));
-    set_thumb_wheel_reversed(&mut config, KEY, None, true).unwrap();
-    assert_eq!(thumb(&config, None), Some(true));
-    let stored = config.stored_bindings(KEY);
-    assert_eq!(
-        stored
-            .get(&ButtonId::ThumbwheelScrollUp)
-            .map(Binding::click_action),
-        Some(Action::HorizontalScrollRight)
-    );
-    assert_eq!(
-        stored
-            .get(&ButtonId::ThumbwheelScrollDown)
-            .map(Binding::click_action),
-        Some(Action::HorizontalScrollLeft)
-    );
-    set_thumb_wheel_reversed(&mut config, KEY, None, false).unwrap();
-    assert_eq!(thumb(&config, None), Some(false));
+    assert_eq!(thumb(&config, None).thumb_wheel_reversed, Some(false));
+    assert!(thumb(&config, None).is_default);
+    crate::thumb_wheel::set_reversed(&mut config, KEY, None, true);
+    let reversed = thumb(&config, None);
+    assert_eq!(reversed.thumb_wheel_reversed, Some(true));
+    assert!(!reversed.is_default);
+    let ControlBinding::ThumbWheel { up, down } = reversed.binding else {
+        panic!("the thumb wheel shows a pair");
+    };
+    assert_eq!(up.label, "Scroll Right");
+    assert_eq!(down.label, "Scroll Left");
+    reset(&mut config, KEY, None, MouseControl::ThumbWheel);
+    assert_eq!(thumb(&config, None).thumb_wheel_reversed, Some(false));
 }
 
 #[test]
 fn an_app_can_reverse_the_thumb_wheel_on_its_own() {
     let mut config = Config::default();
-    set_thumb_wheel_reversed(&mut config, KEY, Some("com.apple.Safari"), true).unwrap();
+    crate::thumb_wheel::set_reversed(&mut config, KEY, Some("com.apple.Safari"), true);
     let in_app = panel(
         &config,
         KEY,
         MouseId::Master,
         Some("com.apple.Safari".to_owned()),
     );
+    let wheel = state(&in_app, MouseControl::ThumbWheel);
+    assert_eq!(wheel.thumb_wheel_reversed, Some(true));
     assert_eq!(
-        state(&in_app, MouseControl::ThumbWheel).thumb_wheel_reversed,
-        Some(true)
+        wheel.app_override.as_ref().map(|c| c.label.as_str()),
+        Some("Scroll Right")
     );
     let everywhere = panel(&config, KEY, MouseId::Master, None);
     assert_eq!(

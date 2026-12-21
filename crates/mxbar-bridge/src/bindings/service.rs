@@ -6,8 +6,7 @@ use openlogi_core::config::{Config, ConfigError};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
-    missing_defaults, panel, reset, set_action, set_gesture_mode, set_thumb_wheel_reversed,
-    shortcut, write_defaults,
+    missing_defaults, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock, pointer};
@@ -114,7 +113,8 @@ impl Bridge {
         reversed: bool,
     ) -> Result<BindingsPanel, BindingError> {
         self.edit_bindings(mouse, app, |config, key, app| {
-            set_thumb_wheel_reversed(config, key, app, reversed)
+            crate::thumb_wheel::set_reversed(config, key, app, reversed);
+            Ok(())
         })
     }
 
