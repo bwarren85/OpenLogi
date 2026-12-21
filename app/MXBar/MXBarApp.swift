@@ -20,6 +20,8 @@ struct MXBarApp: App {
         .defaultSize(width: 1280, height: 820)
         .commands {
             CommandGroup(before: .sidebar) {
+                Button("All Devices") { model.selection = nil }
+                    .keyboardShortcut("0", modifiers: .command)
                 ForEach(Array(DeviceID.allCases.enumerated()), id: \.element) { index, id in
                     Button(id.displayName) { model.selection = id }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)

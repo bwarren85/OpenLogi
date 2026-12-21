@@ -1,79 +1,150 @@
 import AppKit
 import SwiftUI
 
-/// Sidebar of the three devices; the detail shows the selected one.
+/// A home page of the three devices; clicking one opens its page, and the
+/// toolbar's back button returns. The menu bar and ⌘1–3 open a page directly.
 struct MainWindow: View {
     @Environment(AgentModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
-        let selection = model.selection
-        NavigationSplitView {
-            List(DeviceID.allCases, selection: $model.selection) { id in
-                DeviceRow(id: id)
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
-        } detail: {
-            if selection == .brio, model.isBrioConnected, let camera = model.camera {
-                CameraPanelView()
-                    .environment(camera)
-                    .environment(model.preview)
-                    .navigationTitle(DeviceID.brio.displayName)
-            } else if let selection, model.mouse(selection) != nil, let pointer = model.pointers[selection],
-                      let buttons = model.buttons[selection] {
-                MousePanelView(id: selection)
-                    .environment(pointer)
-                    .environment(buttons)
-            } else if let selection {
-                DeviceDetail(id: selection)
-            } else {
-                ContentUnavailableView("Select a device", systemImage: "sidebar.left")
-            }
+        NavigationStack(path: Binding {
+            model.selection.map { [$0] } ?? []
+        } set: { path in
+            model.selection = path.last
+        }) {
+            HomeView()
+                .navigationDestination(for: DeviceID.self) { id in
+                    DeviceView(id: id)
+                }
         }
     }
 }
 
-private struct DeviceRow: View {
+/// The page for one device: its settings when MXBar can reach it, otherwise
+/// what's wrong.
+private struct DeviceView: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(id.displayName)
-                Text(subtitle)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+        if id == .brio, model.isBrioConnected, let camera = model.camera {
+            CameraPanelView()
+                .environment(camera)
+                .environment(model.preview)
+                .navigationTitle(DeviceID.brio.displayName)
+        } else if model.mouse(id) != nil, let pointer = model.pointers[id], let buttons = model.buttons[id] {
+            MousePanelView(id: id)
+                .environment(pointer)
+                .environment(buttons)
+        } else {
+            DeviceDetail(id: id)
+        }
+    }
+}
+
+/// Every device as a card with its render, name and state.
+private struct HomeView: View {
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 20)], spacing: 20) {
+                ForEach(DeviceID.allCases) { id in
+                    DeviceCard(id: id)
+                }
             }
-        } icon: {
+            .padding(32)
+            .frame(maxWidth: 1080)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center)
+        .navigationTitle("Devices")
+    }
+}
+
+private struct DeviceCard: View {
+    @Environment(AgentModel.self) private var model
+    let id: DeviceID
+    @State private var hovering = false
+
+    var body: some View {
+        Button { model.selection = id } label: {
+            VStack(spacing: 18) {
+                picture
+                    .frame(height: 210)
+                    .frame(maxWidth: .infinity)
+                    .scaleEffect(hovering ? 1.03 : 1)
+                VStack(spacing: 5) {
+                    Text(id.displayName)
+                        .font(.title3.weight(.semibold))
+                    HStack(spacing: 6) {
+                        StatusDot(isPresent: model.isPresent(id), isLive: id == .brio && model.brioLiveLabel != nil)
+                        Text(model.status(of: id))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .font(.callout)
+                    .monospacedDigit()
+                }
+            }
+            .padding(.vertical, 28)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
+                        in: .rect(cornerRadius: Design.cardRadius, style: .continuous))
+            .contentShape(.rect(cornerRadius: Design.cardRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .accessibilityLabel("\(id.displayName), \(model.status(of: id))")
+        .accessibilityHint("Shows its settings")
+    }
+
+    /// The render when one is cached, the device's symbol otherwise. Dimmed
+    /// while the device isn't connected.
+    @ViewBuilder private var picture: some View {
+        if let image = model.images?[id] {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                // The camera is wide and short; held narrower it weighs about
+                // the same as the mice beside it.
+                .frame(maxWidth: id == .brio ? 210 : nil)
+                .opacity(model.isPresent(id) ? 1 : 0.55)
+                .accessibilityHidden(true)
+        } else {
             Image(systemName: id.systemImage)
-                .foregroundStyle(isPresent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .font(.system(size: 64, weight: .light))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 2)
     }
+}
 
+extension AgentModel {
     /// Connected right now: an online mouse, or a plugged-in Brio.
-    private var isPresent: Bool {
+    func isPresent(_ id: DeviceID) -> Bool {
         switch id {
-        case .master, .anywhere: model.mouse(id)?.online == true
-        case .brio: model.isBrioConnected
+        case .master, .anywhere: mouse(id)?.online == true
+        case .brio: isBrioConnected
         }
     }
 
-    private var subtitle: String {
+    /// One line on the device's state, for its card.
+    func status(of id: DeviceID) -> String {
         switch id {
         case .master, .anywhere:
-            guard let mouse = model.mouse(id) else {
-                return model.connection.isConnected ? "Not found" : "Agent not running"
+            guard let mouse = mouse(id) else {
+                return connection.isConnected ? "Not found" : "Agent not running"
             }
             guard mouse.online else { return "Asleep" }
             return [mouse.battery?.label, mouse.transport.label].compactMap(\.self).joined(separator: " · ")
         case .brio:
-            switch model.brio {
+            switch brio {
             case .none: return "Checking…"
             case .some(.none): return "Not connected"
-            case .some(.some): return model.brioStatus
+            case .some(.some): return brioStatus
             }
         }
     }
