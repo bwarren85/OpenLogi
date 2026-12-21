@@ -62,31 +62,23 @@ extension ChargeLevel {
     }
 }
 
+extension Profile {
+    var displayName: String {
+        guard builtin else { return id }
+        switch id {
+        case "default": return "Default"
+        case "streaming": return "Streaming"
+        case "video_call": return "Video call"
+        default: return id
+        }
+    }
+}
+
 extension CameraPanel {
     /// The selected profile's name, or "Custom settings" when none is.
     var activeProfileName: String {
         guard let activeProfile,
               let profile = profiles.first(where: { $0.id == activeProfile }) else { return "Custom settings" }
         return profile.displayName
-    }
-}
-
-extension AgentModel {
-    /// The Brio's selected profile for status lines, or "Connected" before its
-    /// panel has been read.
-    var brioProfileName: String {
-        camera?.panel?.activeProfileName ?? "Connected"
-    }
-
-    /// What the Brio is streaming to, or `nil` while it's idle. CoreMediaIO
-    /// counts MXBar's own preview too.
-    var brioLiveLabel: String? {
-        guard cameraLive.isStreaming else { return nil }
-        return preview.status == .running ? "Live" : "In use by another app"
-    }
-
-    /// The Brio's one-line status for the sidebar and menu bar panel.
-    var brioStatus: String {
-        [brioLiveLabel, brioProfileName].compactMap(\.self).joined(separator: " · ")
     }
 }
