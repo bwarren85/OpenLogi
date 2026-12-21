@@ -11,6 +11,9 @@ cd "$ROOT"
 # Xcode runs build phases with a minimal PATH and its own SDK settings.
 export PATH="$HOME/.cargo/bin:$PATH"
 unset SDKROOT
+# C dependencies (ring, under the asset fetch's TLS) need the macOS SDK's headers.
+SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+export SDKROOT
 export MACOSX_DEPLOYMENT_TARGET=26.0
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
