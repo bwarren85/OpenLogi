@@ -283,6 +283,39 @@ impl Bridge {
         })
     }
 
+    /// How far a wheel notch scrolls, as a speed slider position (1× at 50).
+    /// The agent keeps one scroll speed for every mouse.
+    ///
+    /// # Errors
+    /// See [`PointerError`].
+    pub fn set_scroll_speed(
+        &self,
+        mouse: MouseId,
+        position: f32,
+    ) -> Result<PointerPanel, PointerError> {
+        self.write_config(mouse, true, move |config, _| {
+            config.app_settings.vertical_scroll_sensitivity = super::scroll_sensitivity(position);
+        })
+    }
+
+    /// How fast this mouse's thumb wheel scrolls, as a speed slider position
+    /// (1× at 50).
+    ///
+    /// # Errors
+    /// See [`PointerError`].
+    pub fn set_thumb_wheel_speed(
+        &self,
+        mouse: MouseId,
+        position: f32,
+    ) -> Result<PointerPanel, PointerError> {
+        self.write_config(mouse, true, move |config, key| {
+            config.set_device_thumbwheel_sensitivity(
+                key,
+                Some(super::thumb_wheel_sensitivity(position)),
+            );
+        })
+    }
+
     /// Make holding `button` turn the wheel into a horizontal scroll. A press
     /// without scrolling still does what the button did.
     ///

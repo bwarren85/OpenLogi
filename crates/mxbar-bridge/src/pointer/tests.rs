@@ -178,3 +178,58 @@ fn writing_smartshift_keeps_the_wheels_torque_when_the_setting_has_none() {
         Some(90)
     );
 }
+
+#[test]
+fn the_speed_slider_puts_normal_speed_in_the_middle() {
+    assert!((speed_position(VerticalScrollSensitivity::DEFAULT.into_inner()) - 50.0).abs() < 1e-4);
+    assert!(speed_position(VerticalScrollSensitivity::MIN.into_inner()).abs() < 1e-4);
+    assert!((speed_position(VerticalScrollSensitivity::MAX.into_inner()) - 100.0).abs() < 1e-4);
+    assert!((speed_multiplier(50.0) - 1.0).abs() < 1e-4);
+    assert!(speed_multiplier(25.0) < 1.0 && speed_multiplier(75.0) > 1.0);
+}
+
+#[test]
+fn every_sensitivity_survives_the_slider_round_trip() {
+    for raw in 1..=100_u8 {
+        let back = scroll_sensitivity(speed_position(raw));
+        assert_eq!(back.into_inner(), raw, "sensitivity {raw}");
+    }
+}
+
+#[test]
+fn positions_off_the_slider_clamp_to_its_ends() {
+    assert_eq!(scroll_sensitivity(-10.0), VerticalScrollSensitivity::MIN);
+    assert_eq!(scroll_sensitivity(250.0), VerticalScrollSensitivity::MAX);
+    assert_eq!(
+        thumb_wheel_sensitivity(50.0),
+        ThumbwheelSensitivity::DEFAULT
+    );
+}
+
+#[test]
+fn only_a_mouse_with_a_thumb_wheel_reports_its_speed() {
+    let mut config = Config::default();
+    config.set_device_thumbwheel_sensitivity(KEY, Some(thumb_wheel_sensitivity(75.0)));
+    let with = panel(
+        &target(
+            Capabilities {
+                thumbwheel: true,
+                ..Capabilities::default()
+            },
+            true,
+        ),
+        &DeviceReads::default(),
+        &config,
+    );
+    let without = panel(
+        &target(Capabilities::default(), true),
+        &DeviceReads::default(),
+        &config,
+    );
+    assert!((with.thumb_wheel_speed.expect("has a thumb wheel") - 75.0).abs() < 1.0);
+    assert_eq!(without.thumb_wheel_speed, None);
+    assert!(
+        (with.scroll.speed - 50.0).abs() < 1e-4,
+        "scroll speed starts at normal"
+    );
+}

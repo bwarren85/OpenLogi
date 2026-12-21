@@ -17,6 +17,7 @@ mod service;
 use openlogi_core::binding::ButtonId;
 use openlogi_core::config::{
     Config, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution,
+    ThumbwheelSensitivity, VerticalScrollSensitivity,
 };
 use openlogi_core::device::{Capabilities, DeviceInventory};
 use openlogi_core::device_order::{DeviceIdentity, DeviceStableId, PhysicalDeviceKey};
@@ -82,7 +83,7 @@ pub struct ForceSetting {
 }
 
 /// Scrolling settings held in the config.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ScrollSetting {
     /// Scroll the other way from the system direction.
     pub inverted: bool,
@@ -91,6 +92,9 @@ pub struct ScrollSetting {
     pub high_resolution: Option<bool>,
     /// Smooth the wheel's steps on the Mac.
     pub smooth: bool,
+    /// How far a wheel notch scrolls, as a [`speed_position`]. The agent
+    /// keeps one value for every mouse.
+    pub speed: f32,
 }
 
 /// Holding Back or Forward turns the main wheel into a horizontal scroll.
@@ -130,6 +134,9 @@ pub struct PointerPanel {
     pub smartshift: Option<SmartShiftSetting>,
     pub force: Option<ForceSetting>,
     pub scroll: ScrollSetting,
+    /// How fast the thumb wheel scrolls, as a [`speed_position`]; only on
+    /// mice with one.
+    pub thumb_wheel_speed: Option<f32>,
     /// Offered when the mouse can divert Back and Forward with wheel reports
     /// and has no thumb wheel of its own.
     pub wheel_hold: Option<WheelHoldSetting>,
@@ -216,12 +223,70 @@ pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> Po
             inverted: config.invert_scroll(key),
             high_resolution: reads.high_resolution,
             smooth: config.smooth_wheel(key),
+            speed: speed_position(config.app_settings.vertical_scroll_sensitivity.into_inner()),
         },
+        thumb_wheel_speed: caps
+            .thumbwheel
+            .then(|| speed_position(config.thumbwheel_sensitivity(key).into_inner())),
         wheel_hold: (caps.virtual_thumbwheel && !caps.thumbwheel).then(|| WheelHoldSetting {
             back: config.is_wheel_hold(key, ButtonId::Back),
             forward: config.is_wheel_hold(key, ButtonId::Forward),
         }),
     }
+}
+
+/// The agent's scroll sensitivities run 1 to 100 with 1× at 14, so a plain
+/// slider over them would put normal speed near its left end. MXBar's speed
+/// sliders run 0 to 100 with 1× in the middle: the left half covers 1 to 14,
+/// the right half 14 to 100. Both sensitivities share the scale.
+const SPEED_MIN: u8 = VerticalScrollSensitivity::MIN.into_inner();
+const SPEED_NORMAL: u8 = VerticalScrollSensitivity::DEFAULT.into_inner();
+const SPEED_MAX: u8 = VerticalScrollSensitivity::MAX.into_inner();
+
+/// Where a sensitivity sits on a speed slider.
+pub(crate) fn speed_position(sensitivity: u8) -> f32 {
+    let (value, min, normal, max) = (
+        f32::from(sensitivity),
+        f32::from(SPEED_MIN),
+        f32::from(SPEED_NORMAL),
+        f32::from(SPEED_MAX),
+    );
+    if value <= normal {
+        (value - min) / (normal - min) * 50.0
+    } else {
+        50.0 + (value - normal) / (max - normal) * 50.0
+    }
+}
+
+/// The sensitivity a speed slider position stands for, before rounding.
+fn speed_sensitivity(position: f32) -> f32 {
+    let position = position.clamp(0.0, 100.0);
+    let (min, normal, max) = (
+        f32::from(SPEED_MIN),
+        f32::from(SPEED_NORMAL),
+        f32::from(SPEED_MAX),
+    );
+    if position <= 50.0 {
+        min + position / 50.0 * (normal - min)
+    } else {
+        normal + (position - 50.0) / 50.0 * (max - normal)
+    }
+}
+
+pub(crate) fn scroll_sensitivity(position: f32) -> VerticalScrollSensitivity {
+    VerticalScrollSensitivity::from_rounded(speed_sensitivity(position))
+}
+
+pub(crate) fn thumb_wheel_sensitivity(position: f32) -> ThumbwheelSensitivity {
+    ThumbwheelSensitivity::from_rounded(speed_sensitivity(position))
+}
+
+/// How many times normal speed a speed slider position scrolls at, after
+/// the agent's rounding: 1 in the middle.
+#[uniffi::export]
+#[must_use]
+pub fn speed_multiplier(position: f32) -> f32 {
+    f32::from(scroll_sensitivity(position)) / f32::from(SPEED_NORMAL)
 }
 
 fn dpi_setting(info: &DpiInfo, config: &Config, key: &str) -> DpiSetting {
