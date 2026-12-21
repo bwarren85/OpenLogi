@@ -32,8 +32,8 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - Work one phase at a time with a review checkpoint at the end of each. Don't start the next phase until the user signs off.
 - Start each phase in plan mode. Save the agreed plan to `docs/plans/phase-N.md` before writing code, and before handing execution to a smaller model.
 - One commit per fix or step, conventional commit format (`feat(app): …`, `fix(bridge): …`, `docs: …`), so any change can be rolled back on its own. No AI attribution in commits.
-- Use Context7 for current UniFFI, SwiftUI, AVFoundation, CoreMediaIO and Vision docs rather than relying on memory.
-- Use Impeccable for UI work (Phases 1–5). Run code-simplifier before each phase's review checkpoint.
+- Use Context7 for current UniFFI, SwiftUI, AVFoundation and CoreMediaIO docs rather than relying on memory.
+- Use Impeccable for UI work (Phases 1–4). Run code-simplifier before each phase's review checkpoint.
 - Verify narrowly while iterating (`cargo check -p mxbar-bridge`, focused tests, an Xcode build of the target). Run the broader checks once at phase end.
 
 ## Build facts
