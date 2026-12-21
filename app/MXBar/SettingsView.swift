@@ -15,8 +15,12 @@ struct SettingsView: View {
                     loginItems.opensAtLogin
                 } set: { loginItems.setOpensAtLogin($0) })
                 .disabled(!loginItems.isInstalled)
-                if loginItems.needsApproval {
-                    LabeledContent("macOS needs you to allow MXBar") {
+                if loginItems.agentNeedsApproval {
+                    LabeledContent("Allow MXBar Agent so your buttons work") {
+                        Button("Open Login Items") { loginItems.openLoginItemsSettings() }
+                    }
+                } else if loginItems.appIsOffInLoginItems {
+                    LabeledContent("MXBar is switched off in Login Items") {
                         Button("Open Login Items") { loginItems.openLoginItemsSettings() }
                     }
                 }
@@ -41,6 +45,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { loginItems.refresh() }
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
     }
