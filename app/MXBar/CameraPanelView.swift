@@ -75,6 +75,7 @@ private struct ProblemRow: View {
 private struct PreviewSection: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
+    @Environment(FloatingPreview.self) private var floating
 
     var body: some View {
         @Bindable var preview = preview
@@ -88,7 +89,10 @@ private struct PreviewSection: View {
                     Text(mode.label).tag(Optional(mode))
                 }
             }
-            .disabled(preview.keptOtherAppsFormat || preview.modes.isEmpty)
+            .disabled(!preview.canChooseMode || preview.modes.isEmpty)
+            LabeledContent("Floating preview") {
+                Button(floating.isShown ? "Hide" : "Pop Out") { floating.toggle() }
+            }
             Toggle("Mirror preview", isOn: $preview.mirrored)
             Toggle("Show framing grid", isOn: $preview.showsGrid)
         } footer: {

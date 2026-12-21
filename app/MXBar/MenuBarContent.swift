@@ -3,7 +3,9 @@ import SwiftUI
 /// The menu bar menu: connection, both mice's batteries, the Brio.
 struct MenuBarContent: View {
     @Environment(AgentModel.self) private var model
+    @Environment(FloatingPreview.self) private var floating
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text(model.connection.summary)
@@ -24,6 +26,10 @@ struct MenuBarContent: View {
         }
         Label("MX Brio: \(model.isBrioConnected ? "connected" : "not connected")",
               systemImage: DeviceID.brio.systemImage)
+        Button(floating.isShown ? "Hide Floating Preview" : "Show Floating Preview") {
+            floating.toggle()
+        }
+        .modifier(GlobalShortcutHint(combo: floating.shortcut))
 
         Divider()
 
@@ -32,6 +38,11 @@ struct MenuBarContent: View {
             NSApplication.shared.activate()
         }
         .keyboardShortcut("o")
+        Button("Settings…") {
+            openSettings()
+            NSApplication.shared.activate()
+        }
+        .keyboardShortcut(",")
         Button("Quit MXBar") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
     }
@@ -40,5 +51,19 @@ struct MenuBarContent: View {
     private func symbol(for mouse: Mouse, id: DeviceID) -> String {
         guard mouse.online, let battery = mouse.battery else { return id.systemImage }
         return battery.systemImage
+    }
+}
+
+/// Shows a global shortcut beside a menu item. The menu doesn't handle it:
+/// the shortcut works system-wide through `GlobalHotKey`.
+private struct GlobalShortcutHint: ViewModifier {
+    let combo: KeyCombo?
+
+    func body(content: Content) -> some View {
+        if let combo, let shortcut = combo.keyboardShortcut {
+            content.keyboardShortcut(shortcut)
+        } else {
+            content
+        }
     }
 }
