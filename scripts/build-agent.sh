@@ -32,10 +32,10 @@ lipo -create $(for t in $TARGETS; do echo "target/$t/release/$BIN"; done) -outpu
 if [ -n "${TARGET_BUILD_DIR:-}" ] && [ -n "${EXECUTABLE_PATH:-}" ]; then
     DEST="$TARGET_BUILD_DIR/$EXECUTABLE_PATH"
     mkdir -p "$(dirname "$DEST")"
-    # Only when it changed: replacing it voids the helper's signature, and
-    # the phase declares it as its output so Xcode signs it again then.
-    if ! cmp -s "$OUT/$BIN" "$DEST"; then
-        cp "$OUT/$BIN" "$DEST"
-        echo "mxbar-agent: $DEST"
-    fi
+    # Copied on every build, which voids the helper's signature. (Comparing
+    # first can't skip it: the copy in the helper is signed, the fresh
+    # binary isn't.) The phase declares it as its output, so Xcode signs the
+    # helper again afterwards.
+    cp "$OUT/$BIN" "$DEST"
+    echo "mxbar-agent: $DEST"
 fi
