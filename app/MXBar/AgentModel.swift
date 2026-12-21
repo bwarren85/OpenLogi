@@ -34,6 +34,10 @@ final class AgentModel {
     let pointers: [DeviceID: PointerModel]
     /// Each mouse's button mappings; empty only if the bridge couldn't start.
     let buttons: [DeviceID: ButtonsModel]
+    /// The MX Master 4's scroll settings for single apps; `nil` only if the
+    /// bridge couldn't start. (The agent keeps one scroll speed for all mice,
+    /// so only one mouse can have them.)
+    let appScroll: AppScrollModel?
     /// Each device's render, for its icon; `nil` only if the bridge couldn't start.
     let images: DeviceImages?
 
@@ -46,14 +50,17 @@ final class AgentModel {
             let bridge = try Bridge()
             let camera = CameraModel(bridge: bridge)
             self.camera = camera
+            let master = PointerModel(bridge: bridge, mouse: .master)
             pointers = [
-                .master: PointerModel(bridge: bridge, mouse: .master),
+                .master: master,
                 .anywhere: PointerModel(bridge: bridge, mouse: .anywhere),
             ]
             buttons = [
                 .master: ButtonsModel(bridge: bridge, mouse: .master),
                 .anywhere: ButtonsModel(bridge: bridge, mouse: .anywhere),
             ]
+            let appScroll = AppScrollModel(driver: master, store: Self.appScrollStore)
+            self.appScroll = appScroll
             let images = DeviceImages(bridge: bridge)
             images.loadAll()
             self.images = images
@@ -61,13 +68,22 @@ final class AgentModel {
             let preview = preview
             camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
             bridge.start(listener: BridgeEvents(model: self))
+            appScroll.followFrontApp()
         } catch {
             camera = nil
             pointers = [:]
             buttons = [:]
+            appScroll = nil
             images = nil
             connection = .failed(message: error.localizedDescription)
         }
+    }
+
+    /// Where per-app scrolling is saved. A build using the mock agent
+    /// (`OPENLOGI_PROFILE`) keeps its own, away from the real mouse's.
+    private static var appScrollStore: UserDefaults {
+        ProcessInfo.processInfo.environment["OPENLOGI_PROFILE"]
+            .flatMap { UserDefaults(suiteName: "com.bwarren85.mxbar.\($0)") } ?? .standard
     }
 
     /// The last camera scan found the Brio.
@@ -93,6 +109,7 @@ final class AgentModel {
         self.mice = mice
         pointers[.master]?.seen(mice.master)
         pointers[.anywhere]?.seen(mice.anywhere)
+        appScroll?.mouseSeen(online: mice.master?.online == true)
         if mice.master != nil { images?.seen(.master) }
         if mice.anywhere != nil { images?.seen(.anywhere) }
     }
