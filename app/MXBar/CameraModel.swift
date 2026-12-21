@@ -102,13 +102,14 @@ final class CameraModel {
         }
     }
 
-    /// The glide's tick: about one camera frame at 30 fps.
-    private static let glideTick: TimeInterval = 1.0 / 30
+    /// The glide's tick: one camera frame at 60 fps, so the camera has a
+    /// fresh value for every frame at 30 or 60.
+    private static let glideTick: TimeInterval = 1.0 / 60
     /// How much of the remaining distance each tick covers. Mouse moves come
     /// in uneven bursts; sending them as they come makes the picture and its
     /// settings visibly step. Covering a share of the gap per frame turns
     /// them into small, even changes.
-    private static let glideShare = 0.35
+    private static let glideShare = 0.5
 
     private func startGlide() {
         guard glideTimer == nil else { return }
