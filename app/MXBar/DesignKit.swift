@@ -222,13 +222,44 @@ struct SettingRow<Control: View>: View {
 struct SwitchRow: View {
     let title: String
     @Binding var isOn: Bool
+    /// The model is writing; the switch shows a spinner while its own
+    /// change is among the writes.
+    var isWorking = false
+    @State private var pending = PendingWrite()
 
     var body: some View {
         SettingRow(title: title) {
-            Toggle(title, isOn: $isOn)
+            HStack(spacing: 6) {
+                pending.spinner(isWorking: isWorking)
+                Toggle(title, isOn: Binding {
+                    isOn
+                } set: {
+                    pending.begin()
+                    isOn = $0
+                })
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
+            }
+        }
+        .onChange(of: isWorking) { _, working in pending.update(isWorking: working) }
+    }
+}
+
+/// One control's change, from the user making it until the model's writes
+/// finish, so only the control that changed shows a spinner.
+struct PendingWrite {
+    private var isPending = false
+
+    mutating func begin() { isPending = true }
+
+    mutating func update(isWorking: Bool) {
+        if !isWorking { isPending = false }
+    }
+
+    @ViewBuilder func spinner(isWorking: Bool) -> some View {
+        if isPending, isWorking {
+            ProgressView().controlSize(.mini)
         }
     }
 }

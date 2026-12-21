@@ -242,16 +242,16 @@ private struct ScrollingCard: View {
         SettingsCard(title: "Scrolling") {
             SwitchRow(title: "Reverse scroll direction", isOn: Binding {
                 panel.scroll.inverted
-            } set: { pointer.setScrollInverted($0) })
+            } set: { pointer.setScrollInverted($0) }, isWorking: pointer.isWorking)
             if let high = panel.scroll.highResolution {
                 SwitchRow(title: "High-resolution scrolling", isOn: Binding {
                     high
-                } set: { pointer.setHighResolutionScroll($0) })
+                } set: { pointer.setHighResolutionScroll($0) }, isWorking: pointer.isWorking)
                 .disabled(!panel.online)
             }
             SwitchRow(title: "Smooth scrolling", isOn: Binding {
                 panel.scroll.smooth
-            } set: { pointer.setSmoothScroll($0) })
+            } set: { pointer.setSmoothScroll($0) }, isWorking: pointer.isWorking)
         }
     }
 }
@@ -259,27 +259,33 @@ private struct ScrollingCard: View {
 private struct SmartShiftRows: View {
     @Environment(PointerModel.self) private var pointer
     let setting: SmartShiftSetting
+    @State private var modeWrite = PendingWrite()
 
     var body: some View {
         SettingRow(title: "Wheel mode") {
-            Picker("Wheel mode", selection: Binding {
-                setting.ratchet
-            } set: { ratchet in
-                write { $0.ratchet = ratchet }
-            }) {
-                Text("Ratchet").tag(true)
-                Text("Free spin").tag(false)
+            HStack(spacing: 6) {
+                modeWrite.spinner(isWorking: pointer.isWorking)
+                Picker("Wheel mode", selection: Binding {
+                    setting.ratchet
+                } set: { ratchet in
+                    modeWrite.begin()
+                    write { $0.ratchet = ratchet }
+                }) {
+                    Text("Ratchet").tag(true)
+                    Text("Free spin").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
         }
+        .onChange(of: pointer.isWorking) { _, working in modeWrite.update(isWorking: working) }
         if setting.ratchet {
             SwitchRow(title: "SmartShift", isOn: Binding {
                 setting.smart
             } set: { smart in
                 write { $0.smart = smart }
-            })
+            }, isWorking: pointer.isWorking)
             SettingSlider(
                 title: "Free spin above",
                 value: Double(setting.threshold),
@@ -324,10 +330,10 @@ private struct HorizontalScrollCard: View {
                      note: "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.") {
             SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
                 hold.back
-            } set: { pointer.setWheelHold(.back, on: $0) })
+            } set: { pointer.setWheelHold(.back, on: $0) }, isWorking: pointer.isWorking)
             SwitchRow(title: "Hold Forward to scroll sideways", isOn: Binding {
                 hold.forward
-            } set: { pointer.setWheelHold(.forward, on: $0) })
+            } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
         }
     }
 }
