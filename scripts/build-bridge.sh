@@ -31,7 +31,7 @@ lipo -create $(for t in $TARGETS; do echo "target/$t/release/$LIB"; done) \
 # The frameworks the Rust crates link against (from `--print native-static-libs`),
 # so Swift picks them up through the modulemap with no extra Xcode settings.
 BINDGEN="cargo run -q -p mxbar-bridge --features bindgen --bin uniffi-bindgen-swift --"
-$BINDGEN "$OUT/universal/$LIB" "$OUT/headers" --headers --modulemap --xcframework \
+$BINDGEN "$OUT/universal/$LIB" "$OUT/headers" --headers --modulemap \
     --module-name mxbar_bridgeFFI --modulemap-filename module.modulemap \
     --link-frameworks CoreFoundation --link-frameworks Foundation \
     --link-frameworks IOKit --link-frameworks AVFoundation \
