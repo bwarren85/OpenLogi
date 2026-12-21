@@ -31,8 +31,9 @@ final class AgentModel {
     private(set) var mice = AgentModel.noMice
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
-    /// The device the main window shows; the menu bar panel sets it too.
-    var selection: DeviceID? = .master
+    /// The device page the main window shows, or `nil` for the home page.
+    /// The menu bar panel sets it too.
+    var selection: DeviceID?
 
     /// The Brio's camera panel; `nil` only if the bridge couldn't start.
     let camera: CameraModel?
