@@ -90,6 +90,12 @@ final class ButtonsModel {
         }
     }
 
+    /// Swap which way the thumb wheel scrolls, in the profile shown.
+    func setThumbWheelReversed(_ reversed: Bool) {
+        let app = app
+        run { try $0.setThumbWheelReversed(mouse: $1, app: app, reversed: reversed) }
+    }
+
     func reset(_ control: MouseControl) {
         let app = app
         run { try $0.resetControl(mouse: $1, app: app, control: control) }

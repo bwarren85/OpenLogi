@@ -337,6 +337,7 @@ struct ActionInspector: View {
     @ViewBuilder private func allAppsRows(_ state: ControlState) -> some View {
         switch state.binding {
         case .thumbWheel(let up, let down):
+            reverseToggle(state)
             row("Turn up", ActionPicker(current: up) { buttons.set(control, .thumbUp, to: $0) })
             row("Turn down", ActionPicker(current: down) { buttons.set(control, .thumbDown, to: $0) })
         case .gesture(let directions):
@@ -377,6 +378,7 @@ struct ActionInspector: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         if control == .thumbWheel {
+            reverseToggle(state)
             row("Turn up", overridePicker(current: state.appOverride, slot: .thumbUp))
             row("Turn down", overridePicker(current: state.appOverrideDown, slot: .thumbDown))
         } else {
@@ -390,6 +392,20 @@ struct ActionInspector: View {
         ActionPicker(current: current, noneLabel: "Same as All Apps", offersNone: false) {
             buttons.set(control, slot, to: $0)
         }
+    }
+
+    /// Flips the thumb wheel's sideways scroll by swapping its two actions;
+    /// nothing is sent to the mouse. Off when it does something else.
+    private func reverseToggle(_ state: ControlState) -> some View {
+        Toggle("Reverse direction", isOn: Binding {
+            state.thumbWheelReversed == true
+        } set: { buttons.setThumbWheelReversed($0) })
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .disabled(state.thumbWheelReversed == nil)
+        .help(state.thumbWheelReversed == nil
+              ? "Set the wheel to Scroll Left and Scroll Right to reverse it."
+              : "Swap which way turning the wheel scrolls.")
     }
 
     private func gestureToggle(on: Bool) -> some View {
