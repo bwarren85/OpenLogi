@@ -102,9 +102,10 @@ final class CameraModel {
         }
     }
 
-    /// The glide's tick: one camera frame at 60 fps, so the camera has a
-    /// fresh value for every frame at 30 or 60.
-    private static let glideTick: TimeInterval = 1.0 / 60
+    /// The glide's tick, and so the most live writes a second: one per
+    /// frame at 30 fps. Each write seizes the camera's USB device; at 60 a
+    /// second during zoom changes the Brio dropped off USB once.
+    private static let glideTick: TimeInterval = 1.0 / 30
     /// How much of the remaining distance each tick covers. Mouse moves come
     /// in uneven bursts; sending them as they come makes the picture and its
     /// settings visibly step. Covering a share of the gap per frame turns
