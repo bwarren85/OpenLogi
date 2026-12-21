@@ -133,26 +133,29 @@ final class AppScrollModel {
     }
 
     private func switchOnce() async throws {
-        let wanted = front.flatMap { profiles[$0] }
-        guard let wanted else {
+        guard let wanted = front.flatMap({ profiles[$0] }) else {
             guard let normal else { return }
             try await driver.applyScroll(.none, over: normal)
             self.normal = nil
             return
         }
-        var base = normal
-        // The wheel can also be changed with its own button, so its mode is
-        // only taken over, and put back, for an app that sets it.
-        if base == nil || (wanted.wheel != nil && base?.wheel == nil) {
-            let now = try await driver.normalScroll()
-            let wheel = wanted.wheel == nil ? nil : now.wheel
-            base = NormalScroll(sensitivity: base?.sensitivity ?? now.sensitivity,
-                                smooth: base?.smooth ?? now.smooth, wheel: wheel)
-            normal = base
-        }
-        guard let base else { return }
+        let base = try await normalToKeep(for: wanted)
         try await driver.applyScroll(wanted, over: base)
         if wanted.wheel == nil, base.wheel != nil { normal?.wheel = nil }
+    }
+
+    /// The settings to go back to after `app`'s, read from the mouse and saved
+    /// if they aren't yet. The wheel can also be changed with its own button,
+    /// so its mode is only taken over, and put back, for an app that sets it.
+    private func normalToKeep(for app: AppScroll) async throws -> NormalScroll {
+        let saved = normal
+        if let saved, app.wheel == nil || saved.wheel != nil { return saved }
+        let now = try await driver.normalScroll()
+        let base = NormalScroll(sensitivity: saved?.sensitivity ?? now.sensitivity,
+                                smooth: saved?.smooth ?? now.smooth,
+                                wheel: app.wheel == nil ? nil : now.wheel)
+        normal = base
+        return base
     }
 
     private func save(_ value: (some Encodable)?, _ key: String) {

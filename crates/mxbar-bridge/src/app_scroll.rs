@@ -173,11 +173,11 @@ impl Bridge {
         let Some(key) = target.key.clone() else {
             return Err(PointerError::no_identity());
         };
-        let wanted = config_settings(&app, normal);
-        if !holds(&config, &key, wanted) {
+        let (sensitivity, smooth) = config_settings(&app, normal);
+        if !holds(&config, &key, (sensitivity, smooth)) {
             self.saver.edit_and_wait(|config| {
-                config.app_settings.vertical_scroll_sensitivity = wanted.0;
-                config.set_smooth_wheel(&key, wanted.1);
+                config.app_settings.vertical_scroll_sensitivity = sensitivity;
+                config.set_smooth_wheel(&key, smooth);
             })?;
         }
         if let Some(wheel) = normal.wheel {
