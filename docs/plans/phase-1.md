@@ -70,3 +70,8 @@ Both mice appear with transport and battery. Console `battery`/`offline`/`online
 2. **Signing.** Open `app/MXBar.xcodeproj` → MXBar target → Signing & Capabilities → Team: your Personal Team. CLI builds so far are unsigned.
 3. **Hardware Done-when.** With the OpenLogi GUI quit: both mice's battery and Brio presence live, including a KVM switch, a Brio unplug and a mouse sleeping.
 4. Confirm the bundle ID `com.bwarren85.mxbar` and the MXBar name.
+
+## Sign-off (21 Dec 2026)
+Signed off by the user. Verified on hardware: MX Master 4 for Mac battery live over Bolt, KVM switch, Brio unplug/replug. **Deferred:** MX Anywhere 3S over Bluetooth, and a mouse going to sleep. Retest both during Phase 2.
+
+Note: quitting the OpenLogi app also stops its agent. To run the agent without the GUI, open `OpenLogi.app/Contents/Library/LoginItems/OpenLogi Agent.app` (Finder → Show Package Contents).
