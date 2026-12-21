@@ -24,8 +24,8 @@ use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
 pub use camera::{
-    Auto, AutoInfo, CameraError, CameraPanel, Control, ControlInfo, Fov, PreviewMode, Profile,
-    SlowLink,
+    Auto, AutoInfo, CameraError, CameraPanel, Control, ControlInfo, ControlValue, Fov, PreviewMode,
+    Profile, SlowLink,
 };
 pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, MouseId, PowerState, Transport};
 pub use pointer::{

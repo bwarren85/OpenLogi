@@ -20,6 +20,13 @@ pub(crate) use service::reapply;
 /// control names it knows, so the extra key is ignored there.
 const FOV_KEY: &str = "fov";
 
+/// One control's value, for a live write of several at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct ControlValue {
+    pub control: Control,
+    pub value: i32,
+}
+
 /// A standard control the panel shows. Backlight compensation is missing on
 /// purpose: it is the Brio's HDR switch, which MXBar only ever turns off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
