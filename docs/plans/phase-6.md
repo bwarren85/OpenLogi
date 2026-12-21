@@ -28,3 +28,19 @@ Agreed on 22 Dec 2026. One commit per step, no upstream crate changes.
 - Share your screen in a real video call: the floating preview stays hidden from the other person.
 
 After sign-off, push everything to the public fork.
+
+## Results
+
+Signed off on 22 Dec 2026. The user checked the installed build and all four checks passed: scroll settings in a game (including after a KVM switch), mouse sleep and wake, and the floating preview staying hidden in a video call.
+
+Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (86 tests) on `mxbar-bridge`; `scripts/test-app.sh` (23 tests); Debug and Release builds with no Swift warnings and valid signatures. The only upstream change remains the workspace `members` line.
+
+How it works:
+- `AppScrollModel` follows the app in front and saves the normal settings (`AppScrollNormal` in MXBar's defaults) until they're back in effect, which is what restores them after a crash. Profiles are in `AppScrollProfiles`. A build using the mock agent keeps its own copy.
+- `mxbar-bridge/src/app_scroll.rs` writes speed and smoothing to the config, and the wheel mode to the mouse without saving it.
+- The wheel mode is only taken over for an app that sets one, so the button behind the wheel keeps working elsewhere.
+- Only the MX Master 4 has the card: the agent keeps one scroll speed for all mice.
+
+Found and fixed during the phase:
+- A normal setting changed while the mouse slept, after leaving a game, was overwritten when it woke.
+- Messages still named the OpenLogi agent and app; they now say MXBar Agent.
