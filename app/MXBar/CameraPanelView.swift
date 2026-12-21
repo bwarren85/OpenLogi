@@ -90,6 +90,7 @@ private struct PreviewCard: View {
         VStack(alignment: .leading, spacing: 10) {
             LivePreview()
                 .aspectRatio(aspectRatio, contentMode: .fit)
+                .modifier(FramingGestures())
                 .clipShape(.rect(cornerRadius: 8, style: .continuous))
                 .frame(maxHeight: maxPreviewHeight)
                 .frame(maxWidth: .infinity)
@@ -207,6 +208,192 @@ private struct PreviewCard: View {
     }
 }
 
+// MARK: Manual framing
+
+/// Manual framing on the preview: drag to pan and tilt, pinch or scroll the
+/// wheel to zoom, double-click to reset. Values go to the camera live and are
+/// saved when the gesture ends, as the sliders do. The Brio's pan and tilt
+/// are digital, so a drag only moves the picture once zoomed in.
+private struct FramingGestures: ViewModifier {
+    @Environment(CameraModel.self) private var camera
+    @Environment(CameraPreview.self) private var preview
+
+    @State private var width: CGFloat = 0
+    @State private var dragStart: (pan: Int32, tilt: Int32)?
+    @State private var pinchStart: Int32?
+    @State private var showsZoomHint = false
+    @State private var scroll = ScrollZoom()
+    /// What the gesture last sent each control, to save when it ends.
+    @State private var sent: [Control: Int32] = [:]
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(.rect)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .gesture(drag)
+            .simultaneousGesture(pinch)
+            .onTapGesture(count: 2, perform: reset)
+            .onHover { scroll.hovering = $0 }
+            .onAppear { scroll.start { zoom(byScrolling: $0) } }
+            .onDisappear { scroll.stop() }
+            .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
+            .overlay(alignment: .bottom) {
+                if showsZoomHint {
+                    Text("Zoom in first to move the picture")
+                        .font(.callout)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(10)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: showsZoomHint)
+            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
+    }
+
+    private func info(_ control: Control) -> ControlInfo? {
+        camera.panel?.controls.first { $0.control == control && $0.max > $0.min }
+    }
+
+    private var isZoomed: Bool {
+        guard let zoom = info(.zoom) else { return false }
+        return zoom.current > zoom.min
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                guard let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
+                      width > 0 else { return }
+                guard zoom.current > zoom.min else {
+                    showsZoomHint = true
+                    return
+                }
+                let start = dragStart ?? (pan.current, tilt.current)
+                dragStart = start
+                // Arc-seconds per point: the visible width, in degrees, over
+                // the preview's width. Dragging moves the picture with the
+                // pointer, so the camera turns the other way.
+                let visible = (panel?.fov ?? .wide).horizontalDegrees * 100 / Double(zoom.current)
+                let perPoint = visible / Double(width) * 3600
+                let across = preview.mirrored ? value.translation.width : -value.translation.width
+                send(.pan, clamp(Double(start.pan) + across * perPoint, pan))
+                send(.tilt, clamp(Double(start.tilt) + value.translation.height * perPoint, tilt))
+            }
+            .onEnded { _ in
+                showsZoomHint = false
+                guard dragStart != nil else { return }
+                dragStart = nil
+                save(.pan)
+                save(.tilt)
+            }
+    }
+
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                guard let zoom = info(.zoom) else { return }
+                let start = pinchStart ?? zoom.current
+                pinchStart = start
+                send(.zoom, clamp(Double(start) * value.magnification, zoom))
+            }
+            .onEnded { _ in
+                guard pinchStart != nil else { return }
+                pinchStart = nil
+                save(.zoom)
+            }
+    }
+
+    /// One scroll-wheel event over the preview: wheel away from you zooms in.
+    private func zoom(byScrolling event: NSEvent) {
+        guard let zoom = info(.zoom) else { return }
+        let base = scroll.zoom ?? zoom.current
+        // Undo natural scrolling so the wheel's direction always means the same.
+        let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+        let rate = event.hasPreciseScrollingDeltas ? 0.004 : 0.06
+        let next = clamp(Double(base) * exp(delta * rate), zoom)
+        scroll.zoom = next
+        camera.drag(.zoom, to: next)
+        scroll.commitSoon { [camera] in
+            camera.commit(.zoom, next)
+        }
+    }
+
+    private func reset() {
+        showsZoomHint = false
+        if let zoom = info(.zoom) { camera.commit(.zoom, zoom.default) }
+        if let pan = info(.pan) { camera.commit(.pan, pan.default) }
+        if let tilt = info(.tilt) { camera.commit(.tilt, tilt.default) }
+    }
+
+    private var panel: CameraPanel? { camera.panel }
+
+    /// Set a control live while the gesture runs.
+    private func send(_ control: Control, _ value: Int32) {
+        sent[control] = value
+        camera.drag(control, to: value)
+    }
+
+    /// Save the value the gesture last sent, when it sent one.
+    private func save(_ control: Control) {
+        guard let value = sent.removeValue(forKey: control) else { return }
+        camera.commit(control, value)
+    }
+
+    private func clamp(_ value: Double, _ info: ControlInfo) -> Int32 {
+        Int32(min(Double(info.max), max(Double(info.min), value.rounded())))
+    }
+}
+
+/// Scroll-wheel zoom over the preview. SwiftUI has no scroll-wheel gesture on
+/// the Mac, so a local event monitor takes wheel events while the pointer is
+/// over the preview, and saves the zoom once the wheel rests.
+@MainActor
+private final class ScrollZoom {
+    var hovering = false
+    /// The zoom last sent while scrolling, until it's saved.
+    var zoom: Int32?
+    private var monitor: Any?
+    private var commit: Task<Void, Never>?
+
+    func start(_ handle: @escaping (NSEvent) -> Void) {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, self.hovering, event.scrollingDeltaY != 0 else { return event }
+            handle(event)
+            return nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        commit?.cancel()
+    }
+
+    func commitSoon(_ save: @escaping @MainActor () -> Void) {
+        commit?.cancel()
+        commit = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.zoom = nil
+            save()
+        }
+    }
+}
+
+extension Fov {
+    /// The picture's horizontal angle at 16:9, from the diagonal preset.
+    var horizontalDegrees: Double {
+        switch self {
+        case .wide: 82
+        case .medium: 70
+        case .narrow: 58
+        }
+    }
+}
+
 // MARK: Profiles
 
 private struct ProfileCard: View {
@@ -304,17 +491,17 @@ private struct FramingCard: View {
                     .fixedSize()
             }
             ControlRow(panel: panel, control: .zoom)
-            ControlRow(panel: panel, control: .pan)
-            ControlRow(panel: panel, control: .tilt)
         }
     }
 
-    /// The camera crops its sensor for 78° and 65° and can't keep that
-    /// smooth at 4K (docs/brio-xu.md), so say so while both are chosen.
-    private var note: String? {
+    /// How to frame by hand on the preview, plus a warning while a narrow
+    /// field of view is chosen at 4K: the camera crops its sensor for 78° and
+    /// 65° and can't keep that smooth (docs/brio-xu.md).
+    private var note: String {
+        let hint = "Drag the preview to move the picture once zoomed in. Scroll or pinch on it to zoom, and double-click it to reset."
         guard let fov = panel.fov, fov != .wide,
-              let mode = preview.activeMode, mode.width >= 3840 else { return nil }
-        return "At 4K the camera can't keep \(fov.label) smooth, so the picture may stutter. Use 1440p or lower for a narrower view."
+              let mode = preview.activeMode, mode.width >= 3840 else { return hint }
+        return hint + "\n\nAt 4K the camera can't keep \(fov.label) smooth, so the picture may stutter. Use 1440p or lower for a narrower view."
     }
 }
 
