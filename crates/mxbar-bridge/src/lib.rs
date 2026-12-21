@@ -5,6 +5,7 @@
 //! The agent socket follows `OPENLOGI_PROFILE`: `dev` meets the mock agent,
 //! unset meets the installed agent.
 
+mod bindings;
 mod camera;
 mod config;
 mod devices;
@@ -23,6 +24,10 @@ use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
+pub use bindings::{
+    ActionChoice, BindingError, BindingSlot, BindingsPanel, ControlBinding, ControlState,
+    Direction, DirectionAction, MouseControl,
+};
 pub use camera::{
     Auto, AutoInfo, CameraError, CameraPanel, Control, ControlInfo, ControlValue, Fov, PreviewMode,
     Profile, SlowLink,
