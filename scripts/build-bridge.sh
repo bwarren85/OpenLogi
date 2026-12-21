@@ -48,4 +48,12 @@ xcodebuild -create-xcframework \
 
 mkdir -p "$GENERATED"
 cp "$OUT"/swift/*.swift "$GENERATED/"
+
+# Xcode copies the library out of the XCFramework before this phase runs,
+# so on its own a build links the previous build's Rust code. Refresh that
+# copy so every build links the library just made. (Its copy of the headers
+# still lags, so a change to the bridge's API needs a second build.)
+if [ -n "${BUILT_PRODUCTS_DIR:-}" ] && [ -f "$BUILT_PRODUCTS_DIR/$LIB" ]; then
+    cp "$OUT/universal/$LIB" "$BUILT_PRODUCTS_DIR/$LIB"
+fi
 echo "mxbar-bridge: $FRAMEWORK"
