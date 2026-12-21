@@ -186,6 +186,9 @@ A mouse's side render, centred, with a callout per button in a column either sid
 ### Action Inspector
 A 340 pt popover from the callout: headline control name, then one row per slot (Press, Hold, a row per gesture direction, Turn up and Turn down for the thumb wheel) with a pop-up menu of actions on the trailing side, a switch for gestures where the button supports them, and Reset to Default (Same as All Apps in a profile). The action menu leads with Do Nothing, then a submenu per category, then Custom Shortcut…, which records a key combination and shows it as ⌃⌥⇧⌘ glyphs while held; a key MXBar can't send keeps the recorder open with the reason.
 
+### Transport Badge
+How a connected mouse reaches the Mac, after its status: the Logi Bolt mark (traced from upstream's `bolt.svg`, drawn as a SwiftUI shape in the text's colour, 10 pt in the menu panel, 11 pt on home cards, 13 pt in page headers, labelled "Logi Bolt" for VoiceOver and on hover), or the word "Bluetooth", since macOS has no public Bluetooth symbol.
+
 ### Battery Meter
 Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill in green, amber or red by level, minimum 4 pt so empty still shows. Bar 26 pt long in the menu panel, 34 pt in headers, height 38% of its length. A white bolt overlays it while charging. Reads as one accessibility element.
 

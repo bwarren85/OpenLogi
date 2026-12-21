@@ -80,9 +80,12 @@ private struct DeviceCard: View {
                     HStack(spacing: 6) {
                         StatusDot(isPresent: model.isPresent(id), isLive: id == .brio && model.brioLiveLabel != nil)
                         Text(model.status(of: id))
-                            .foregroundStyle(.secondary)
                             .lineLimit(1)
+                        if let transport = model.transport(of: id) {
+                            TransportBadge(transport: transport, size: 11)
+                        }
                     }
+                    .foregroundStyle(.secondary)
                     .font(.callout)
                     .monospacedDigit()
                 }
@@ -97,7 +100,8 @@ private struct DeviceCard: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
-        .accessibilityLabel("\(id.displayName), \(model.status(of: id))")
+        .accessibilityLabel([id.displayName, model.status(of: id), model.transport(of: id)?.label]
+            .compactMap(\.self).joined(separator: ", "))
         .accessibilityHint("Shows its settings")
     }
 
@@ -128,6 +132,13 @@ extension AgentModel {
         }
     }
 
+    /// How an online mouse reaches the Mac; `nil` for the camera, and for a
+    /// mouse that's asleep or missing.
+    func transport(of id: DeviceID) -> Transport? {
+        guard id != .brio, let mouse = mouse(id), mouse.online else { return nil }
+        return mouse.transport
+    }
+
     /// One line on the device's state, for its card.
     func status(of id: DeviceID) -> String {
         switch id {
@@ -136,7 +147,7 @@ extension AgentModel {
                 return connection.isConnected ? "Not found" : "Agent not running"
             }
             guard mouse.online else { return "Asleep" }
-            return [mouse.battery?.label, mouse.transport.label].compactMap(\.self).joined(separator: " · ")
+            return mouse.battery?.label ?? "Connected"
         case .brio:
             switch brio {
             case .none: return "Checking…"
