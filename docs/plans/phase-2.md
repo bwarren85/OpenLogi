@@ -71,3 +71,19 @@ Phase 2a comes first; 2b (camera panel) and 2c (floating preview) are planned in
 
 ### Decisions
 - Preview shortcut default ⌃⌥⌘P; corner snapping is an option, off by default.
+
+### Status (21 Dec 2026): 2b and 2c done, awaiting review
+
+Verified on hardware by the user: FOV presets, live slider adjustment, built-in and saved profiles (save, rename, delete), profile re-applied after a KVM switch, live preview, floating panel (shortcut, resize, reopen in place, on top across desktops and over full-screen apps, hidden from screenshots, corner snapping), Settings shortcut recorder, and a picked resolution reaching FaceTime and staying after the camera page closes.
+
+Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (36 tests) on `mxbar-bridge`; Xcode Debug and Release builds with no Swift warnings. The only upstream change remains the workspace `members` line.
+
+Deviations from the plan:
+- The bridge landed as one commit for the camera service rather than one per step.
+- After an FFI change, the first Xcode build can copy the previous generated header; a second build fixes it.
+- The camera page uses two columns at 860 pt and wider; one column was too tall.
+- A picked resolution now applies while another app uses the camera (see the 2b note above), and the picker is split into resolution (4K, 1440p, 1080p, 720p) and frame rate (24, 30, 60 fps).
+- `isInUseByAnotherApplication` reads false while FaceTime streams, so in-use detection uses CoreMediaIO.
+- Corner snapping works from the gaps to the screen edges and restores the size macOS tiling may set during a drag.
+
+Not covered: screen sharing in a video call (only screenshots were checked); the Phase 1 MX Anywhere 3S and mouse-sleep checks are still deferred.
