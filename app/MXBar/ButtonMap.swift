@@ -37,7 +37,8 @@ struct ButtonMap: View {
         let shown = panel.controls.filter { markers[$0.control] != nil }
         return GeometryReader { proxy in
             let layout = Layout(size: proxy.size, aspect: art.aspect, markers: markers,
-                                controls: shown.map(\.control), calloutWidth: Self.calloutWidth)
+                                heights: Dictionary(uniqueKeysWithValues: shown.map { ($0.control, calloutHeight($0)) }),
+                                calloutWidth: Self.calloutWidth)
             ZStack(alignment: .topLeading) {
                 Image(nsImage: image)
                     .resizable()
@@ -53,10 +54,14 @@ struct ButtonMap: View {
                         path.move(to: line.from)
                         path.addLine(to: line.elbow)
                         path.addLine(to: line.to)
-                        context.stroke(path, with: active ? .color(.accentColor) : .style(.tertiary),
+                        // A dark halo under a light line, so it reads on both
+                        // the pale and the graphite renders.
+                        context.stroke(path, with: .color(.black.opacity(0.45)), lineWidth: active ? 3.5 : 3)
+                        context.stroke(path, with: active ? .color(.accentColor) : .color(.white.opacity(0.85)),
                                        lineWidth: active ? 1.5 : 1)
-                        let dot = CGRect(x: line.to.x - 3.5, y: line.to.y - 3.5, width: 7, height: 7)
-                        context.fill(Path(ellipseIn: dot), with: active ? .color(.accentColor) : .style(.secondary))
+                        let dot = Path(ellipseIn: CGRect(x: line.to.x - 4, y: line.to.y - 4, width: 8, height: 8))
+                        context.fill(dot, with: active ? .color(.accentColor) : .color(.white))
+                        context.stroke(dot, with: .color(.black.opacity(0.55)), lineWidth: 1.5)
                     }
                 }
                 .allowsHitTesting(false)
@@ -80,8 +85,8 @@ struct ButtonMap: View {
                 Text(state.control.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(summary(state))
-                    .lineLimit(2)
+                summaryText(state)
+                    .lineLimit(state.isGesture ? 4 : 2)
                     .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
                     .foregroundStyle(isOverridden(state) || buttons.app == nil ? .primary : .secondary)
                 if isOverridden(state), let app = buttons.app {
@@ -98,6 +103,7 @@ struct ButtonMap: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .pointerStyle(.link)
         .onHover { hovered = $0 ? state.control : (hovered == state.control ? nil : hovered) }
         .popover(isPresented: Binding {
             editing == state.control
@@ -107,17 +113,18 @@ struct ButtonMap: View {
             ActionInspector(control: state.control)
                 .environment(buttons)
         }
-        .accessibilityLabel("\(state.control.label): \(summary(state))")
+        .accessibilityLabel("\(state.control.label): \(summary(state).map(\.spoken).joined(separator: ", "))")
         .accessibilityHint("Choose what it does")
     }
 
-    /// Left and right click sit outside the picture, as in Options+.
+    /// Left and right click have no marker on the side render, so they sit
+    /// under it: left click on the left, right click on the right.
     private var primaryClicks: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             ForEach(panel.controls.filter(\.isPrimaryClick), id: \.control) { state in
-                callout(state, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card(padding: 4)
+                let alignment: HorizontalAlignment = state.control == .left ? .leading : .trailing
+                callout(state, alignment: alignment)
+                    .frame(maxWidth: .infinity, alignment: state.control == .left ? .leading : .trailing)
             }
         }
     }
@@ -137,30 +144,79 @@ struct ButtonMap: View {
         state.appOverride != nil || state.appOverrideDown != nil
     }
 
+    /// A callout's height: one more line for the app note, two more for a
+    /// gesture button's directions.
+    private func calloutHeight(_ state: ControlState) -> CGFloat {
+        46 + (state.isGesture ? 36 : 0) + (isOverridden(state) && buttons.app != nil ? 15 : 0)
+    }
+
+    /// What the button does, in the profile shown, shown with arrows.
+    private func summaryText(_ state: ControlState) -> Text {
+        summary(state).enumerated().reduce(Text(verbatim: "")) { text, item in
+            let (index, part) = item
+            let separator = index == 0 ? "" : "   "
+            guard let symbol = part.symbol else { return Text("\(text)\(separator)\(part.text)") }
+            return Text("\(text)\(separator)\(Image(systemName: symbol)) \(part.text)")
+        }
+    }
+
     /// What the button does, in the profile shown.
-    private func summary(_ state: ControlState) -> String {
-        if buttons.app != nil, state.appOverride != nil || state.appOverrideDown != nil {
+    private func summary(_ state: ControlState) -> [SummaryPart] {
+        if buttons.app != nil, isOverridden(state) {
             if state.control == .thumbWheel {
-                let up = state.appOverride?.label ?? "Same as all apps"
-                let down = state.appOverrideDown?.label ?? "Same as all apps"
-                return "\(up) / \(down)"
+                return [.up(state.appOverride?.label ?? "Same as All Apps"),
+                        .down(state.appOverrideDown?.label ?? "Same as All Apps")]
             }
-            return state.appOverride?.label ?? ""
+            return [.plain(state.appOverride?.label ?? "")]
         }
         switch state.binding {
-        case .single(let action): return action.label
-        case .tapAndHold(let tap, let hold): return "\(tap.label), hold: \(hold.label)"
+        case .single(let action): return [.plain(action.label)]
+        case .tapAndHold(let tap, let hold): return [.plain(tap.label), .plain("Hold: \(hold.label)")]
         case .gesture(let directions):
-            let up = directions.first { $0.direction == .up }?.action.label ?? ""
-            return "Gestures (up: \(up)…)"
-        case .wheelHold(let click): return "\(click.label), hold to scroll sideways"
-        case .thumbWheel(let up, let down): return "\(up.label) / \(down.label)"
+            return [Direction.click, .up, .down, .left, .right].compactMap { direction in
+                directions.first { $0.direction == direction }.map { SummaryPart(direction, $0.action.label) }
+            }
+        case .wheelHold(let click): return [.plain(click.label), .plain("Hold to scroll sideways")]
+        case .thumbWheel(let up, let down): return [.up(up.label), .down(down.label)]
         }
+    }
+}
+
+/// One piece of a callout's summary: an action, perhaps after the symbol of
+/// the direction that runs it. VoiceOver reads the direction as a word.
+private struct SummaryPart {
+    let symbol: String?
+    let text: String
+    let spoken: String
+
+    static func plain(_ text: String) -> Self { Self(symbol: nil, text: text, spoken: text) }
+    static func up(_ text: String) -> Self { Self(symbol: "arrow.up", text: text, spoken: "Turn up: \(text)") }
+    static func down(_ text: String) -> Self { Self(symbol: "arrow.down", text: text, spoken: "Turn down: \(text)") }
+
+    init(symbol: String?, text: String, spoken: String) {
+        self.symbol = symbol
+        self.text = text
+        self.spoken = spoken
+    }
+
+    init(_ direction: Direction, _ text: String) {
+        let symbol = switch direction {
+        case .click: "circle.circle"
+        case .up: "arrow.up"
+        case .down: "arrow.down"
+        case .left: "arrow.left"
+        case .right: "arrow.right"
+        }
+        self.init(symbol: symbol, text: text, spoken: "\(direction.label): \(text)")
     }
 }
 
 extension ControlState {
     var isPrimaryClick: Bool { control == .left || control == .right }
+
+    var isGesture: Bool {
+        if case .gesture = binding { true } else { false }
+    }
 }
 
 /// Places the render in the middle and the callouts in a column either side,
@@ -176,11 +232,17 @@ private struct Layout {
     private(set) var callouts: [MouseControl: CGRect] = [:]
     private var points: [MouseControl: CGPoint] = [:]
 
-    private static let calloutHeight: CGFloat = 46
-    private static let gap: CGFloat = 16
+    private var heights: [MouseControl: CGFloat]
 
+    private static let gap: CGFloat = 16
+    /// Space between stacked callouts.
+    private static let spacing: CGFloat = 6
+
+    /// `heights` holds every control shown and its callout's height.
     init(size: CGSize, aspect: Double, markers: [MouseControl: ControlMarker],
-         controls: [MouseControl], calloutWidth: CGFloat) {
+         heights: [MouseControl: CGFloat], calloutWidth: CGFloat) {
+        self.heights = heights
+        let controls = Array(heights.keys)
         let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
         let height = min(size.height, maxWidth / aspect)
         let width = height * aspect
@@ -200,19 +262,20 @@ private struct Layout {
 
     private mutating func place(_ controls: [MouseControl], x: CGFloat, width: CGFloat, height: CGFloat) {
         let sorted = controls.sorted { (points[$0]?.y ?? 0) < (points[$1]?.y ?? 0) }
-        var ys = sorted.map { (points[$0]?.y ?? 0) - Self.calloutHeight / 2 }
+        let sizes = sorted.map { heights[$0] ?? 46 }
+        var ys = zip(sorted, sizes).map { (points[$0]?.y ?? 0) - $1 / 2 }
         // Push down past the one above, then back up to fit the bottom.
         for index in ys.indices.dropFirst() {
-            ys[index] = max(ys[index], ys[index - 1] + Self.calloutHeight + 6)
+            ys[index] = max(ys[index], ys[index - 1] + sizes[index - 1] + Self.spacing)
         }
-        if let last = ys.last, last + Self.calloutHeight > height {
-            ys[ys.count - 1] = height - Self.calloutHeight
+        if let last = ys.indices.last, ys[last] + sizes[last] > height {
+            ys[last] = height - sizes[last]
             for index in ys.indices.dropLast().reversed() {
-                ys[index] = min(ys[index], ys[index + 1] - Self.calloutHeight - 6)
+                ys[index] = min(ys[index], ys[index + 1] - sizes[index] - Self.spacing)
             }
         }
-        for (control, y) in zip(sorted, ys) {
-            callouts[control] = CGRect(x: x, y: max(0, y), width: width, height: Self.calloutHeight)
+        for (index, control) in sorted.enumerated() {
+            callouts[control] = CGRect(x: x, y: max(0, ys[index]), width: width, height: sizes[index])
         }
     }
 
@@ -330,8 +393,8 @@ struct ActionInspector: View {
     }
 }
 
-/// A menu of every action, grouped as upstream groups them, plus a custom
-/// shortcut recorded from the keyboard.
+/// A menu of every action: a submenu per category, as upstream groups them,
+/// plus a custom shortcut recorded from the keyboard.
 struct ActionPicker: View {
     @Environment(ButtonsModel.self) private var buttons
     let current: ActionChoice?
@@ -344,8 +407,12 @@ struct ActionPicker: View {
 
     var body: some View {
         Menu {
+            if offersNone, let none = buttons.catalog.first(where: \.isNothing) {
+                Button(none.label) { pick(none) }
+                Divider()
+            }
             ForEach(groups, id: \.name) { group in
-                Section(group.name) {
+                Menu(group.name) {
                     ForEach(group.actions, id: \.id) { action in
                         Button(action.label) { pick(action) }
                     }
@@ -359,17 +426,20 @@ struct ActionPicker: View {
         }
         .fixedSize()
         .popover(isPresented: $recording, arrowEdge: .bottom) {
-            ActionShortcutRecorder { keys in
+            ActionShortcutRecorder(cancel: { recording = false }) { keys in
+                guard let action = buttons.shortcut(keys) else { return false }
                 recording = false
-                if let keys, let action = buttons.shortcut(keys) { pick(action) }
+                pick(action)
+                return true
             }
         }
     }
 
+    /// The categories in catalog order, without "Do Nothing", which leads the menu.
     private var groups: [(name: String, actions: [ActionChoice])] {
         var order: [String] = []
         var byName: [String: [ActionChoice]] = [:]
-        for action in buttons.catalog where offersNone || action.label != "Do Nothing" {
+        for action in buttons.catalog where !action.isNothing {
             if byName[action.category] == nil { order.append(action.category) }
             byName[action.category, default: []].append(action)
         }
@@ -377,21 +447,45 @@ struct ActionPicker: View {
     }
 }
 
-/// Waits for one key press with modifiers and reports it as "Cmd+Shift+K".
-/// Escape cancels.
+extension ActionChoice {
+    var isNothing: Bool { label == "Do Nothing" }
+}
+
+/// Waits for one key with modifiers and hands it on as "Cmd+Shift+K", showing
+/// the keys as they're held. A key MXBar can't send keeps it open with a
+/// reason. Escape cancels.
 struct ActionShortcutRecorder: View {
-    let done: (String?) -> Void
+    let cancel: () -> Void
+    /// Whether the shortcut was taken; false keeps the recorder open.
+    let accept: (String) -> Bool
+
     @State private var monitor: Any?
+    @State private var held = ""
+    @State private var problem: String?
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Text("Press the shortcut").font(.headline)
-            Text("Esc cancels").font(.callout).foregroundStyle(.secondary)
+            Text(held.isEmpty ? " " : held)
+                .font(.title2.weight(.medium))
+                .frame(minWidth: 140, minHeight: 30)
+                .padding(.horizontal, 12)
+                .background(.fill.quaternary, in: .rect(cornerRadius: 8, style: .continuous))
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .symbolRenderingMode(.multicolor)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Esc cancels").font(.callout).foregroundStyle(.secondary)
+            }
         }
         .padding(20)
+        .frame(width: 260)
         .onAppear {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                if event.keyCode == 53 { done(nil) } else if let keys = Self.keys(for: event) { done(keys) }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+                handle(event)
                 return nil
             }
         }
@@ -399,6 +493,28 @@ struct ActionShortcutRecorder: View {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
         }
+    }
+
+    private func handle(_ event: NSEvent) {
+        if event.type == .flagsChanged {
+            held = Self.glyphs(event.modifierFlags)
+            return
+        }
+        if event.keyCode == 53 { return cancel() }
+        guard let keys = Self.keys(for: event) else {
+            problem = "MXBar can't send that key. Use a letter, number, arrow, F1–F12, Space, Tab or Return."
+            return
+        }
+        held = Self.glyphs(event.modifierFlags) + Self.key(for: event).uppercased()
+        if !accept(keys) { problem = "MXBar can't send \(held)." }
+    }
+
+    /// Held modifiers the way macOS menus write them: ⌃⌥⇧⌘.
+    private static func glyphs(_ flags: NSEvent.ModifierFlags) -> String {
+        [(NSEvent.ModifierFlags.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+            .filter { flags.contains($0.0) }
+            .map(\.1)
+            .joined()
     }
 
     private static let named: [UInt16: String] = [
@@ -409,15 +525,16 @@ struct ActionShortcutRecorder: View {
         101: "F9", 109: "F10", 103: "F11", 111: "F12",
     ]
 
+    /// The key's name as the agent's shortcut parser reads it, if it has one.
+    private static func key(for event: NSEvent) -> String {
+        if let name = named[event.keyCode] { return name }
+        guard let character = event.charactersIgnoringModifiers?.lowercased(), character.count == 1 else { return "" }
+        return character
+    }
+
     static func keys(for event: NSEvent) -> String? {
-        let key: String
-        if let name = named[event.keyCode] {
-            key = name
-        } else if let character = event.charactersIgnoringModifiers?.lowercased(), character.count == 1 {
-            key = character
-        } else {
-            return nil
-        }
+        let key = key(for: event)
+        guard !key.isEmpty else { return nil }
         let flags = event.modifierFlags
         var parts: [String] = []
         if flags.contains(.control) { parts.append("Ctrl") }
@@ -434,6 +551,18 @@ struct AppProfileBar: View {
     @State private var confirmingRemoval = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            bar
+            if let app = buttons.app {
+                Text("Dimmed buttons do what they do in All Apps. Click one to change it in \(AppInfo.name(app)) only.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 8) {
             Picker("Profile", selection: Binding {
                 buttons.app
