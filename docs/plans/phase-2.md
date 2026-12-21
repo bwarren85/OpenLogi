@@ -27,3 +27,9 @@ Phase 2a comes first; 2b (camera panel) and 2c (floating preview) are planned in
 
 ### Done when
 `docs/brio-xu.md` records the HDR and FOV commands (or why they can't be found) and the HDR persistence result.
+
+### Status (21 Dec 2026): 2a done
+- HDR is the standard backlight compensation control (PU selector 1); FOV is unit 10 selector 5 (0/1/2 = 90°/78°/65°). Both confirmed by writing them with Options+ untouched. The camera stores both; another host's Options+ changes them, so MXBar re-applies on every reconnect. Details in `docs/brio-xu.md`.
+- Deviations: snapshots read values only from declared selectors and only GET_CUR on vendor units, because some vendor controls hang the firmware; `brio-xu` keeps a skip list and recovers with a USB port reset (IOUSBDeviceInterface187). The persistence check read the controls back instead of using Photo Booth.
+- Logi Options+ uninstalled after the findings were written.
+- Still deferred: the Phase 1 checks (MX Anywhere 3S over Bluetooth, mouse sleep).
