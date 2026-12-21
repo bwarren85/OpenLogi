@@ -133,19 +133,10 @@ private struct BrioCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                DeviceTile(id: .brio, size: 30, isPresent: true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(DeviceID.brio.displayName)
-                    Text(model.brioProfileName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                BrioRow(open: open)
                 PreviewButton()
             }
-            .contentShape(.rect)
-            .onTapGesture { open(.brio) }
             if let camera = model.camera, let panel = camera.panel {
                 FlowLayout(spacing: 6) {
                     ForEach(panel.profiles, id: \.id) { profile in
@@ -164,6 +155,44 @@ private struct BrioCard: View {
     }
 }
 
+/// The Brio's tile, name and status, which open its page.
+private struct BrioRow: View {
+    @Environment(AgentModel.self) private var model
+    let open: (DeviceID?) -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button { open(.brio) } label: {
+            HStack(spacing: 10) {
+                DeviceTile(id: .brio, size: 30, isPresent: true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(DeviceID.brio.displayName)
+                    HStack(spacing: 5) {
+                        if model.brioLiveLabel != nil {
+                            StatusDot(isPresent: true, isLive: true)
+                        }
+                        Text(model.brioStatus)
+                            .lineLimit(1)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .background(hovering ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear),
+                        in: .rect(cornerRadius: 8, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .padding(.horizontal, -6)
+        .padding(.vertical, -5)
+        .help("Open \(DeviceID.brio.displayName)'s settings")
+    }
+}
+
 /// Shows or hides the floating preview, with its shortcut.
 private struct PreviewButton: View {
     @Environment(FloatingPreview.self) private var floating
@@ -172,8 +201,14 @@ private struct PreviewButton: View {
         Button {
             floating.toggle()
         } label: {
-            Label(floating.isShown ? "Hide Preview" : "Preview",
-                  systemImage: floating.isShown ? "pip.exit" : "pip.enter")
+            HStack(spacing: 6) {
+                Label(floating.isShown ? "Hide Preview" : "Preview",
+                      systemImage: floating.isShown ? "pip.exit" : "pip.enter")
+                if let shortcut = floating.shortcut {
+                    Text(shortcut.label)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .controlSize(.small)
         .help(floating.shortcut.map { "Show or hide the floating preview (\($0.label))" }
