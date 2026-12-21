@@ -65,6 +65,7 @@ private struct DeviceCard: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button { model.selection = id } label: {
@@ -72,7 +73,7 @@ private struct DeviceCard: View {
                 picture
                     .frame(height: 210)
                     .frame(maxWidth: .infinity)
-                    .scaleEffect(hovering ? 1.03 : 1)
+                    .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
                 VStack(spacing: 5) {
                     Text(id.displayName)
                         .font(.title3.weight(.semibold))
