@@ -436,7 +436,7 @@ private struct ProfileCard: View {
     }
 
     var body: some View {
-        SettingsCard(title: "Profile", systemImage: "person.crop.square",
+        SettingsCard(title: "Profile",
                      note: "Changes made while a saved profile is selected are saved to it. The camera gets the selected profile back whenever it reconnects.") {
             FlowLayout(spacing: 6) {
                 if panel.activeProfile == nil {
@@ -498,7 +498,7 @@ private struct FramingCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        SettingsCard(title: "Framing", systemImage: "viewfinder", note: note) {
+        SettingsCard(title: "Framing", note: note) {
             SettingRow(title: "Field of view") {
                 FovPicker(camera: camera, panel: panel)
                     .fixedSize()
@@ -542,7 +542,7 @@ private struct ExposureCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        SettingsCard(title: "Exposure", systemImage: "sun.max") {
+        SettingsCard(title: "Exposure") {
             ControlRow(panel: panel, control: .exposure, auto: .exposure)
             ControlRow(panel: panel, control: .gain)
             ControlRow(panel: panel, control: .lowLightCompensation)
@@ -555,7 +555,7 @@ private struct ColourCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        SettingsCard(title: "Colour", systemImage: "paintpalette") {
+        SettingsCard(title: "Colour") {
             ControlRow(panel: panel, control: .whiteBalance, auto: .whiteBalance)
             ControlRow(panel: panel, control: .tint)
             ControlRow(panel: panel, control: .brightness)
@@ -570,7 +570,7 @@ private struct FocusCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        SettingsCard(title: "Focus", systemImage: "scope") {
+        SettingsCard(title: "Focus") {
             ControlRow(panel: panel, control: .focus, auto: .focus)
         }
     }

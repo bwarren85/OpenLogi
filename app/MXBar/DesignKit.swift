@@ -173,15 +173,14 @@ struct FlowLayout: Layout {
 /// optional note under them.
 struct SettingsCard<Content: View>: View {
     let title: String
-    let systemImage: String
     var note: String?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: systemImage)
+            Text(title)
                 .font(.headline)
-                .labelStyle(CardTitleLabelStyle())
+                .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 4)
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
@@ -201,17 +200,6 @@ struct SettingsCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14)
-    }
-}
-
-private struct CardTitleLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) {
-            configuration.icon
-                .foregroundStyle(.tint)
-                .frame(width: 20)
-            configuration.title
-        }
     }
 }
 
