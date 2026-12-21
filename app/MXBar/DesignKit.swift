@@ -525,25 +525,24 @@ struct StatusDot: View {
     }
 }
 
-/// How a mouse reaches the Mac: the Logi Bolt mark, as Options+ shows it,
-/// or "Bluetooth" (macOS has no public Bluetooth symbol). Takes the
-/// surrounding text colour.
+/// How a mouse reaches the Mac: the Logi Bolt or Bluetooth mark, as Options+
+/// shows them. Takes the surrounding text colour.
 struct TransportBadge: View {
     let transport: Transport
     /// The Bolt mark's height; about the cap height of the text beside it.
     var size: CGFloat = 12
 
     var body: some View {
-        switch transport {
-        case .bolt:
-            BoltMark()
-                .frame(width: size, height: size)
-                .accessibilityElement()
-                .accessibilityLabel(transport.label)
-                .help(transport.label)
-        case .bluetooth:
-            Text(transport.label)
+        Group {
+            switch transport {
+            case .bolt: BoltMark()
+            case .bluetooth: BluetoothMark()
+            }
         }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel(transport.label)
+        .help(transport.label)
     }
 }
 
@@ -567,5 +566,19 @@ struct BoltMark: Shape {
             path.closeSubpath()
         }
         return path
+    }
+}
+
+/// The Bluetooth mark: the joined runes, drawn as a stroke with sharp
+/// corners on a 24-unit grid, then filled so it takes a colour like text.
+struct BluetoothMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 24
+        let origin = CGPoint(x: rect.midX - 12 * scale, y: rect.midY - 12 * scale)
+        let point = { (x: CGFloat, y: CGFloat) in CGPoint(x: origin.x + x * scale, y: origin.y + y * scale) }
+        var path = Path()
+        path.addLines([point(6.5, 7), point(17, 16.5), point(12, 21.5), point(12, 2.5),
+                       point(17, 7.5), point(6.5, 17)])
+        return path.strokedPath(StrokeStyle(lineWidth: 2.2 * scale, lineCap: .round, lineJoin: .miter))
     }
 }
