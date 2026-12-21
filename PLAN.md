@@ -135,17 +135,7 @@ Key facts from reading the upstream code:
 
 **Done when:** the current Options+ mapping is reproduced on both mice, and switching apps switches profiles.
 
-## Phase 5: packaging
-
-- Embed `openlogi-agent` (built from the fork) as a helper with its own bundle identity, launched the way upstream does it, so its Input Monitoring / Accessibility grants persist across rebuilds. Copy upstream's `xtask` bundling logic for the helper and plist tables; leave Sparkle out.
-- Don't bundle `openlogi-overlay`.
-- Login item so MXBar and the agent start at login, visible in the menu bar.
-- Sign the app and the agent helper with Xcode's free **Personal Team** certificate (Xcode → Settings → Accounts, sign in with your Apple ID). Not ad-hoc: an ad-hoc signature changes on every build, which makes macOS forget the Input Monitoring and Accessibility grants each time.
-- Install the built app to `/Applications`; uninstall the official OpenLogi.
-
-**Done when:** MXBar and its agent start at login on your own Macs, and rebuilding and reinstalling doesn't ask for permissions again.
-
-## Phase 6: auto-framing (Center Stage with adjustable head position)
+## Phase 5: auto-framing (Center Stage with adjustable head position)
 
 - Background capture at low resolution and a few fps while any app is using the camera (CoreMediaIO "running somewhere" detection).
 - Vision face (and optionally upper-body) detection → target crop → smoothed writes to UVC zoom/pan/tilt through the bridge. The camera itself reframes, so Zoom/Meet/Teams see it.
@@ -156,6 +146,16 @@ Key facts from reading the upstream code:
 - Limit: it can only crop what the lens sees. Aim the camera so you're roughly centred at 90°.
 
 **Done when:** it holds the chosen framing smoothly through normal movement in a real call, and never puts your head where you didn't put it.
+
+## Phase 6: packaging
+
+- Embed `openlogi-agent` (built from the fork) as a helper with its own bundle identity, launched the way upstream does it, so its Input Monitoring / Accessibility grants persist across rebuilds. Copy upstream's `xtask` bundling logic for the helper and plist tables; leave Sparkle out.
+- Don't bundle `openlogi-overlay`.
+- Login item so MXBar and the agent start at login, visible in the menu bar.
+- Sign the app and the agent helper with Xcode's free **Personal Team** certificate (Xcode → Settings → Accounts, sign in with your Apple ID). Not ad-hoc: an ad-hoc signature changes on every build, which makes macOS forget the Input Monitoring and Accessibility grants each time.
+- Install the built app to `/Applications`; uninstall the official OpenLogi.
+
+**Done when:** MXBar and its agent start at login on your own Macs, and rebuilding and reinstalling doesn't ask for permissions again.
 
 ## Optional / backlog
 
@@ -173,6 +173,8 @@ Key facts from reading the upstream code:
 | Preview or auto-framing capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
 
 ## Decisions log (21 Dec 2026)
+
+- Auto-framing (now Phase 5) comes before packaging (now Phase 6), so packaging wraps up the finished app. Swapped at the user's request after Phase 4.
 
 - SwiftUI app over the unchanged OpenLogi agent, via a UniFFI Rust bridge. `openlogi api` (JSON CLI) is too thin.
 - Device scope: MX Master 4 for Mac (Bolt), MX Anywhere 3S, MX Brio. No other devices.
