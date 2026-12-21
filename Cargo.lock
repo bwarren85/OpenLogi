@@ -5218,8 +5218,10 @@ dependencies = [
  "openlogi-ipc",
  "serde",
  "serde_json",
+ "tarpc",
  "thiserror 2.0.18",
  "tokio",
+ "toml 0.8.23",
  "uniffi",
 ]
 
