@@ -20,7 +20,7 @@ A native SwiftUI macOS app for three Logitech devices, sitting on top of the unc
 - Easy-Switch UI
 - The Actions Ring overlay (don't bundle the `openlogi-overlay` binary at all)
 - Show Mode and HDR controls in the UI (HDR is only ever forced **off**, see Phase 2)
-- A virtual camera / forced output resolution for other apps
+- A virtual camera (a resolution the user picks in MXBar does reach other apps, since they share the camera's one feed)
 - Upstream's generic device-asset sync and generic hotspot geometry
 
 ## Architecture
@@ -170,6 +170,6 @@ Key facts from reading the upstream code:
 - Upstream GPUI GUI is dropped entirely by Phase 5.
 - HDR is forced off on reconnect if the command is found.
 - FOV presets: vendor command, with zoom presets as the fallback.
-- Preview resolution picker kept (preview-only, like other webcam tools).
+- Preview resolution picker kept. Since Phase 2 a picked resolution also applies to other apps using the camera, at the user's request; MXBar never changes it on its own.
 - Auto-framing built in-house with Vision, with user-set head position.
 - No Apple Developer Program for now: sign with the free Personal Team certificate. Notarisation moves to the backlog until a work Mac needs it.
