@@ -105,7 +105,7 @@ final class ButtonsModel {
         loadingArt = true
         let bridge = bridge
         let mouse = mouse
-        let cache = Self.artCache.path
+        let cache = DeviceImages.cache.path
         queue.async {
             let result = Result { try bridge.mouseArt(mouse: mouse, cacheDir: cache) }
             DispatchQueue.main.async {
@@ -121,14 +121,6 @@ final class ButtonsModel {
                 }
             }
         }
-    }
-
-    /// Where fetched renders are kept: MXBar's own cache, never the repo.
-    private static var artCache: URL {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        return caches
-            .appending(path: Bundle.main.bundleIdentifier ?? "MXBar")
-            .appending(path: "device-art")
     }
 
     private func run(
