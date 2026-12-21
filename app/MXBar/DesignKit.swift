@@ -273,6 +273,20 @@ struct PendingWrite {
     }
 }
 
+/// The large name at the top of a page.
+struct PageTitle: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 40, weight: .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+}
+
 /// The top of a device's page: its render (or tile), name, state and battery.
 struct DeviceHeader: View {
     @Environment(AgentModel.self) private var model
@@ -289,10 +303,7 @@ struct DeviceHeader: View {
         HStack(spacing: 16) {
             picture
             // The name fills the render's height, as Options+ heads a device.
-            Text(id.displayName)
-                .font(.system(size: 40, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            PageTitle(id.displayName)
             Spacer(minLength: 12)
             // The status area: state, connection and battery together.
             HStack(spacing: 8) {
