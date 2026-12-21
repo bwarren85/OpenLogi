@@ -165,10 +165,11 @@ impl Bridge {
         app: Option<String>,
         change: impl Fn(&mut Config, &str, Option<&str>) -> Result<(), EditRefused>,
     ) -> Result<BindingsPanel, BindingError> {
-        let key = self.binding_key(mouse, &config::read()?)?;
+        let mut current = config::read()?;
+        let key = self.binding_key(mouse, &current)?;
         // Refusals depend only on the control and slot, so a dry run on the
         // current config decides them before anything is written.
-        change(&mut config::read()?, &key, app.as_deref())?;
+        change(&mut current, &key, app.as_deref())?;
         let saved = self.saver.edit_and_wait(|config| {
             // Checked above; a refusal can't appear between the two.
             let _ = change(config, &key, app.as_deref());

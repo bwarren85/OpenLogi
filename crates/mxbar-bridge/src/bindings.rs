@@ -312,15 +312,15 @@ pub(crate) fn panel(
         .as_deref()
         .and_then(|app| config.per_app_overrides(key, app));
     let override_for = |button| overrides.and_then(|map| map.get(&button)).map(choice);
+    let binding_of = |button: ButtonId| {
+        global
+            .get(&button)
+            .cloned()
+            .unwrap_or_else(|| default_for(button))
+    };
     let controls = MouseControl::all_on(mouse)
         .iter()
         .map(|&control| {
-            let binding_of = |button: ButtonId| {
-                global
-                    .get(&button)
-                    .cloned()
-                    .unwrap_or_else(|| default_for(button))
-            };
             let binding = if control == MouseControl::ThumbWheel {
                 ControlBinding::ThumbWheel {
                     up: choice(&binding_of(ButtonId::ThumbwheelScrollUp).click_action()),
