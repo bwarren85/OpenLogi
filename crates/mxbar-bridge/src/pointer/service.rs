@@ -29,6 +29,15 @@ pub enum PointerError {
     Config { message: String },
 }
 
+impl PointerError {
+    /// The mouse has nothing to save its settings under.
+    pub(crate) fn no_identity() -> Self {
+        Self::Config {
+            message: "the mouse hasn't reported an identity to save under yet".into(),
+        }
+    }
+}
+
 impl From<ConfigError> for PointerError {
     fn from(error: ConfigError) -> Self {
         Self::Config {
@@ -38,7 +47,9 @@ impl From<ConfigError> for PointerError {
 }
 
 /// Flatten a call's transport and device errors.
-fn answer<T>(result: Result<Result<T, WriteError>, RpcError>) -> Result<T, PointerError> {
+pub(crate) fn answer<T>(
+    result: Result<Result<T, WriteError>, RpcError>,
+) -> Result<T, PointerError> {
     match result {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(error)) => Err(PointerError::Device {
@@ -333,11 +344,15 @@ impl Bridge {
 }
 
 impl Bridge {
-    fn agent(&self) -> Result<AgentClient, PointerError> {
+    pub(crate) fn agent(&self) -> Result<AgentClient, PointerError> {
         self.saver.link.client().ok_or(PointerError::NotConnected)
     }
 
-    fn pointer_target(&self, mouse: MouseId, config: &Config) -> Result<Target, PointerError> {
+    pub(crate) fn pointer_target(
+        &self,
+        mouse: MouseId,
+        config: &Config,
+    ) -> Result<Target, PointerError> {
         let inventory = lock(&self.inventory);
         super::target(&inventory, mouse, config).ok_or(PointerError::NotFound)
     }
@@ -376,9 +391,7 @@ impl Bridge {
     ) -> Result<PointerPanel, PointerError> {
         let target = self.pointer_target(mouse, &config::read()?)?;
         let Some(key) = target.key else {
-            return Err(PointerError::Config {
-                message: "the mouse hasn't reported an identity to save under yet".into(),
-            });
+            return Err(PointerError::no_identity());
         };
         let edit = |config: &mut Config| change(config, &key);
         if applies {

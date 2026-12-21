@@ -5,6 +5,7 @@
 //! The agent socket follows `OPENLOGI_PROFILE`: `dev` meets the mock agent,
 //! unset meets the installed agent.
 
+mod app_scroll;
 mod art;
 mod bindings;
 mod camera;
@@ -26,6 +27,7 @@ use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
+pub use app_scroll::{AppScroll, NormalScroll, WheelMode, WheelState};
 pub use art::{ArtDevice, ArtError, ControlMarker, MouseArt};
 pub use bindings::{
     ActionChoice, BindingError, BindingSlot, BindingsPanel, ControlBinding, ControlState,

@@ -30,6 +30,7 @@ use crate::devices::{self, MouseId};
 use crate::thumb_wheel;
 
 pub use service::PointerError;
+pub(crate) use service::answer;
 
 /// The fastest SmartShift threshold offered, in the firmware's 0.25 turn/s
 /// steps: 12.5 turns a second. Upstream's GUI offers the same band; past it
