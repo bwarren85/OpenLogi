@@ -1,0 +1,3 @@
+[bindings.swift]
+# Lets Swift save the records it keeps itself (`AppScroll`, `NormalScroll`).
+generate_codable_conformance = true
