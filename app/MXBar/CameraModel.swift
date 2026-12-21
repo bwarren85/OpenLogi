@@ -155,9 +155,10 @@ final class CameraModel {
         }
         glideWriteInFlight = true
         let bridge = bridge
+        let batch = values
         queue.async {
             // A live value that doesn't land is corrected by the commit.
-            try? bridge.previewControls(values: values)
+            try? bridge.previewControls(values: batch)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.glideWriteInFlight = false }
             }

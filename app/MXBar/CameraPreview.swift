@@ -149,7 +149,9 @@ final class CameraPreview {
 
     private func stop(then next: Status) {
         status = next
-        let session = session
+        // The session is only ever touched on `sessionQueue`, which is
+        // where this closure runs.
+        nonisolated(unsafe) let session = session
         sessionQueue.async { [weak self] in
             session.stopRunning()
             session.beginConfiguration()

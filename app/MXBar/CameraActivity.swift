@@ -49,7 +49,7 @@ enum CameraActivity {
         }
     }
 
-    private nonisolated static func read<T>(_ object: CMIOObjectID, _ selector: Int, into value: inout T) -> Bool {
+    private nonisolated static func read<T: BitwiseCopyable>(_ object: CMIOObjectID, _ selector: Int, into value: inout T) -> Bool {
         var address = globalAddress(selector)
         var used: UInt32 = 0
         return CMIOObjectGetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<T>.size), &used, &value)
