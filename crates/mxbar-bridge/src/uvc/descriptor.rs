@@ -61,6 +61,24 @@ impl Entity {
             EntityKind::Extension { .. } => 0x01..=0x1F,
         }
     }
+
+    /// Whether the descriptor declares `selector`. Standard entities are
+    /// taken as declaring their whole spec range; an extension unit declares
+    /// the selectors set in its `bmControls`.
+    #[must_use]
+    pub fn declares(&self, selector: u8) -> bool {
+        match &self.kind {
+            EntityKind::CameraTerminal | EntityKind::ProcessingUnit => true,
+            EntityKind::Extension { control_bitmap, .. } => {
+                let Some(bit) = selector.checked_sub(1) else {
+                    return false;
+                };
+                control_bitmap
+                    .get(usize::from(bit / 8))
+                    .is_some_and(|byte| byte & (1 << (bit % 8)) != 0)
+            }
+        }
+    }
 }
 
 /// A UVC GUID, stored in wire order and shown in the usual textual form
@@ -298,6 +316,35 @@ mod tests {
         let control = parse(&blob).expect("interface");
 
         assert_eq!(control.entities.len(), 1);
+    }
+
+    #[test]
+    fn declared_selectors_follow_the_control_bitmap() {
+        let unit = Entity {
+            id: 10,
+            kind: EntityKind::Extension {
+                guid: Guid(XU_GUID),
+                declared_controls: 3,
+                control_bitmap: vec![0b1000_0010, 0b0000_0001],
+            },
+        };
+
+        let declared: Vec<u8> = unit
+            .probe_selectors()
+            .filter(|s| unit.declares(*s))
+            .collect();
+
+        assert_eq!(declared, [2, 8, 9]);
+        assert!(!unit.declares(0));
+    }
+
+    #[test]
+    fn standard_entities_declare_their_whole_range() {
+        let unit = Entity {
+            id: 3,
+            kind: EntityKind::ProcessingUnit,
+        };
+        assert!(unit.probe_selectors().all(|s| unit.declares(s)));
     }
 
     #[test]

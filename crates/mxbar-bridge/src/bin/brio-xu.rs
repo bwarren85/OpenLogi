@@ -11,6 +11,7 @@
 //! Snapshots go to `target/brio-xu/<name>.json`. The tool refuses to run while
 //! another app is using the camera.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -74,9 +75,36 @@ fn open() -> Result<std::convert::Infallible> {
     bail!("brio-xu reads the camera through IOKit and only runs on macOS")
 }
 
+/// Snapshot every control, skipping the ones that have hung the camera
+/// before. A control that hangs it now is added to the skip list.
+#[cfg(target_os = "macos")]
+fn read_all(brio: &mxbar_bridge::uvc::Brio) -> Result<Snapshot> {
+    use mxbar_bridge::uvc::OpenError;
+
+    let path = data_dir().join("skip.json");
+    let mut skip: BTreeSet<(u8, u8)> = match fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(&text).context("reading the skip list")?,
+        Err(_) => BTreeSet::new(),
+    };
+    match brio.snapshot(&skip) {
+        Err(OpenError::Hung { unit, selector }) => {
+            skip.insert((unit, selector));
+            fs::create_dir_all(data_dir())?;
+            fs::write(&path, serde_json::to_string_pretty(&skip)? + "\n")?;
+            Err(OpenError::Hung { unit, selector }.into())
+        }
+        result => Ok(result?),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn read_all(brio: &std::convert::Infallible) -> Result<Snapshot> {
+    match *brio {}
+}
+
 fn list() -> Result<()> {
     let brio = open()?;
-    let reading = brio.snapshot()?;
+    let reading = read_all(&brio)?;
     println!("{}", reading.camera);
     for entity in &reading.entities {
         let id = entity.guid.as_deref().unwrap_or(&entity.kind);
@@ -89,10 +117,14 @@ fn list() -> Result<()> {
                 control
                     .len
                     .map_or_else(|| "?".to_owned(), |n| n.to_string()),
-                control.cur.as_deref().unwrap_or(match control.len {
-                    Some(len) if len > 64 => "(not read: too long)",
-                    _ => "(refused)",
-                }),
+                control
+                    .cur
+                    .clone()
+                    .or_else(|| control
+                        .skipped
+                        .as_ref()
+                        .map(|why| format!("(not read: {why})")))
+                    .unwrap_or_else(|| "(refused)".to_owned()),
             );
         }
     }
@@ -101,7 +133,7 @@ fn list() -> Result<()> {
 
 fn save_snapshot(name: &str) -> Result<()> {
     let path = snapshot_path(name)?;
-    let reading = open()?.snapshot()?;
+    let reading = read_all(&open()?)?;
     let controls: usize = reading.entities.iter().map(|e| e.controls.len()).sum();
     fs::create_dir_all(path.parent().context("snapshot directory")?)?;
     fs::write(&path, serde_json::to_string_pretty(&reading)? + "\n")?;
@@ -162,9 +194,12 @@ fn snapshot_path(name: &str) -> Result<PathBuf> {
                 .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
         "snapshot names use letters, digits, - and _ only"
     );
-    Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/brio-xu")
-        .join(format!("{name}.json")))
+    Ok(data_dir().join(format!("{name}.json")))
+}
+
+/// `target/brio-xu` in the workspace: snapshots and the skip list.
+fn data_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/brio-xu")
 }
 
 fn parse_u8(text: &str) -> Result<u8, String> {

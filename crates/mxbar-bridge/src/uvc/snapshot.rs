@@ -39,6 +39,9 @@ pub struct ControlReading {
     pub max: Option<String>,
     pub def: Option<String>,
     pub res: Option<String>,
+    /// Why the values weren't read, when they weren't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<String>,
 }
 
 /// Bytes as lowercase hex, two digits each.

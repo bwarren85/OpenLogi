@@ -1,6 +1,7 @@
 //! The MX Brio over USB: find it, open it, and read or write any of its UVC
 //! controls by entity and selector.
 
+use std::collections::BTreeSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::descriptor::{self, Entity, EntityKind, VideoControl};
@@ -19,6 +20,10 @@ const MAX_SNAPSHOT_READ: usize = 64;
 /// Read size for a standard control, which may not answer GET_LEN. The camera
 /// returns a short packet with the real length.
 const STANDARD_READ: usize = 64;
+/// Controls whose GET_CUR has hung the MX Brio's firmware (unit, selector).
+/// Unit 10 selector 22 isn't declared, so it is skipped anyway; it is listed
+/// so the record survives a change to that rule.
+const KNOWN_HANGS: [(u8, u8); 2] = [(6, 8), (10, 22)];
 
 /// UVC class-specific request codes (UVC 1.5 table A-8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +54,11 @@ pub enum OpenError {
     Io(&'static str),
     #[error("the MX Brio stopped answering; unplug it and plug it back in, then try again")]
     Lost,
+    #[error(
+        "the MX Brio stopped answering while reading unit {unit} selector {selector:#04x}; \
+         unplug it and plug it back in, then try again (that control will be skipped)"
+    )]
+    Hung { unit: u8, selector: u8 },
 }
 
 /// An open MX Brio with its VideoControl topology resolved. Closes on drop.
@@ -156,16 +166,34 @@ impl Brio {
         Ok(bytes.and_then(|b| Some(u16::from_le_bytes(b.get(..2)?.try_into().ok()?))))
     }
 
-    /// Read every control on every entity.
+    /// Read every control on every entity, never reading a value from a
+    /// control in `skip` (entity id, selector).
+    ///
+    /// Every selector's GET_INFO and GET_LEN are read. Values are read only
+    /// where it has proved safe: reading some of the Brio's vendor controls
+    /// hangs its firmware until it is power-cycled. So a vendor unit's values
+    /// are read only for the selectors it declares, only GET_CUR, and only up
+    /// to [`MAX_SNAPSHOT_READ`] bytes.
     ///
     /// # Errors
-    /// [`OpenError::Lost`] when the camera stops answering partway.
-    pub fn snapshot(&self) -> Result<Snapshot, OpenError> {
+    /// [`OpenError::Hung`] naming the control being read when the camera
+    /// stopped answering, so it can be added to `skip`.
+    pub fn snapshot(&self, skip: &BTreeSet<(u8, u8)>) -> Result<Snapshot, OpenError> {
+        self.check_responding()?;
         let mut entities = Vec::new();
         for entity in self.entities() {
             let mut controls = Vec::new();
             for selector in entity.probe_selectors() {
-                controls.extend(self.read_control(entity.id, selector)?);
+                let reading =
+                    self.read_control(entity, selector, skip)
+                        .map_err(|error| match error {
+                            OpenError::Lost => OpenError::Hung {
+                                unit: entity.id,
+                                selector,
+                            },
+                            other => other,
+                        })?;
+                controls.extend(reading);
             }
             entities.push(EntityReading {
                 id: entity.id,
@@ -186,17 +214,37 @@ impl Brio {
         })
     }
 
+    /// Fail with [`OpenError::Lost`] if the camera is already not answering,
+    /// so a hang left by an earlier run isn't blamed on the first control.
+    /// Asks a standard entity for its first control's GET_INFO, which a
+    /// working camera always answers, stall or not.
+    fn check_responding(&self) -> Result<(), OpenError> {
+        let standard = self
+            .entities()
+            .iter()
+            .find(|entity| !matches!(entity.kind, EntityKind::Extension { .. }))
+            .ok_or(OpenError::NoVideoControl)?;
+        let selector = *standard.probe_selectors().start();
+        self.get(standard.id, selector, Request::GetInfo, 1)
+            .map(|_| ())
+    }
+
     /// One control's reading, or `None` if the selector doesn't exist (the
-    /// camera refuses GET_INFO for it). Values longer than
-    /// [`MAX_SNAPSHOT_READ`] are left unread.
-    fn read_control(&self, entity: u8, selector: u8) -> Result<Option<ControlReading>, OpenError> {
+    /// camera refuses GET_INFO for it).
+    fn read_control(
+        &self,
+        entity: &Entity,
+        selector: u8,
+        skip: &BTreeSet<(u8, u8)>,
+    ) -> Result<Option<ControlReading>, OpenError> {
+        let id = entity.id;
         let Some(info) = self
-            .get(entity, selector, Request::GetInfo, 1)?
+            .get(id, selector, Request::GetInfo, 1)?
             .and_then(|bytes| bytes.first().copied())
         else {
             return Ok(None);
         };
-        let len = self.length(entity, selector)?;
+        let len = self.length(id, selector)?;
         let size = len.map_or(STANDARD_READ, usize::from);
         let mut reading = ControlReading {
             selector,
@@ -204,17 +252,29 @@ impl Brio {
             len,
             ..ControlReading::default()
         };
-        if size > MAX_SNAPSHOT_READ {
+        reading.skipped = if skip.contains(&(id, selector)) || KNOWN_HANGS.contains(&(id, selector))
+        {
+            Some("hangs the camera".to_owned())
+        } else if !entity.declares(selector) {
+            Some("not declared".to_owned())
+        } else if size > MAX_SNAPSHOT_READ {
+            Some(format!("{size} bytes"))
+        } else {
+            None
+        };
+        if reading.skipped.is_some() {
             return Ok(Some(reading));
         }
         let read = |request| -> Result<Option<String>, OpenError> {
-            Ok(self.get(entity, selector, request, size)?.map(|b| hex(&b)))
+            Ok(self.get(id, selector, request, size)?.map(|b| hex(&b)))
         };
         reading.cur = read(Request::GetCur)?;
-        reading.min = read(Request::GetMin)?;
-        reading.max = read(Request::GetMax)?;
-        reading.def = read(Request::GetDef)?;
-        reading.res = read(Request::GetRes)?;
+        if !matches!(entity.kind, EntityKind::Extension { .. }) {
+            reading.min = read(Request::GetMin)?;
+            reading.max = read(Request::GetMax)?;
+            reading.def = read(Request::GetDef)?;
+            reading.res = read(Request::GetRes)?;
+        }
         Ok(Some(reading))
     }
 
