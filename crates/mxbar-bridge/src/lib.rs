@@ -1,0 +1,206 @@
+//! The Rust side of MXBar: connects to the unchanged OpenLogi agent as its GUI
+//! client, and pushes the state of MXBar's three devices to Swift through
+//! [`BridgeListener`] callbacks.
+//!
+//! The agent socket follows `OPENLOGI_PROFILE`: `dev` meets the mock agent,
+//! unset meets the installed agent.
+
+mod devices;
+
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
+use openlogi_ipc::ClientKind;
+use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
+use tokio::runtime::Runtime;
+use tokio::task::JoinHandle;
+
+pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, PowerState, Transport};
+
+uniffi::setup_scaffolding!();
+
+/// How often the camera list is checked for the Brio coming and going.
+const CAMERA_POLL: Duration = Duration::from_secs(2);
+
+/// Where the link to the agent stands.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum ConnectionState {
+    /// Trying to reach the agent.
+    Connecting,
+    /// Connected and observing.
+    Connected,
+    /// Nothing answers on the agent's socket: it isn't running.
+    AgentNotRunning,
+    /// The agent speaks an older protocol than this build of MXBar.
+    AgentOutdated,
+    /// The agent speaks a newer protocol: MXBar needs rebuilding against it.
+    AppOutdated,
+    /// Anything else, with the error for display.
+    Failed { message: String },
+}
+
+/// What Swift implements to receive the bridge's updates. Called from a
+/// background thread; hop to the main actor before touching UI state.
+#[uniffi::export(with_foreign)]
+pub trait BridgeListener: Send + Sync {
+    fn on_connection(&self, state: ConnectionState);
+    /// The mice as of the agent's latest snapshot. Sent only when they change.
+    fn on_mice(&self, mice: Mice);
+    /// The Brio appearing (`Some`) or going away (`None`). Sent only on change.
+    fn on_brio(&self, brio: Option<Brio>);
+}
+
+/// The bridge's handle, owned by the app for its lifetime.
+#[derive(uniffi::Object)]
+pub struct Bridge {
+    runtime: Runtime,
+    tasks: Mutex<Vec<JoinHandle<()>>>,
+}
+
+/// Failure to set the bridge up.
+#[derive(Debug, uniffi::Error, thiserror::Error)]
+pub enum BridgeError {
+    #[error("could not start the bridge runtime: {message}")]
+    Runtime { message: String },
+}
+
+#[uniffi::export]
+impl Bridge {
+    /// Create the bridge. Nothing connects until [`Bridge::start`].
+    ///
+    /// # Errors
+    ///
+    /// [`BridgeError::Runtime`] when the async runtime cannot start.
+    #[uniffi::constructor]
+    pub fn new() -> Result<Arc<Self>, BridgeError> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("mxbar-bridge")
+            .enable_all()
+            .build()
+            .map_err(|e| BridgeError::Runtime {
+                message: e.to_string(),
+            })?;
+        Ok(Arc::new(Self {
+            runtime,
+            tasks: Mutex::new(Vec::new()),
+        }))
+    }
+
+    /// Start observing the agent and the camera, reporting to `listener`.
+    /// Starting again replaces the previous listener.
+    pub fn start(&self, listener: Arc<dyn BridgeListener>) {
+        self.stop();
+        let agent = self.runtime.spawn(observe_agent(listener.clone()));
+        let camera = self.runtime.spawn(watch_brio(listener));
+        self.tasks().extend([agent, camera]);
+    }
+
+    /// Stop observing. The listener gets no further calls.
+    pub fn stop(&self) {
+        for task in self.tasks().drain(..) {
+            task.abort();
+        }
+    }
+}
+
+impl Bridge {
+    fn tasks(&self) -> std::sync::MutexGuard<'_, Vec<JoinHandle<()>>> {
+        // The guarded list holds only task handles, which a panic can't leave
+        // half-updated.
+        self.tasks.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// Retry delays for reaching the agent: quick at first, then every 10 s.
+fn reconnect_backoff() -> ExponentialBackoff {
+    ExponentialBuilder::default()
+        .with_min_delay(Duration::from_millis(250))
+        .with_max_delay(Duration::from_secs(10))
+        .without_max_times()
+        .build()
+}
+
+/// Connect, observe until the connection drops, and repeat, forever.
+async fn observe_agent(listener: Arc<dyn BridgeListener>) {
+    let mut backoff = reconnect_backoff();
+    loop {
+        listener.on_connection(ConnectionState::Connecting);
+        match connect_as(ClientKind::Gui).await {
+            Ok(client) => {
+                backoff = reconnect_backoff();
+                listener.on_connection(ConnectionState::Connected);
+                let mut observer = Observer::state(client);
+                let mut last: Option<Mice> = None;
+                // `next` errs once the connection is gone; reconnect then.
+                while let Ok(answer) = observer.next().await {
+                    let Some(observation) = answer else { continue };
+                    let mice = devices::mice(&observation.snapshot.inventory);
+                    if last.as_ref() != Some(&mice) {
+                        listener.on_mice(mice.clone());
+                        last = Some(mice);
+                    }
+                }
+            }
+            Err(error) => listener.on_connection(connection_state(&error)),
+        }
+        let delay = backoff.next().unwrap_or(Duration::from_secs(10));
+        tokio::time::sleep(delay).await;
+    }
+}
+
+fn connection_state(error: &ConnectError) -> ConnectionState {
+    match error {
+        ConnectError::Endpoint(_) | ConnectError::Timeout => ConnectionState::AgentNotRunning,
+        ConnectError::Skew(ProtocolSkew::AgentOlder { .. }) => ConnectionState::AgentOutdated,
+        ConnectError::Skew(ProtocolSkew::AgentNewer { .. }) => ConnectionState::AppOutdated,
+        ConnectError::Handshake(_) => ConnectionState::Failed {
+            message: error.to_string(),
+        },
+    }
+}
+
+/// Report the Brio's presence whenever it changes (KVM switch, replug).
+async fn watch_brio(listener: Arc<dyn BridgeListener>) {
+    let mut last: Option<Option<Brio>> = None;
+    loop {
+        // Enumeration goes through AVFoundation and IOKit and blocks.
+        if let Ok(cameras) = tokio::task::spawn_blocking(openlogi_camera::enumerate_cameras).await {
+            let brio = devices::brio(&cameras);
+            if last.as_ref() != Some(&brio) {
+                listener.on_brio(brio.clone());
+                last = Some(brio);
+            }
+        }
+        tokio::time::sleep(CAMERA_POLL).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::*;
+
+    #[test]
+    fn an_unreachable_socket_means_the_agent_is_not_running() {
+        let error = ConnectError::Endpoint(io::Error::from(io::ErrorKind::NotFound));
+        assert_eq!(connection_state(&error), ConnectionState::AgentNotRunning);
+        assert_eq!(connection_state(&ConnectError::Timeout), ConnectionState::AgentNotRunning);
+    }
+
+    #[test]
+    fn protocol_skew_names_the_stale_side() {
+        let older = ConnectError::Skew(ProtocolSkew::AgentOlder { agent: 1 });
+        let newer = ConnectError::Skew(ProtocolSkew::AgentNewer { agent: u32::MAX });
+        assert_eq!(connection_state(&older), ConnectionState::AgentOutdated);
+        assert_eq!(connection_state(&newer), ConnectionState::AppOutdated);
+    }
+}

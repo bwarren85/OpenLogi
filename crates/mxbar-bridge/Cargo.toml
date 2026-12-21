@@ -1,0 +1,32 @@
+[package]
+name = "mxbar-bridge"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "UniFFI bridge between the MXBar SwiftUI app and the OpenLogi agent."
+
+[lib]
+crate-type = ["staticlib", "lib"]
+
+[features]
+# Builds the `uniffi-bindgen` helper that generates the Swift bindings.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[dependencies]
+openlogi-core = { path = "../openlogi-core" }
+openlogi-ipc = { path = "../openlogi-ipc" }
+openlogi-camera = { path = "../openlogi-camera" }
+backon = { workspace = true, features = ["tokio-sleep"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+uniffi = "0.33.0"
+
+[lints]
+workspace = true
