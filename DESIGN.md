@@ -14,8 +14,8 @@ colors:
 typography:
   header-name:
     fontFamily: "SF Pro, -apple-system, system-ui"
-    fontSize: "22px"
-    fontWeight: 600
+    fontSize: "40px"
+    fontWeight: 700
   header-value:
     fontFamily: "SF Pro, -apple-system, system-ui"
     fontSize: "20px"
@@ -137,8 +137,8 @@ A neutral system palette with one user-chosen accent and a small set of state co
 **Character:** One family, weight and size do the work; monospaced digits wherever a number can change.
 
 ### Hierarchy
-- **Header name** (`.title2`, semibold, 22 pt): the device name in a page header.
-- **Header value** (`.title3`, 20 pt, monospaced digits): the battery percentage in a page header.
+- **Header name** (system 40 pt bold, one line, shrinking to 60% before it truncates): the device name in a page header, as tall as the render beside it, as Options+ heads a device.
+- **Header value** (`.title3`, 20 pt, monospaced digits): the page header's status area on the trailing side: status dot, state in secondary, transport badge, then the battery.
 - **Card title** (`.headline`, 13 pt semibold): settings card titles, notice titles.
 - **Body** (`.body`, 13 pt): row names, menu panel device names, values (values in secondary label, monospaced digits).
 - **Note** (`.callout`, 12 pt, secondary): card notes, the preview's resolution note, the menu row battery percentage.
@@ -187,7 +187,7 @@ A mouse's side render, centred, with a callout per button in a column either sid
 A 340 pt popover from the callout: headline control name, then one row per slot (Press, Hold, a row per gesture direction, Turn up and Turn down for the thumb wheel) with a pop-up menu of actions on the trailing side, a switch for gestures where the button supports them, and Reset to Default (Same as All Apps in a profile). The action menu leads with Do Nothing, then a submenu per category, then Custom Shortcut…, which records a key combination and shows it as ⌃⌥⇧⌘ glyphs while held; a key MXBar can't send keeps the recorder open with the reason.
 
 ### Transport Badge
-How a connected mouse reaches the Mac, after its status: the Logi Bolt mark (traced from upstream's `bolt.svg`, drawn as a SwiftUI shape in the text's colour, 10 pt in the menu panel, 11 pt on home cards, 13 pt in page headers, labelled "Logi Bolt" for VoiceOver and on hover), or the Bluetooth mark, drawn the same way as a 2.2-unit stroke on a 24-unit grid (SF Symbols has no Bluetooth glyph for apps) and labelled "Bluetooth".
+How a connected mouse reaches the Mac, after its status: the Logi Bolt mark (traced from upstream's `bolt.svg`, drawn as a SwiftUI shape in the text's colour, 10 pt in the menu panel, 11 pt on home cards, 15 pt in page headers, labelled "Logi Bolt" for VoiceOver and on hover), or the Bluetooth mark, drawn the same way as a 2.2-unit stroke on a 24-unit grid (SF Symbols has no Bluetooth glyph for apps) and labelled "Bluetooth".
 
 ### Battery Meter
 Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill in green, amber or red by level, minimum 4 pt so empty still shows. Bar 26 pt long in the menu panel, 34 pt in headers, height 38% of its length. A white bolt overlays it while charging. Reads as one accessibility element.

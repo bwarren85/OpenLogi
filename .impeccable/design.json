@@ -102,12 +102,12 @@
     },
     "typographyMeta": {
       "header-name": {
-        "displayName": "Header name (.title2 semibold)",
-        "purpose": "Device name in a page header."
+        "displayName": "Header name (40 pt bold)",
+        "purpose": "Device name in a page header, as tall as the render beside it."
       },
       "header-value": {
         "displayName": "Header value (.title3, monospaced digits)",
-        "purpose": "Battery percentage in a page header."
+        "purpose": "The page header's trailing status area: state, transport badge and battery."
       },
       "card-title": {
         "displayName": "Card title (.headline)",
