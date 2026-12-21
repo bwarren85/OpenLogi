@@ -50,6 +50,52 @@ impl Model {
     }
 }
 
+/// Which of the two supported mice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum MouseId {
+    /// The MX Master 4 for Mac.
+    Master,
+    /// The MX Anywhere 3S.
+    Anywhere,
+}
+
+impl MouseId {
+    fn model(self) -> &'static Model {
+        match self {
+            Self::Master => &MASTER_4,
+            Self::Anywhere => &ANYWHERE_3S,
+        }
+    }
+}
+
+/// A supported mouse's entry in the agent's inventory, with the receiver (or
+/// direct attachment) it was found under.
+pub(crate) struct Located<'a> {
+    pub(crate) inventory: &'a DeviceInventory,
+    pub(crate) device: &'a PairedDevice,
+}
+
+/// Find `mouse` in the inventory. When it appears more than once (Bolt and
+/// Bluetooth at the same time), the online entry wins.
+pub(crate) fn locate(inventory: &[DeviceInventory], mouse: MouseId) -> Option<Located<'_>> {
+    let model = mouse.model();
+    let mut found = inventory.iter().flat_map(|entry| {
+        entry
+            .paired
+            .iter()
+            .filter(|device| model.matches(device))
+            .map(move |device| Located {
+                inventory: entry,
+                device,
+            })
+    });
+    let first = found.next()?;
+    if first.device.online {
+        return Some(first);
+    }
+    Some(found.find(|located| located.device.online).unwrap_or(first))
+}
+
 /// How a mouse reaches the Mac.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Transport {
@@ -95,6 +141,9 @@ pub struct Mouse {
     /// Reachable right now. An asleep or switched-away mouse keeps its entry.
     pub online: bool,
     pub battery: Option<Battery>,
+    /// Moves when the mouse reports changing a setting itself (a DPI button,
+    /// a SmartShift press): re-read its pointer settings.
+    pub settings_revision: u64,
 }
 
 /// The two supported mice. `None` means the agent doesn't know the mouse at all.
@@ -117,32 +166,20 @@ pub struct Brio {
 #[must_use]
 pub fn mice(inventory: &[DeviceInventory]) -> Mice {
     Mice {
-        master: find(inventory, &MASTER_4),
-        anywhere: find(inventory, &ANYWHERE_3S),
+        master: locate(inventory, MouseId::Master).map(|found| mouse(&found, MouseId::Master)),
+        anywhere: locate(inventory, MouseId::Anywhere)
+            .map(|found| mouse(&found, MouseId::Anywhere)),
     }
 }
 
-fn find(inventory: &[DeviceInventory], model: &Model) -> Option<Mouse> {
-    let mut found = inventory.iter().flat_map(|entry| {
-        let transport = if is_receiver_pid(entry.receiver.product_id) {
-            Transport::Bolt
-        } else {
-            Transport::Bluetooth
-        };
-        entry
-            .paired
-            .iter()
-            .filter(|device| model.matches(device))
-            .map(move |device| mouse(device, transport, model))
-    });
-    let first = found.next()?;
-    if first.online {
-        return Some(first);
-    }
-    Some(found.find(|mouse| mouse.online).unwrap_or(first))
-}
-
-fn mouse(device: &PairedDevice, transport: Transport, model: &Model) -> Mouse {
+fn mouse(found: &Located<'_>, id: MouseId) -> Mouse {
+    let device = found.device;
+    let model = id.model();
+    let transport = if is_receiver_pid(found.inventory.receiver.product_id) {
+        Transport::Bolt
+    } else {
+        Transport::Bluetooth
+    };
     Mouse {
         name: device
             .codename
@@ -151,6 +188,7 @@ fn mouse(device: &PairedDevice, transport: Transport, model: &Model) -> Mouse {
         transport,
         online: device.online,
         battery: device.battery.as_ref().map(battery),
+        settings_revision: device.settings_revision,
     }
 }
 
