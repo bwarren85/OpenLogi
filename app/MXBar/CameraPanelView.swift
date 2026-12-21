@@ -54,7 +54,7 @@ struct CameraPanelView: View {
     }
 }
 
-private struct ProblemRow: View {
+struct ProblemRow: View {
     let message: String
     let dismiss: () -> Void
 
