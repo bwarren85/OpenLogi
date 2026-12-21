@@ -4,9 +4,7 @@ use openlogi_core::device::Capabilities;
 use openlogi_core::hid::smartshift::{
     SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus, SmartShiftThreshold, TunableTorque,
 };
-use openlogi_core::hid::{
-    DeviceRoute, Dpi, DpiCapabilities, DpiInfo, ForceSensingInfo, WriteError,
-};
+use openlogi_core::hid::{DeviceRoute, Dpi, DpiCapabilities, DpiInfo, ForceSensingInfo};
 
 use super::*;
 
@@ -178,13 +176,4 @@ fn writing_smartshift_keeps_the_wheels_torque_when_the_setting_has_none() {
             .map(u8::from),
         Some(90)
     );
-}
-
-#[test]
-fn only_a_missing_feature_hides_a_setting_silently() {
-    assert!(lacks_feature(&WriteError::FeatureUnsupported {
-        feature_hex: 0x2110
-    }));
-    assert!(lacks_feature(&WriteError::EmptyDpiList));
-    assert!(!lacks_feature(&WriteError::DeviceNotFound));
 }

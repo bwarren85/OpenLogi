@@ -46,69 +46,61 @@ final class PointerModel {
     }
 
     func refresh() {
-        let mouse = mouse
-        run(isWrite: false) { try $0.pointerPanel(mouse: mouse) }
+        run(isWrite: false) { try $0.pointerPanel(mouse: $1) }
     }
 
     func dismissProblem() { problem = nil }
 
     func setDpi(_ dpi: UInt16) {
-        let mouse = mouse
-        run { try $0.setDpi(mouse: mouse, dpi: dpi) }
+        run { try $0.setDpi(mouse: $1, dpi: dpi) }
     }
 
     func setDpiPresets(_ presets: [UInt16]) {
-        let mouse = mouse
-        run { try $0.setDpiPresets(mouse: mouse, presets: presets) }
+        run { try $0.setDpiPresets(mouse: $1, presets: presets) }
     }
 
     func setPointerSpeed(_ position: Float) {
-        let mouse = mouse
-        run { try $0.setPointerSpeed(mouse: mouse, position: position) }
+        run { try $0.setPointerSpeed(mouse: $1, position: position) }
     }
 
     func setReportRate(_ hertz: UInt16) {
-        let mouse = mouse
-        run { try $0.setReportRate(mouse: mouse, hertz: hertz) }
+        run { try $0.setReportRate(mouse: $1, hertz: hertz) }
     }
 
     func setSmartShift(_ setting: SmartShiftSetting) {
-        let mouse = mouse
-        run { try $0.setSmartshift(mouse: mouse, setting: setting) }
+        run { try $0.setSmartshift(mouse: $1, setting: setting) }
     }
 
     func setPressForce(_ force: UInt16) {
-        let mouse = mouse
-        run { try $0.setPressForce(mouse: mouse, force: force) }
+        run { try $0.setPressForce(mouse: $1, force: force) }
     }
 
     func setScrollInverted(_ inverted: Bool) {
-        let mouse = mouse
-        run { try $0.setScrollInverted(mouse: mouse, inverted: inverted) }
+        run { try $0.setScrollInverted(mouse: $1, inverted: inverted) }
     }
 
     func setHighResolutionScroll(_ high: Bool) {
-        let mouse = mouse
-        run { try $0.setHighResolutionScroll(mouse: mouse, high: high) }
+        run { try $0.setHighResolutionScroll(mouse: $1, high: high) }
     }
 
     func setSmoothScroll(_ smooth: Bool) {
-        let mouse = mouse
-        run { try $0.setSmoothScroll(mouse: mouse, smooth: smooth) }
+        run { try $0.setSmoothScroll(mouse: $1, smooth: smooth) }
     }
 
     func setWheelHold(_ button: HoldButton, on: Bool) {
-        let mouse = mouse
-        run { try $0.setWheelHold(mouse: mouse, button: button, on: on) }
+        run { try $0.setWheelHold(mouse: $1, button: button, on: on) }
     }
 
-    /// Run a bridge call that returns the updated panel.
-    private func run(isWrite: Bool = true, _ call: @escaping @Sendable (Bridge) throws -> PointerPanel) {
+    /// Run a bridge call for this mouse that returns the updated panel.
+    private func run(
+        isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> PointerPanel
+    ) {
         calls += 1
         isWorking = true
         let bridge = bridge
+        let mouse = mouse
         queue.async {
-            let result = Result { try call(bridge) }
+            let result = Result { try call(bridge, mouse) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.finish(result, isWrite: isWrite) }
             }
