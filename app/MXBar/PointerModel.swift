@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 
 /// One mouse's pointer and scrolling settings, read from and written through
 /// the bridge.
@@ -127,6 +128,52 @@ final class PointerModel {
             // A write that failed may still have changed something, and a
             // value the mouse changed is shown by reading it again.
             if isWrite, calls == 0 { refresh() }
+        }
+    }
+}
+
+extension PointerModel: ScrollDriver {
+    func normalScroll() async throws -> NormalScroll {
+        try await background { try $0.normalScroll(mouse: $1) }
+    }
+
+    func applyScroll(_ app: AppScroll, over normal: NormalScroll) async throws {
+        do {
+            panel = try await background { try $0.applyAppScroll(mouse: $1, app: app, normal: normal) }
+        } catch let error as PointerError {
+            // A mouse that's away or asleep is retried when it returns; the
+            // user only needs to know about the rest.
+            switch error {
+            case .Asleep, .NotFound, .NotConnected: break
+            case .Device, .Config: problem = error.message
+            }
+            throw error
+        }
+    }
+
+    func restoreScrollNow(_ normal: NormalScroll) -> Bool {
+        let bridge = bridge
+        let mouse = mouse
+        let done = DispatchSemaphore(value: 0)
+        let restored = Mutex(false)
+        queue.async {
+            let worked = (try? bridge.applyAppScroll(mouse: mouse, app: .none, normal: normal)) != nil
+            restored.withLock { $0 = worked }
+            done.signal()
+        }
+        // Quitting shouldn't hang on an agent that doesn't answer.
+        guard done.wait(timeout: .now() + 2) == .success else { return false }
+        return restored.withLock { $0 }
+    }
+
+    /// Run a bridge call in turn with the others and wait for its answer.
+    private func background<T: Sendable>(
+        _ call: @escaping @Sendable (Bridge, MouseId) throws -> T
+    ) async throws -> T {
+        let bridge = bridge
+        let mouse = mouse
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try call(bridge, mouse) }) }
         }
     }
 }
