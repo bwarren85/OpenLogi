@@ -26,11 +26,10 @@ pub use service::BindingError;
 
 use crate::devices::MouseId;
 
-/// A control on a mouse that can be given an action.
+/// A control on a mouse that can be given an action. The left and right
+/// buttons aren't here: they always click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum MouseControl {
-    Left,
-    Right,
     Middle,
     Back,
     Forward,
@@ -45,9 +44,7 @@ pub enum MouseControl {
 }
 
 /// The MX Master 4's controls, front to side.
-const MASTER_CONTROLS: [MouseControl; 9] = [
-    MouseControl::Left,
-    MouseControl::Right,
+const MASTER_CONTROLS: [MouseControl; 7] = [
     MouseControl::Middle,
     MouseControl::ModeShift,
     MouseControl::ThumbWheel,
@@ -58,9 +55,7 @@ const MASTER_CONTROLS: [MouseControl; 9] = [
 ];
 
 /// The MX Anywhere 3S's controls, front to side. It has no thumb wheel.
-const ANYWHERE_CONTROLS: [MouseControl; 6] = [
-    MouseControl::Left,
-    MouseControl::Right,
+const ANYWHERE_CONTROLS: [MouseControl; 4] = [
     MouseControl::Middle,
     MouseControl::ModeShift,
     MouseControl::Back,
@@ -79,8 +74,6 @@ impl MouseControl {
     /// per direction; this is its "up" half.
     fn button(self) -> ButtonId {
         match self {
-            Self::Left => ButtonId::LeftClick,
-            Self::Right => ButtonId::RightClick,
             Self::Middle => ButtonId::MiddleClick,
             Self::Back => ButtonId::Back,
             Self::Forward => ButtonId::Forward,
@@ -99,10 +92,10 @@ impl MouseControl {
         }
     }
 
-    /// A separate action when held. Not on the primary clicks, which must
-    /// always click, nor on the thumb wheel, which turns rather than presses.
+    /// A separate action when held. Not on the thumb wheel, which turns
+    /// rather than presses.
     fn can_hold(self) -> bool {
-        !matches!(self, Self::Left | Self::Right | Self::ThumbWheel)
+        self != Self::ThumbWheel
     }
 
     fn can_gesture(self) -> bool {
