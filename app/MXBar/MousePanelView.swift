@@ -59,7 +59,7 @@ struct MousePanelView: View {
                            message: "Move the mouse to wake it. Until then, settings stored on the mouse can't change.",
                            systemImage: "moon.zzz.fill")
             }
-            AppProfileBar()
+            AppProfileBar(appScroll: id == .master ? model.appScroll : nil)
             if let panel = buttons.panel {
                 ButtonMap(panel: panel)
             } else if buttons.isWorking {
@@ -71,6 +71,9 @@ struct MousePanelView: View {
 
     /// The pointer, haptic and scrolling cards.
     @ViewBuilder private var settings: some View {
+        if id == .master, let app = buttons.app, let appScroll = model.appScroll {
+            AppScrollCard(app: app, model: appScroll)
+        }
         if let panel = pointer.panel {
             cards(panel)
         } else if pointer.isWorking {
@@ -297,6 +300,61 @@ private struct ScrollingCard: View {
             format: { String(format: "%.1f×", multiplier(Float($0))) },
             commit: { commit(Float($0)) },
             reset: abs(position - normal) < 0.5 ? nil : { commit(normal) })
+    }
+}
+
+/// The scroll settings one app has of its own, in effect while it's in front.
+private struct AppScrollCard: View {
+    let app: String
+    let model: AppScrollModel
+
+    /// Where a new speed of its own starts: normal, in the slider's middle.
+    private static let normalSpeed: Float = 50
+
+    var body: some View {
+        let scroll = model.scroll(for: app)
+        SettingsCard(title: "Scrolling in \(AppInfo.name(app))",
+                     note: "In effect while the app is in front and MXBar is running. The cards below stay the same for all apps.") {
+            row("Scroll speed", value: scroll.speed == nil ? nil : true,
+                choices: [(true, "Custom")]) { custom in
+                change { $0.speed = custom == nil ? nil : Self.normalSpeed }
+            }
+            if let speed = scroll.speed {
+                SliderRow(title: "Speed", value: Double(speed), range: 0...100, isWorking: false,
+                          format: { String(format: "%.1f×", speedMultiplier(position: Float($0))) },
+                          commit: { speed in change { $0.speed = Float(speed) } })
+            }
+            row("Smooth scrolling", value: scroll.smooth,
+                choices: [(true, "On"), (false, "Off")]) { smooth in
+                change { $0.smooth = smooth }
+            }
+            row("Wheel mode", value: scroll.wheel,
+                choices: [(.ratchet, "Ratchet"), (.smartShift, "SmartShift"), (.freeSpin, "Free spin")]) { wheel in
+                change { $0.wheel = wheel }
+            }
+        }
+    }
+
+    /// A setting's choices, headed by the one that leaves it alone.
+    private func row<Value: Hashable>(_ title: String, value: Value?, choices: [(Value, String)],
+                                      set: @escaping (Value?) -> Void) -> some View {
+        SettingRow(title: title) {
+            Picker(title, selection: Binding { value } set: { set($0) }) {
+                Text("Same as All Apps").tag(Value?.none)
+                Divider()
+                ForEach(choices, id: \.0) { choice in
+                    Text(choice.1).tag(Value?.some(choice.0))
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
+    private func change(_ edit: (inout AppScroll) -> Void) {
+        var scroll = model.scroll(for: app)
+        edit(&scroll)
+        model.set(scroll, for: app)
     }
 }
 

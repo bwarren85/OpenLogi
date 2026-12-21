@@ -579,7 +579,19 @@ struct ActionShortcutRecorder: View {
 /// Which profile the button map shows and edits: all apps, or one app's.
 struct AppProfileBar: View {
     @Environment(ButtonsModel.self) private var buttons
+    /// The apps' scroll settings, on the mouse that has them.
+    let appScroll: AppScrollModel?
     @State private var confirmingRemoval = false
+
+    /// Every app with its own buttons or scrolling.
+    private var apps: [String] {
+        let withButtons = buttons.apps
+        let onlyScrolling = (appScroll?.profiles.keys.sorted() ?? []).filter { !withButtons.contains($0) }
+        return withButtons + onlyScrolling
+    }
+
+    /// What an app can have of its own here, for the button titles.
+    private var settings: String { appScroll == nil ? "buttons" : "buttons and scrolling" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -599,8 +611,8 @@ struct AppProfileBar: View {
                 buttons.app
             } set: { buttons.show(app: $0) }) {
                 Label("All Apps", systemImage: "square.grid.2x2").tag(String?.none)
-                if !buttons.apps.isEmpty { Divider() }
-                ForEach(buttons.apps, id: \.self) { id in
+                if !apps.isEmpty { Divider() }
+                ForEach(apps, id: \.self) { id in
                     appLabel(id).tag(String?.some(id))
                 }
             }
@@ -608,16 +620,19 @@ struct AppProfileBar: View {
             .fixedSize()
             Button("Add App…", systemImage: "plus", action: chooseApp)
                 .labelStyle(.iconOnly)
-                .help("Give an app its own buttons")
+                .help("Give an app its own \(settings)")
             if let app = buttons.app {
                 Button("Remove", systemImage: "minus") { confirmingRemoval = true }
                     .labelStyle(.iconOnly)
-                    .help("Remove \(AppInfo.name(app))'s buttons")
-                    .confirmationDialog("Remove \(AppInfo.name(app))'s buttons?",
+                    .help("Remove \(AppInfo.name(app))'s \(settings)")
+                    .confirmationDialog("Remove \(AppInfo.name(app))'s \(settings)?",
                                         isPresented: $confirmingRemoval) {
-                        Button("Remove", role: .destructive) { buttons.removeApp(app) }
+                        Button("Remove", role: .destructive) {
+                            appScroll?.remove(app)
+                            buttons.removeApp(app)
+                        }
                     } message: {
-                        Text("Its buttons go back to doing what they do in all apps.")
+                        Text("The app goes back to the All Apps settings.")
                     }
             }
             Spacer()
@@ -627,7 +642,8 @@ struct AppProfileBar: View {
 
     private func appLabel(_ id: String) -> some View {
         Label {
-            Text(AppInfo.name(id))
+            // Marks the apps with scroll settings, in the menu and when chosen.
+            Text(AppInfo.name(id) + (appScroll?.profiles[id] == nil ? "" : " (scrolling)"))
         } icon: {
             if let icon = AppInfo.icon(id) {
                 Image(nsImage: icon)
@@ -643,7 +659,7 @@ struct AppProfileBar: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
-        panel.message = "Choose an app to give its own buttons."
+        panel.message = "Choose an app to give its own \(settings)."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         buttons.addApp(at: url)
     }
