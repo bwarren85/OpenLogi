@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Sidebar of the three devices; the detail shows the selected one.
@@ -96,7 +97,8 @@ private struct DeviceDetail: View {
                                message: id == .anywhere
                                 ? "Turn it on, or pair it in System Settings › Bluetooth. It shows up here on its own."
                                 : "Turn it on and check the Logi Bolt receiver is plugged in. It shows up here on its own.",
-                               systemImage: "magnifyingglass")
+                               systemImage: "magnifyingglass",
+                               action: recovery)
                 }
             case .brio:
                 DeviceHeader(id: .brio, isPresent: false, status: "Not connected")
@@ -106,5 +108,16 @@ private struct DeviceDetail: View {
             }
         }
         .navigationTitle(id.displayName)
+    }
+
+    /// The Anywhere 3S pairs over Bluetooth, so its notice opens the pane.
+    private var recovery: (title: String, perform: () -> Void)? {
+        guard id == .anywhere else { return nil }
+        return (title: "Open Bluetooth Settings", perform: Self.openBluetoothSettings)
+    }
+
+    private static func openBluetoothSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") else { return }
+        NSWorkspace.shared.open(url)
     }
 }
