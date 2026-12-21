@@ -130,12 +130,12 @@ private struct PreviewCard: View {
         .card(padding: 10)
     }
 
-    private var aspectRatio: CGFloat {
-        guard let mode = preview.activeMode, mode.height > 0 else { return 16.0 / 9 }
-        return CGFloat(mode.width) / CGFloat(mode.height)
-    }
-
     private var active: PreviewMode? { preview.activeMode }
+
+    private var aspectRatio: CGFloat {
+        guard let active, active.height > 0 else { return 16.0 / 9 }
+        return CGFloat(active.width) / CGFloat(active.height)
+    }
 
     /// The short list of sizes the camera offers, plus the one it's streaming
     /// at if another app chose something else.
@@ -197,13 +197,21 @@ private struct ProfileCard: View {
     @State private var naming: Naming?
     @State private var draftName = ""
 
-    private enum Naming: Identifiable {
+    private enum Naming {
         case new
         case rename(String)
-        var id: String {
+
+        var title: String {
             switch self {
-            case .new: "new"
-            case .rename(let name): "rename-\(name)"
+            case .new: "Save the camera's current settings as a profile"
+            case .rename(let name): "Rename “\(name)”"
+            }
+        }
+
+        var confirmLabel: String {
+            switch self {
+            case .new: "Save"
+            case .rename: "Rename"
             }
         }
     }
@@ -237,9 +245,9 @@ private struct ProfileCard: View {
             }
             .controlSize(.small)
         }
-        .alert(naming.map(title(for:)) ?? "", isPresented: isNaming, presenting: naming) { mode in
+        .alert(naming?.title ?? "", isPresented: isNaming, presenting: naming) { mode in
             TextField("Name", text: $draftName)
-            Button(mode.id == "new" ? "Save" : "Rename") { finish(mode) }
+            Button(mode.confirmLabel) { finish(mode) }
                 .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         }
@@ -253,13 +261,6 @@ private struct ProfileCard: View {
 
     private var isNaming: Binding<Bool> {
         Binding { naming != nil } set: { if !$0 { naming = nil } }
-    }
-
-    private func title(for mode: Naming) -> String {
-        switch mode {
-        case .new: "Save the camera's current settings as a profile"
-        case .rename(let name): "Rename “\(name)”"
-        }
     }
 
     private func finish(_ mode: Naming) {
@@ -279,24 +280,33 @@ private struct FramingCard: View {
     var body: some View {
         SettingsCard(title: "Framing", systemImage: "viewfinder") {
             SettingRow(title: "Field of view") {
-                Picker("Field of view", selection: fov) {
-                    ForEach([Fov.wide, .medium, .narrow], id: \.self) { fov in
-                        Text(fov.label).tag(Optional(fov))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .disabled(panel.fov == nil)
+                FovPicker(camera: camera, panel: panel)
+                    .fixedSize()
             }
             ControlRow(panel: panel, control: .zoom)
             ControlRow(panel: panel, control: .pan)
             ControlRow(panel: panel, control: .tilt)
         }
     }
+}
 
-    private var fov: Binding<Fov?> {
-        Binding { panel.fov } set: { if let fov = $0 { camera.setFov(fov) } }
+/// The three field-of-view presets as segments, resting until the camera
+/// reports which one it's using. Shared with the menu bar panel.
+struct FovPicker: View {
+    let camera: CameraModel
+    let panel: CameraPanel
+
+    var body: some View {
+        Picker("Field of view", selection: Binding {
+            panel.fov
+        } set: { if let fov = $0 { camera.setFov(fov) } }) {
+            ForEach([Fov.wide, .medium, .narrow], id: \.self) { fov in
+                Text(fov.label).tag(Optional(fov))
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(panel.fov == nil)
     }
 }
 
@@ -360,7 +370,7 @@ private struct ControlRow: View {
             case .powerLineFrequency:
                 ChoiceRow(info: info)
             default:
-                SliderRow(info: info, auto: autoInfo)
+                ControlSlider(info: info, auto: autoInfo)
             }
         } else if let autoInfo {
             SwitchRow(title: autoInfo.auto.label, isOn: Binding {
@@ -396,65 +406,33 @@ private struct ChoiceRow: View {
 /// A slider that sets the camera live while dragged and saves when let go.
 /// With an automatic mode, an Auto button sits beside the value and the
 /// slider rests while it's on.
-private struct SliderRow: View {
+private struct ControlSlider: View {
     @Environment(CameraModel.self) private var camera
     let info: ControlInfo
     let auto: AutoInfo?
 
-    /// The value under the thumb while dragging, and until the camera's
-    /// answer to the release arrives.
-    @State private var held: Double?
-    @State private var editing = false
-
     var body: some View {
-        let value = held ?? Double(info.current)
         let automatic = auto?.on == true
-        let range = Double(info.min)...Double(info.max)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(info.control.label)
-                Spacer(minLength: 8)
-                if !automatic {
-                    Text(info.control.format(Int32(value.rounded()), in: info))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                if let auto {
-                    Toggle("Auto", isOn: Binding {
-                        auto.on
-                    } set: { camera.setAuto(auto.auto, on: $0) })
-                    .toggleStyle(.button)
-                    .controlSize(.small)
-                    .help(auto.auto.label)
-                }
-            }
-            // No `step:` here: it draws a tick for every step. Snap instead.
-            Slider(value: Binding {
-                value
-            } set: { newValue in
-                let snapped = snap(newValue, in: range)
-                held = snapped
-                camera.drag(info.control, to: Int32(snapped.rounded()))
-            }, in: range) { isEditing in
-                editing = isEditing
-                if !isEditing, let held {
-                    camera.commit(info.control, Int32(held.rounded()))
-                }
-            }
-            .labelsHidden()
-            .disabled(automatic)
-            .accessibilityLabel(info.control.label)
-            .accessibilityValue(info.control.format(Int32(value.rounded()), in: info))
-        }
-        .onChange(of: camera.isWorking) { _, working in
-            if !working, !editing { held = nil }
-        }
-    }
-
-    private func snap(_ raw: Double, in range: ClosedRange<Double>) -> Double {
-        let step = info.control.step
-        let steps = ((raw - range.lowerBound) / step).rounded()
-        return min(range.upperBound, range.lowerBound + steps * step)
+        SliderRow(title: info.control.label,
+                  value: Double(info.current),
+                  range: Double(info.min)...Double(info.max),
+                  step: info.control.step,
+                  isWorking: camera.isWorking,
+                  showsValue: !automatic,
+                  isAdjustable: !automatic,
+                  format: { info.control.format(Int32($0.rounded()), in: info) },
+                  drag: { camera.drag(info.control, to: Int32($0.rounded())) },
+                  commit: { camera.commit(info.control, Int32($0.rounded())) },
+                  afterValue: {
+                      if let auto {
+                          Toggle("Auto", isOn: Binding {
+                              auto.on
+                          } set: { camera.setAuto(auto.auto, on: $0) })
+                          .toggleStyle(.button)
+                          .controlSize(.small)
+                          .help(auto.auto.label)
+                      }
+                  })
     }
 }
 

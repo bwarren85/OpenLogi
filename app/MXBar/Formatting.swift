@@ -36,8 +36,12 @@ extension Transport {
 }
 
 extension Battery {
+    /// The percentage, or the coarse level when the mouse doesn't report one.
+    var charge: String {
+        percent.map { "\($0)%" } ?? level.label
+    }
+
     var label: String {
-        let charge = percent.map { "\($0)%" } ?? level.label
         switch power {
         case .charging: return "\(charge), charging"
         case .full: return "\(charge), full"
@@ -64,5 +68,13 @@ extension CameraPanel {
         guard let activeProfile,
               let profile = profiles.first(where: { $0.id == activeProfile }) else { return "Custom settings" }
         return profile.displayName
+    }
+}
+
+extension AgentModel {
+    /// The Brio's selected profile for status lines, or "Connected" before its
+    /// panel has been read.
+    var brioProfileName: String {
+        camera?.panel?.activeProfileName ?? "Connected"
     }
 }

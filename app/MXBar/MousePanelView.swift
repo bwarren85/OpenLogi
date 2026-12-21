@@ -320,9 +320,8 @@ private struct HorizontalScrollCard: View {
 
 // MARK: Rows
 
-/// A slider that writes when let go: its name and value above, the track
-/// below. Shows the value under the thumb while dragging, and a spinner until
-/// the mouse's answer arrives.
+/// A slider that writes when let go, with a spinner until the mouse's answer
+/// arrives and an optional Reset button beside the value.
 private struct SettingSlider: View {
     @Environment(PointerModel.self) private var pointer
     let title: String
@@ -333,48 +332,17 @@ private struct SettingSlider: View {
     let commit: (Double) -> Void
     var reset: (() -> Void)?
 
-    @State private var held: Double?
-    @State private var editing = false
-
     var body: some View {
-        let shown = held ?? value
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(title)
-                Spacer(minLength: 8)
-                if held != nil, !editing, pointer.isWorking {
-                    ProgressView().controlSize(.mini)
-                }
-                if let reset {
-                    Button("Reset", action: reset)
-                        .buttonStyle(.borderless)
-                        .controlSize(.small)
-                        .help("Go back to the default")
-                }
-                Text(format(shown))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+        SliderRow(title: title, value: value, range: range, step: step,
+                  isWorking: pointer.isWorking, showsProgress: true,
+                  format: format, commit: commit) {
+            if let reset {
+                Button("Reset", action: reset)
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .help("Go back to the default")
             }
-            // No `step:` here: it draws a tick for every step. Snap instead.
-            Slider(value: Binding {
-                shown
-            } set: { held = snapped($0) }, in: range) { isEditing in
-                editing = isEditing
-                guard !isEditing else { return }
-                if let held, held != value { commit(held) } else { held = nil }
-            }
-            .labelsHidden()
-            .accessibilityLabel(title)
-            .accessibilityValue(format(shown))
         }
-        .onChange(of: pointer.isWorking) { _, working in
-            if !working, !editing { held = nil }
-        }
-    }
-
-    private func snapped(_ raw: Double) -> Double {
-        let steps = ((raw - range.lowerBound) / step).rounded()
-        return min(range.upperBound, range.lowerBound + steps * step)
     }
 }
 
