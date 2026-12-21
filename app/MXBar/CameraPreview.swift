@@ -34,12 +34,11 @@ final class CameraPreview {
     private(set) var modes: [PreviewMode] = []
     /// What the camera is streaming at.
     private(set) var activeMode: PreviewMode?
-    /// Another app was using the camera when the preview started, so its
-    /// format was left alone.
+    /// Another app was using the camera when the preview started.
+    private(set) var sharesCamera = false
+    /// The preview left the other app's format alone. It only changes it when
+    /// a resolution is picked, never on its own.
     private(set) var keptOtherAppsFormat = false
-    /// Whether the preview may change the camera's format. A request while
-    /// another app is using the camera is refused when it's made.
-    var canChooseMode: Bool { !keptOtherAppsFormat }
 
     var mirrored: Bool {
         didSet { UserDefaults.standard.set(mirrored, forKey: Keys.mirrored) }
@@ -59,6 +58,9 @@ final class CameraPreview {
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var uniqueID: String?
     @ObservationIgnored private var preferred: PreviewMode?
+    /// The next start applies `preferred` even if another app is using the
+    /// camera, because it was just picked.
+    @ObservationIgnored private var picked = false
 
     private enum Keys {
         static let mirrored = "preview.mirrored"
@@ -95,11 +97,12 @@ final class CameraPreview {
         preferred = mode
     }
 
-    /// Switch to `mode` now. The preview restarts, and the mode is only set
-    /// if no other app turns out to be using the camera.
+    /// Switch to `mode` now. The preview restarts and sets it, which also
+    /// changes the picture in any other app using the camera.
     func choose(_ mode: PreviewMode) {
-        guard canChooseMode, mode != activeMode else { return }
+        guard mode != activeMode else { return }
         preferred = mode
+        picked = true
         restartIfShowing()
     }
 
@@ -133,9 +136,11 @@ final class CameraPreview {
         }
         status = .starting
         let preferred = preferred
+        let picked = picked
+        self.picked = false
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            let outcome = self.run(uniqueID: uniqueID, preferred: preferred)
+            let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.started(outcome) }
             }
@@ -163,6 +168,7 @@ final class CameraPreview {
         var failure: Status?
         var modes: [PreviewMode] = []
         var active: PreviewMode?
+        var sharesCamera = false
         var keptOtherAppsFormat = false
     }
 
@@ -171,12 +177,13 @@ final class CameraPreview {
         guard status == .starting, viewers > 0 else { return }
         modes = outcome.modes
         activeMode = outcome.active
+        sharesCamera = outcome.sharesCamera
         keptOtherAppsFormat = outcome.keptOtherAppsFormat
         status = outcome.failure ?? .running
     }
 
     /// Build and start the session. Runs on `sessionQueue`.
-    nonisolated private func run(uniqueID: String, preferred: PreviewMode?) -> Outcome {
+    nonisolated private func run(uniqueID: String, preferred: PreviewMode?, picked: Bool) -> Outcome {
         guard let device = AVCaptureDevice(uniqueID: uniqueID) else {
             return Outcome(failure: .unavailable)
         }
@@ -190,7 +197,10 @@ final class CameraPreview {
         // Asked before this session starts, so any use is another app's.
         // (`isInUseByAnotherApplication` stays false while FaceTime streams.)
         let otherAppHasIt = CameraActivity.isInUseElsewhere(uniqueID: uniqueID)
-        outcome.keptOtherAppsFormat = otherAppHasIt
+        outcome.sharesCamera = otherAppHasIt
+        // Another app's format only changes when a resolution was just picked.
+        let setsFormat = !otherAppHasIt || picked
+        outcome.keptOtherAppsFormat = !setsFormat
 
         session.beginConfiguration()
         guard session.canAddInput(input) else {
@@ -199,7 +209,7 @@ final class CameraPreview {
         }
         session.addInput(input)
         let locked = (try? device.lockForConfiguration()) != nil
-        if locked, !otherAppHasIt,
+        if locked, setsFormat,
            let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {
             PreviewFormats.apply(mode, to: device)
         }

@@ -15,7 +15,7 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - Scope is the three devices in `PLAN.md`. Don't add support, UI or settings for anything else.
 - Never bundle or launch `openlogi-overlay`. Never write `ShowActionsRing` as a default; the haptic panel default is Mission Control. Don't offer "Actions Ring" in the action picker.
 - Keep the agent's own menu bar item off (`show_in_menu_bar = false`).
-- Don't set the camera's active format while another app is using the camera.
+- Only change the camera's active format while another app is using it when the user picks a resolution in MXBar. Never on launch, on reconnect, or as a side effect.
 - `design/` (OpenLogi icon and DMG art) is proprietary. Don't use it; MXBar has its own icon.
 
 ## Workspace and processes
