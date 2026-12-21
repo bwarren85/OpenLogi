@@ -276,10 +276,12 @@ pub(crate) fn shortcut(keys: &str) -> Option<ActionChoice> {
 /// The buttons whose MXBar default differs from upstream's. The agent
 /// falls back to upstream's for a button with nothing stored, so MXBar
 /// stores its own (see [`missing_defaults`]).
-const OWN_DEFAULTS: [ButtonId; 3] = [
+const OWN_DEFAULTS: [ButtonId; 5] = [
     ButtonId::HapticPanel,
     ButtonId::GestureButton,
     ButtonId::DpiToggle,
+    ButtonId::Back,
+    ButtonId::Forward,
 ];
 
 /// MXBar's default for `button`: Options+'s setup where it differs from
@@ -298,6 +300,11 @@ pub(crate) fn default_for(button: ButtonId) -> Binding {
         // The agent always diverts this button, so its firmware wheel-mode
         // switch only happens when the binding asks for it.
         ButtonId::DpiToggle => Binding::Single(Action::ToggleSmartShift),
+        // Finder and Safari ignore a plain button 4/5 click (upstream's
+        // default) but both have Back and Forward menu items, which these
+        // press.
+        ButtonId::Back => Binding::Single(Action::BrowserBack),
+        ButtonId::Forward => Binding::Single(Action::BrowserForward),
         other => default_binding_for(other),
     }
 }

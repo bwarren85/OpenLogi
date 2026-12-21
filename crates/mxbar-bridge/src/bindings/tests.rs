@@ -57,12 +57,14 @@ fn options_plus_defaults_are_written_once_for_the_controls_each_mouse_has() {
         [
             ButtonId::HapticPanel,
             ButtonId::GestureButton,
-            ButtonId::DpiToggle
+            ButtonId::DpiToggle,
+            ButtonId::Back,
+            ButtonId::Forward
         ]
     );
     assert_eq!(
         missing_defaults(&config, KEY, MouseId::Anywhere),
-        [ButtonId::DpiToggle]
+        [ButtonId::DpiToggle, ButtonId::Back, ButtonId::Forward]
     );
     let missing = missing_defaults(&config, KEY, MouseId::Master);
     write_defaults(&mut config, KEY, &missing);
@@ -75,6 +77,14 @@ fn options_plus_defaults_are_written_once_for_the_controls_each_mouse_has() {
     assert_eq!(
         stored.get(&ButtonId::DpiToggle),
         Some(&Binding::Single(Action::ToggleSmartShift))
+    );
+    assert_eq!(
+        stored.get(&ButtonId::Back),
+        Some(&Binding::Single(Action::BrowserBack))
+    );
+    assert_eq!(
+        stored.get(&ButtonId::Forward),
+        Some(&Binding::Single(Action::BrowserForward))
     );
     let Some(Binding::Gesture(gestures)) = stored.get(&ButtonId::GestureButton) else {
         panic!("the gesture button should be in gesture mode");
