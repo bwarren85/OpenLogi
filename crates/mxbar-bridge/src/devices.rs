@@ -1,0 +1,287 @@
+//! Narrows the agent's inventory and the camera list to MXBar's three devices.
+//!
+//! Pure functions over upstream types, so the scope rules are tested without
+//! an agent or hardware.
+
+use openlogi_camera::Camera;
+use openlogi_core::device::{BatteryInfo, BatteryLevel, BatteryStatus, DeviceInventory, PairedDevice};
+use openlogi_core::hid::route::is_receiver_pid;
+
+/// Firmware codename and per-transport PID of the MX Master 4 (fixture
+/// `mx-master-4-001`).
+const MASTER_4: Model = Model {
+    codename: "MX Master 4",
+    pid: 0xb042,
+};
+
+/// Firmware codename and BTLE PID of the MX Anywhere 3S (fixture
+/// `mx-anywhere-3s-001`).
+const ANYWHERE_3S: Model = Model {
+    codename: "MX Anywhere 3S",
+    pid: 0xb037,
+};
+
+/// How one supported mouse is recognized in the inventory.
+struct Model {
+    codename: &'static str,
+    pid: u16,
+}
+
+impl Model {
+    /// Whether `device` is this model. The codename decides when the firmware
+    /// reported one. An offline Bolt slot may carry only its wireless PID.
+    fn matches(&self, device: &PairedDevice) -> bool {
+        if let Some(codename) = &device.codename {
+            return codename.eq_ignore_ascii_case(self.codename);
+        }
+        let model_pids = device.model_info.iter().flat_map(|info| info.model_ids);
+        device.wpid.into_iter().chain(model_pids).any(|pid| pid == self.pid)
+    }
+}
+
+/// How a mouse reaches the Mac.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Transport {
+    /// Through a Logi Bolt receiver.
+    Bolt,
+    /// Directly over Bluetooth.
+    Bluetooth,
+}
+
+/// Coarse charge bucket, for when no percentage is reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ChargeLevel {
+    Critical,
+    Low,
+    Good,
+    Full,
+    Unknown,
+}
+
+/// Whether the battery is on power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PowerState {
+    Discharging,
+    Charging,
+    Full,
+    Unknown,
+}
+
+/// A mouse's last battery reading.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Battery {
+    /// `0..=100`, or `None` when the mouse only reports a [`ChargeLevel`].
+    pub percent: Option<u8>,
+    pub level: ChargeLevel,
+    pub power: PowerState,
+}
+
+/// One supported mouse as the agent sees it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Mouse {
+    pub name: String,
+    pub transport: Transport,
+    /// Reachable right now. An asleep or switched-away mouse keeps its entry.
+    pub online: bool,
+    pub battery: Option<Battery>,
+}
+
+/// The two supported mice. `None` means the agent doesn't know the mouse at all.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct Mice {
+    pub master: Option<Mouse>,
+    pub anywhere: Option<Mouse>,
+}
+
+/// The MX Brio, when connected.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Brio {
+    pub name: String,
+    /// AVFoundation `uniqueID`, for opening the native preview.
+    pub unique_id: String,
+}
+
+/// Pick MXBar's two mice out of the agent's inventory. When a mouse appears
+/// more than once (Bolt and Bluetooth at the same time), the online entry wins.
+#[must_use]
+pub fn mice(inventory: &[DeviceInventory]) -> Mice {
+    Mice {
+        master: find(inventory, &MASTER_4),
+        anywhere: find(inventory, &ANYWHERE_3S),
+    }
+}
+
+fn find(inventory: &[DeviceInventory], model: &Model) -> Option<Mouse> {
+    let mut found = inventory.iter().flat_map(|entry| {
+        let transport = if is_receiver_pid(entry.receiver.product_id) {
+            Transport::Bolt
+        } else {
+            Transport::Bluetooth
+        };
+        entry
+            .paired
+            .iter()
+            .filter(|device| model.matches(device))
+            .map(move |device| mouse(device, transport, model))
+    });
+    let first = found.next()?;
+    if first.online {
+        return Some(first);
+    }
+    Some(found.find(|mouse| mouse.online).unwrap_or(first))
+}
+
+fn mouse(device: &PairedDevice, transport: Transport, model: &Model) -> Mouse {
+    Mouse {
+        name: device.codename.clone().unwrap_or_else(|| model.codename.to_owned()),
+        transport,
+        online: device.online,
+        battery: device.battery.as_ref().map(battery),
+    }
+}
+
+fn battery(info: &BatteryInfo) -> Battery {
+    Battery {
+        percent: info.percentage,
+        level: match info.level {
+            BatteryLevel::Critical => ChargeLevel::Critical,
+            BatteryLevel::Low => ChargeLevel::Low,
+            BatteryLevel::Good => ChargeLevel::Good,
+            BatteryLevel::Full => ChargeLevel::Full,
+            BatteryLevel::Unknown => ChargeLevel::Unknown,
+        },
+        power: match info.status {
+            BatteryStatus::Discharging => PowerState::Discharging,
+            BatteryStatus::Charging | BatteryStatus::ChargingSlow => PowerState::Charging,
+            BatteryStatus::Full => PowerState::Full,
+            BatteryStatus::Error | BatteryStatus::Unknown => PowerState::Unknown,
+        },
+    }
+}
+
+/// Pick the MX Brio out of the connected Logitech cameras, by name.
+#[must_use]
+pub fn brio(cameras: &[Camera]) -> Option<Brio> {
+    cameras
+        .iter()
+        .find(|camera| camera.name.to_ascii_lowercase().contains("brio"))
+        .map(|camera| Brio {
+            name: camera.name.clone(),
+            unique_id: camera.unique_id.clone(),
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use openlogi_core::device::{DeviceKind, ReceiverInfo};
+
+    use super::*;
+
+    const BOLT_RECEIVER: u16 = 0xc548;
+
+    fn receiver(product_id: u16) -> ReceiverInfo {
+        ReceiverInfo {
+            name: String::new(),
+            vendor_id: 0x046d,
+            product_id,
+            unique_id: None,
+        }
+    }
+
+    fn device(codename: Option<&str>, wpid: Option<u16>, online: bool) -> PairedDevice {
+        PairedDevice {
+            slot: 1,
+            codename: codename.map(str::to_owned),
+            wpid,
+            kind: DeviceKind::Mouse,
+            online,
+            battery: online.then_some(BatteryInfo {
+                percentage: Some(64),
+                level: BatteryLevel::Good,
+                status: BatteryStatus::ChargingSlow,
+            }),
+            model_info: None,
+            capabilities: None,
+            settings_revision: 0,
+            hidpp10: false,
+        }
+    }
+
+    fn entry(product_id: u16, paired: Vec<PairedDevice>) -> DeviceInventory {
+        DeviceInventory {
+            receiver: receiver(product_id),
+            paired,
+        }
+    }
+
+    #[test]
+    fn both_mice_are_found_on_their_own_transports() {
+        let inventory = [
+            entry(BOLT_RECEIVER, vec![device(Some("MX Master 4"), Some(0xb042), true)]),
+            entry(0xb037, vec![device(Some("MX Anywhere 3S"), None, true)]),
+        ];
+
+        let mice = mice(&inventory);
+
+        let master = mice.master.expect("MX Master 4");
+        assert_eq!(master.transport, Transport::Bolt);
+        assert_eq!(
+            master.battery,
+            Some(Battery {
+                percent: Some(64),
+                level: ChargeLevel::Good,
+                power: PowerState::Charging,
+            })
+        );
+        assert_eq!(mice.anywhere.expect("MX Anywhere 3S").transport, Transport::Bluetooth);
+    }
+
+    #[test]
+    fn other_devices_are_ignored() {
+        let inventory = [entry(
+            BOLT_RECEIVER,
+            vec![
+                device(Some("MX Master 3S"), Some(0xb034), true),
+                device(Some("MX Keys S"), Some(0xb378), true),
+            ],
+        )];
+
+        assert_eq!(mice(&inventory), Mice::default());
+    }
+
+    #[test]
+    fn an_offline_slot_without_a_codename_is_matched_by_wpid() {
+        let inventory = [entry(BOLT_RECEIVER, vec![device(None, Some(0xb042), false)])];
+
+        let master = mice(&inventory).master.expect("matched by wpid");
+
+        assert_eq!(master.name, "MX Master 4");
+        assert!(!master.online);
+        assert_eq!(master.battery, None);
+    }
+
+    #[test]
+    fn a_codename_overrides_a_colliding_pid() {
+        let inventory = [entry(BOLT_RECEIVER, vec![device(Some("MX Keys"), Some(0xb042), true)])];
+
+        assert_eq!(mice(&inventory).master, None);
+    }
+
+    #[test]
+    fn the_online_entry_wins_over_an_offline_duplicate() {
+        let inventory = [
+            entry(BOLT_RECEIVER, vec![device(Some("MX Anywhere 3S"), None, false)]),
+            entry(0xb037, vec![device(Some("MX Anywhere 3S"), None, true)]),
+        ];
+
+        let anywhere = mice(&inventory).anywhere.expect("MX Anywhere 3S");
+
+        assert!(anywhere.online);
+        assert_eq!(anywhere.transport, Transport::Bluetooth);
+    }
+
+    #[test]
+    fn an_empty_inventory_has_no_mice() {
+        assert_eq!(mice(&[]), Mice::default());
+    }
+}

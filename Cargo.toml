@@ -23,6 +23,7 @@ members = [
     "crates/openlogi-ui",
     "crates/openlogi-overlay",
     "crates/openlogi-hook",
+    "crates/mxbar-bridge",
     "xtask",
 ]
 # Without this, a virtual workspace defaults to every member, dragging GPUI's
