@@ -19,9 +19,11 @@ struct MainWindow: View {
                     .environment(camera)
                     .environment(model.preview)
                     .navigationTitle(DeviceID.brio.displayName)
-            } else if let selection, model.mouse(selection) != nil, let pointer = model.pointers[selection] {
+            } else if let selection, model.mouse(selection) != nil, let pointer = model.pointers[selection],
+                      let buttons = model.buttons[selection] {
                 MousePanelView(id: selection)
                     .environment(pointer)
+                    .environment(buttons)
             } else if let selection {
                 DeviceDetail(id: selection)
             } else {

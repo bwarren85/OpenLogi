@@ -42,6 +42,8 @@ final class AgentModel {
     let cameraLive = CameraLive()
     /// Each mouse's pointer settings; empty only if the bridge couldn't start.
     let pointers: [DeviceID: PointerModel]
+    /// Each mouse's button mappings; empty only if the bridge couldn't start.
+    let buttons: [DeviceID: ButtonsModel]
 
     private static let noMice = Mice(master: nil, anywhere: nil)
 
@@ -56,6 +58,10 @@ final class AgentModel {
                 .master: PointerModel(bridge: bridge, mouse: .master),
                 .anywhere: PointerModel(bridge: bridge, mouse: .anywhere),
             ]
+            buttons = [
+                .master: ButtonsModel(bridge: bridge, mouse: .master),
+                .anywhere: ButtonsModel(bridge: bridge, mouse: .anywhere),
+            ]
             self.bridge = bridge
             let preview = preview
             camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
@@ -63,6 +69,7 @@ final class AgentModel {
         } catch {
             camera = nil
             pointers = [:]
+            buttons = [:]
             connection = .failed(message: error.localizedDescription)
         }
     }
