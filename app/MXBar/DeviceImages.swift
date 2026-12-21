@@ -2,7 +2,7 @@ import AppKit
 import Observation
 
 /// Each device's Logitech render, fetched by the bridge into MXBar's cache
-/// and shown beside its name. A device without one keeps its SF Symbol.
+/// and shown at the top of its page. A device without one keeps its SF Symbol.
 @MainActor
 @Observable
 final class DeviceImages {
@@ -53,23 +53,11 @@ final class DeviceImages {
         queue.async {
             let image = (try? bridge.deviceImage(device: device, cacheDir: cache))
                 .flatMap { NSImage(contentsOfFile: $0) }
-                .map { id == .brio ? Self.lens(of: $0) : $0 }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if let image { self.images[id] = image } else { self.requested.remove(id) }
                 }
             }
         }
-    }
-
-    /// The Brio's render is a wide bar; at icon size only its lens reads.
-    private nonisolated static func lens(of image: NSImage) -> NSImage {
-        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
-        let width = CGFloat(cg.width), height = CGFloat(cg.height)
-        // A square across the middle: the lens ring and a little of the
-        // body either side.
-        let rect = CGRect(x: (width - height) / 2, y: 0, width: height, height: height).integral
-        guard let cropped = cg.cropping(to: rect) else { return image }
-        return NSImage(cgImage: cropped, size: NSSize(width: cropped.width, height: cropped.height))
     }
 }
