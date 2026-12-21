@@ -15,7 +15,7 @@ struct MenuBarContent: View {
             if !model.connection.isConnected {
                 AgentNotice(state: model.connection)
             }
-            if loginItems.needsApproval {
+            if loginItems.agentNeedsApproval {
                 ApprovalNotice()
             }
             if !connectedMice.isEmpty {
@@ -52,6 +52,7 @@ struct MenuBarContent: View {
         }
         .padding(10)
         .frame(width: 340)
+        .onAppear { loginItems.refresh() }
     }
 
     /// The mice that are online right now.

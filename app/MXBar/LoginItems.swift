@@ -41,16 +41,23 @@ final class LoginItems {
         if [.notRegistered, .notFound].contains(agent.status) {
             attempt { try agent.register() }
         }
-        if !UserDefaults.standard.bool(forKey: Self.setUpKey) {
+        if !UserDefaults.standard.bool(forKey: Self.setUpKey),
+           attempt({ try SMAppService.mainApp.register() }) {
             UserDefaults.standard.set(true, forKey: Self.setUpKey)
-            attempt { try SMAppService.mainApp.register() }
         }
         refresh()
     }
 
-    /// Whether MXBar opens at login (including waiting for approval).
+    /// Whether MXBar opens at login. (`requiresApproval` also means the user
+    /// switched it off in Login Items, so it doesn't count.)
     var opensAtLogin: Bool {
-        appStatus == .enabled || appStatus == .requiresApproval
+        appStatus == .enabled
+    }
+
+    /// MXBar is registered to open at login but switched off (or not yet
+    /// allowed) in Login Items.
+    var appIsOffInLoginItems: Bool {
+        isInstalled && appStatus == .requiresApproval
     }
 
     func setOpensAtLogin(_ on: Bool) {
@@ -65,26 +72,35 @@ final class LoginItems {
         refresh()
     }
 
-    /// Whether macOS is waiting for the user to allow one of the items.
-    var needsApproval: Bool {
-        isInstalled && (agentStatus == .requiresApproval || appStatus == .requiresApproval)
+    /// Whether the agent isn't allowed to run, so the mice keep their default
+    /// buttons until the user allows it in Login Items.
+    var agentNeedsApproval: Bool {
+        isInstalled && agentStatus == .requiresApproval
     }
 
     func openLoginItemsSettings() {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    private func refresh() {
+    /// Read both statuses again. Called when MXBar's panel or Settings
+    /// appears: an accessory app isn't always activated on the way back
+    /// from System Settings.
+    func refresh() {
         appStatus = SMAppService.mainApp.status
         agentStatus = agent.status
     }
 
-    private func attempt(_ change: () throws -> Void) {
+    /// Run `change`, keeping its error for the Settings window. Returns
+    /// whether it succeeded.
+    @discardableResult
+    private func attempt(_ change: () throws -> Void) -> Bool {
         do {
             try change()
             problem = nil
+            return true
         } catch {
             problem = error.localizedDescription
+            return false
         }
     }
 }
