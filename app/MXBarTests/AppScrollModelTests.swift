@@ -10,11 +10,9 @@ private final class FakeMouse: ScrollDriver {
     var isAsleep = false
     var applied: [AppScroll] = []
 
-    struct Asleep: Error {}
-
     func normalScroll() async throws -> NormalScroll {
         await Task.yield()
-        if isAsleep { throw Asleep() }
+        if isAsleep { throw PointerError.Asleep }
         return now
     }
 
@@ -29,10 +27,10 @@ private final class FakeMouse: ScrollDriver {
 
     private func write(_ app: AppScroll, over normal: NormalScroll) throws {
         applied.append(app)
-        now.sensitivity = app.speed == nil ? normal.sensitivity : 100
-        now.smooth = app.smooth ?? normal.smooth
+        now.sensitivity = app.speed == nil ? normal.sensitivity ?? now.sensitivity : 100
+        now.smooth = app.smooth ?? normal.smooth ?? now.smooth
         guard let wheel = normal.wheel else { return }
-        if isAsleep { throw Asleep() }
+        if isAsleep { throw PointerError.Asleep }
         now.wheel = switch app.wheel {
         case nil: wheel
         case .ratchet: WheelState(ratchet: true, threshold: nil, torque: wheel.torque)
@@ -150,11 +148,27 @@ final class AppScrollModelTests {
         mouse.isAsleep = true
         model.mouseSeen(online: false)
         await bring(nil, toFrontOf: model)
-        #expect(model.normal == usual)
+        #expect(model.normal?.wheel == usual.wheel)
         mouse.isAsleep = false
         model.mouseSeen(online: true)
         await model.settled()
         #expect(mouse.now == usual)
+        #expect(model.normal == nil)
+    }
+
+    @Test func aChangeMadeWhileTheMouseSleepsIsKeptWhenItWakes() async {
+        let model = model()
+        model.set(AppScroll(speed: 100, smooth: nil, wheel: .freeSpin), for: game)
+        await bring(game, toFrontOf: model)
+        mouse.isAsleep = true
+        model.mouseSeen(online: false)
+        await bring(nil, toFrontOf: model)
+        mouse.now.sensitivity = 30 // the user, on the mouse page
+        mouse.now.smooth = false
+        mouse.isAsleep = false
+        model.mouseSeen(online: true)
+        await model.settled()
+        #expect(mouse.now == NormalScroll(sensitivity: 30, smooth: false, wheel: usual.wheel))
         #expect(model.normal == nil)
     }
 

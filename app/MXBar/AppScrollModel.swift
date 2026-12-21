@@ -9,7 +9,8 @@ protocol ScrollDriver: AnyObject {
     /// The scroll settings as they are now.
     func normalScroll() async throws -> NormalScroll
     /// Put `app`'s settings into effect over `normal`, or go back to `normal`
-    /// when `app` is empty.
+    /// when `app` is empty. `PointerError.Asleep` means all but the wheel
+    /// mode is done.
     func applyScroll(_ app: AppScroll, over normal: NormalScroll) async throws
     /// Go back to `normal` before returning, for quitting. Whether it worked.
     func restoreScrollNow(_ normal: NormalScroll) -> Bool
@@ -135,7 +136,14 @@ final class AppScrollModel {
     private func switchOnce() async throws {
         guard let wanted = front.flatMap({ profiles[$0] }) else {
             guard let normal else { return }
-            try await driver.applyScroll(.none, over: normal)
+            do {
+                try await driver.applyScroll(.none, over: normal)
+            } catch PointerError.Asleep {
+                // Speed and smoothing are back; only the wheel is left. Drop
+                // them, so a change made before the mouse wakes is kept.
+                self.normal = NormalScroll(sensitivity: nil, smooth: nil, wheel: normal.wheel)
+                throw PointerError.Asleep
+            }
             self.normal = nil
             return
         }
@@ -149,11 +157,12 @@ final class AppScrollModel {
     /// so its mode is only taken over, and put back, for an app that sets it.
     private func normalToKeep(for app: AppScroll) async throws -> NormalScroll {
         let saved = normal
-        if let saved, app.wheel == nil || saved.wheel != nil { return saved }
+        if let saved, saved.sensitivity != nil, saved.smooth != nil,
+           app.wheel == nil || saved.wheel != nil { return saved }
         let now = try await driver.normalScroll()
         let base = NormalScroll(sensitivity: saved?.sensitivity ?? now.sensitivity,
                                 smooth: saved?.smooth ?? now.smooth,
-                                wheel: app.wheel == nil ? nil : now.wheel)
+                                wheel: saved?.wheel ?? (app.wheel == nil ? nil : now.wheel))
         normal = base
         return base
     }

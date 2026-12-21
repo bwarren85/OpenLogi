@@ -140,6 +140,7 @@ extension PointerModel: ScrollDriver {
     func applyScroll(_ app: AppScroll, over normal: NormalScroll) async throws {
         do {
             panel = try await background { try $0.applyAppScroll(mouse: $1, app: app, normal: normal) }
+            problem = nil
         } catch let error as PointerError {
             // A mouse that's away or asleep is retried when it returns; the
             // user only needs to know about the rest.
