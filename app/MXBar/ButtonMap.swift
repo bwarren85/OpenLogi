@@ -91,10 +91,17 @@ struct ButtonMap: View {
                         .foregroundStyle(.tint)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(isActive(state.control) ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
-                        in: .rect(cornerRadius: 8, style: .continuous))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            // A black tag, as Options+ labels its buttons: it reads the same
+            // over the pale and the graphite renders, in light and dark mode.
+            .environment(\.colorScheme, .dark)
+            .background(.black, in: .rect(cornerRadius: 6, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(isActive(state.control) ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.14)),
+                                  lineWidth: isActive(state.control) ? 1.5 : 1)
+            }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -138,7 +145,7 @@ struct ButtonMap: View {
     /// wheel, and one more for the app note.
     private func calloutHeight(_ state: ControlState) -> CGFloat {
         let parts = summary(state)
-        let body: CGFloat = parts.contains { $0.symbol != nil } ? 26 + 17 * CGFloat(parts.count) : 46
+        let body: CGFloat = parts.contains { $0.symbol != nil } ? 30 + 17 * CGFloat(parts.count) : 50
         return body + (state.hasAppOverride && buttons.app != nil ? 15 : 0)
     }
 
