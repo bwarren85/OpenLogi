@@ -1,0 +1,220 @@
+---
+name: MXBar
+description: A native macOS menu bar app and window for an MX Master 4, an MX Anywhere 3S and an MX Brio.
+colors:
+  accent: "#0A84FF"
+  state-good: "#30D158"
+  state-low: "#FF9F0A"
+  state-critical: "#FF453A"
+  state-problem: "#FFD60A"
+  card-fill: "rgba(255, 255, 255, 0.05)"
+  quiet-fill: "rgba(255, 255, 255, 0.08)"
+  label: "rgba(255, 255, 255, 0.85)"
+  label-secondary: "rgba(255, 255, 255, 0.55)"
+typography:
+  header-name:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "22px"
+    fontWeight: 600
+  header-value:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "20px"
+    fontWeight: 400
+    fontFeature: "\"tnum\""
+  card-title:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "13px"
+    fontWeight: 600
+  body:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "13px"
+    fontWeight: 400
+  note:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "12px"
+    fontWeight: 400
+  caption:
+    fontFamily: "SF Pro, -apple-system, system-ui"
+    fontSize: "10px"
+    fontWeight: 400
+rounded:
+  row: "8px"
+  preview: "8px"
+  card: "12px"
+  tile-30: "8px"
+  tile-52: "14px"
+  capsule: "999px"
+spacing:
+  hairline-row: "6px"
+  flow: "6px"
+  panel: "10px"
+  card: "12px"
+  card-page: "14px"
+  stack: "16px"
+  page: "24px"
+components:
+  card:
+    backgroundColor: "{colors.card-fill}"
+    rounded: "{rounded.card}"
+    padding: "12px"
+  settings-card:
+    backgroundColor: "{colors.card-fill}"
+    textColor: "{colors.label}"
+    rounded: "{rounded.card}"
+    padding: "14px"
+  device-tile-present:
+    backgroundColor: "{colors.accent}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.tile-30}"
+    size: "30px"
+  device-tile-absent:
+    backgroundColor: "{colors.quiet-fill}"
+    textColor: "{colors.label-secondary}"
+    rounded: "{rounded.tile-30}"
+    size: "30px"
+  chip:
+    backgroundColor: "{colors.quiet-fill}"
+    textColor: "{colors.label}"
+    rounded: "{rounded.capsule}"
+    padding: "4px 10px"
+  chip-selected:
+    backgroundColor: "{colors.accent}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.capsule}"
+    padding: "4px 10px"
+  menu-row-hover:
+    backgroundColor: "{colors.card-fill}"
+    rounded: "{rounded.row}"
+    padding: "5px 6px"
+---
+
+# Design System: MXBar
+
+## Overview
+
+**Creative North Star: "The Device's Own Page"**
+
+MXBar looks like an app Apple might have shipped for these three devices. Everything is system material, SF Pro and native controls (switches, sliders, segmented pickers, pop-up menus); the identity comes from structure, not from ornament. Every surface leads with the device: a rounded tile with its symbol, its name, how it's connected and how charged it is. Settings follow in cards sized to their content, never the stock full-width grouped Form.
+
+Density is calm and Mac-sized: 13 pt body, 16 pt between cards, 24 pt page margins. The menu bar panel is a fixed 340 pt column that shows only what is connected right now. Colour is withheld almost everywhere, so when it appears (a green battery, an amber one, a yellow warning) it means something.
+
+The rendered values below are the dark appearance. Light appearance and the user's chosen accent come for free from the semantic SwiftUI styles; the semantic style is normative, the hex is its dark rendering.
+
+**Key Characteristics:**
+- System materials, SF Pro and native controls only.
+- The device tile is the one ornament.
+- Content-sized cards on a quaternary fill: no borders, no shadows.
+- Colour carries state; the system accent carries controls and selection.
+- Numerals are monospaced so changing values don't shift.
+
+## Colors
+
+A neutral system palette with one user-chosen accent and a small set of state colours.
+
+### Primary
+- **System Accent** (`Color.accentColor`, dark default #0A84FF): selected chips, the selected segment, switches and slider fill, card-title symbols (`.tint`), present device tiles (as `accentColor.gradient`), sidebar symbols of connected devices. Follows the user's macOS accent setting.
+
+### Secondary (state only)
+- **Charged Green** (`.green`): battery 30% and over; the connected dot in a device header.
+- **Running-Low Amber** (`.orange`): battery under 30%.
+- **Nearly-Empty Red** (`.red`): battery under 15%.
+- **Warning Yellow** (`.yellow`): the triangle on problems (agent not running, a failed write).
+
+### Neutral
+- **Card Fill** (`.fill.quaternary`): every card's background and the menu row hover.
+- **Quiet Fill** (`.fill.tertiary`): unselected chips, the battery track, absent device tiles.
+- **Label** (`.primary`) and **Secondary Label** (`.secondary`): names and values; status lines, notes, captions, percentages. `.tertiary` is the disconnected status dot.
+
+### Named Rules
+**The State-Only Rule.** Colour other than the accent appears only to report state: battery level, connected, problem. Nothing is coloured to decorate.
+
+**The Accent-for-Choice Rule.** The accent marks what is selected or adjustable (chip, segment, switch, slider, a present tile). It never marks a status.
+
+## Typography
+
+**Font:** SF Pro, through SwiftUI text styles only (no fixed point sizes for text, so Dynamic Type and the system scale hold).
+
+**Character:** One family, weight and size do the work; monospaced digits wherever a number can change.
+
+### Hierarchy
+- **Header name** (`.title2`, semibold, 22 pt): the device name in a page header.
+- **Header value** (`.title3`, 20 pt, monospaced digits): the battery percentage in a page header.
+- **Card title** (`.headline`, 13 pt semibold): settings card titles, notice titles.
+- **Body** (`.body`, 13 pt): row names, menu panel device names, values (values in secondary label, monospaced digits).
+- **Note** (`.callout`, 12 pt, secondary): card notes, the preview's resolution note, the menu row battery percentage.
+- **Caption** (`.caption`, 10 pt, secondary): the line under a device name in the menu panel and sidebar.
+
+### Named Rules
+**The Steady Numbers Rule.** Every live number (battery, DPI, slider values, zoom, shortcut labels) uses `.monospacedDigit()`.
+
+## Layout
+
+- **Menu bar panel:** fixed 340 pt wide, 10 pt padding, 10 pt between blocks. Order: an agent notice (only when the agent isn't reachable), one card holding a row per *connected* mouse, the Brio card (only when connected), then a divider and a borderless footer (Open MXBar, Settings…, a spacer, Quit). With nothing connected it says "No devices connected".
+- **Main window:** `NavigationSplitView`, sidebar 200 to 220 pt listing all three devices (symbol, name, caption subtitle with battery and transport, or the state). The window title is removed from the toolbar; the device header is the title.
+- **Device page:** a scrolling column, 24 pt padding, 16 pt between cards, capped at 1040 pt wide and centred. Mouse pages go two columns (pointer, haptic and scrolling left; wheel right) at 820 pt and up.
+- **Camera page:** the header, any problem and the preview card form a stage that does not scroll; only the controls scroll. At 820 pt and up the stage sits left and a 380 pt controls column scrolls on the right; narrower, the preview (max 280 pt tall) sits on top, a divider below it, the controls scrolling underneath.
+- **Inside cards:** 4 pt stack, each row padded 6 pt vertically with a hairline divider between rows; rows put the name leading and the control trailing (12 pt minimum gap, 22 pt minimum height). Slider rows put name and value above the track.
+- **Wrapping choices** (chips) use a flow layout with 6 pt spacing.
+
+### Named Rules
+**The Connected-Only Rule.** The menu bar panel lists only devices that are connected right now. Absent devices are explained in the main window, not the panel.
+
+**The Pinned Preview Rule.** On the camera page the preview never scrolls away; controls scroll beside or beneath it so every change is seen as it's made.
+
+## Elevation & Depth
+
+Flat. Cards sit on the window or panel material and are separated by a quaternary fill, not by shadow or stroke. The only floating layers are system ones: `.regularMaterial` capsules for the hover controls on the floating preview and the "zoom in first" hint over the camera preview. The single drawn shadow is a 1 pt legibility shadow under the charging bolt inside the battery bar.
+
+### Named Rules
+**The No-Lift Rule.** Cards never cast shadows or carry borders; depth comes only from system materials on transient overlays.
+
+## Shapes
+
+Continuous (squircle) corners throughout. Cards 12 pt; the hovered menu row and the clipped video preview 8 pt; device tiles at 27% of their size (about 8 pt at 30 pt, 14 pt at 52 pt). Chips, the battery bar and material overlays are capsules.
+
+## Components
+
+### Device Tile
+The system's one ornament. A rounded square in the device's SF Symbol at half the tile's size, medium weight. Present: accent gradient, white symbol. Absent: quiet fill, secondary symbol. 30 pt in the menu panel, 52 pt in page headers. Hidden from accessibility (the name beside it speaks).
+
+### Battery Meter
+Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill in green, amber or red by level, minimum 4 pt so empty still shows. Bar 26 pt long in the menu panel, 34 pt in headers, height 38% of its length. A white bolt overlays it while charging. Reads as one accessibility element.
+
+### Cards
+- **Card:** content-sized, card fill, 12 pt corners, 12 pt padding (14 pt on pages, 10 pt for the menu notice and preview, 6 pt for the menu's mouse list).
+- **Settings Card:** accent-tinted symbol (20 pt column) and headline title, hairline-split rows, optional callout note in secondary text.
+- **Notice Card:** why a page is empty and what to do; symbol, headline, secondary message. Yellow symbol only for real problems.
+- **Problem Banner:** yellow triangle, message, small Dismiss button, in a card.
+
+### Chips
+Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill and white text when selected, with the selected trait for accessibility. "Custom" shows as a selected, inert chip when no profile matches.
+
+### Inputs / Fields
+Native controls only, small control size inside cards: `.switch` toggles, sliders without tick marks (values snap in code), segmented pickers for the field of view and wheel mode, pop-up menus for resolution, frame rate, report rate and anti-flicker, button-style "Auto" toggles beside sliders. Live sliders write to the device while dragging and save on release.
+
+### Navigation
+The sidebar is a standard selection list. In the menu panel each mouse row is a plain button that opens its page: 6 by 5 pt padding, card-fill highlight with 8 pt corners on hover. The footer is borderless buttons.
+
+### Device Header
+Tile (52 pt), header name, and a status line with a 7 pt dot (green when connected, tertiary when not) and secondary text; battery meter trailing when known. Combined into one accessibility element.
+
+### Floating Preview
+A borderless always-on-top panel filled edge to edge by the video (aspect fill). Mirror and grid toggles appear on hover in a regular-material capsule at the bottom trailing corner, fading in over 0.15 s.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** lead every device surface with its tile, name, connection and battery.
+- **Do** put settings in content-sized cards (12 pt continuous corners, quaternary fill) with hairline rows.
+- **Do** keep colour to state: green, amber (<30%), red (<15%) for battery; yellow for problems; the accent for selection and controls.
+- **Do** use SwiftUI text styles and `.monospacedDigit()` on every changing number.
+- **Do** show asleep, disconnected and agent-not-running as plain, honest states with a next step.
+- **Do** keep the camera preview pinned while controls scroll.
+- **Do** keep motion short and functional (0.15 to 0.2 s ease-out fades for hover controls and hints).
+
+### Don't:
+- **Don't** use Logitech product images, renders or photos of the devices. Devices are drawn with SF Symbols, or later with MXBar's own line drawings.
+- **Don't** list disconnected devices in the menu bar panel.
+- **Don't** put borders or shadows on cards, or use a full-width grouped Form for device settings (the small Settings window is the one place a grouped Form belongs).
+- **Don't** colour anything for decoration, or use a state colour for a control.
+- **Don't** add custom fonts or fixed text sizes.
