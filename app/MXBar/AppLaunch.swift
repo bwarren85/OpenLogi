@@ -53,7 +53,9 @@ struct MenuBarLabel: View {
     let window: WindowRequest
 
     var body: some View {
-        Image(systemName: "computermouse")
+        // MXBar's "Pair" mark: the mouse and the camera.
+        Image("MenuBarIcon")
+            .accessibilityLabel("MXBar")
             .onChange(of: window.isPending, initial: true) { _, pending in
                 guard pending else { return }
                 window.isPending = false
