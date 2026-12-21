@@ -87,6 +87,14 @@ final class PointerModel {
         run { try $0.setSmoothScroll(mouse: $1, smooth: smooth) }
     }
 
+    func setScrollSpeed(_ position: Float) {
+        run { try $0.setScrollSpeed(mouse: $1, position: position) }
+    }
+
+    func setThumbWheelSpeed(_ position: Float) {
+        run { try $0.setThumbWheelSpeed(mouse: $1, position: position) }
+    }
+
     func setWheelHold(_ button: HoldButton, on: Bool) {
         run { try $0.setWheelHold(mouse: $1, button: button, on: on) }
     }
