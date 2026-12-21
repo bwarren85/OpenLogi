@@ -120,7 +120,7 @@ private struct PreviewCard: View {
                 }
                 .help("Mirror the preview")
                 Toggle(isOn: $preview.showsGrid) {
-                    Label("Grid", systemImage: "grid")
+                    Label("Grid", systemImage: "squareshape.split.3x3")
                 }
                 .help("Show a framing grid")
                 Button {
