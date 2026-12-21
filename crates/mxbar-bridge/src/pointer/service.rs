@@ -17,7 +17,7 @@ use crate::{Bridge, config, lock};
 /// Why a pointer call failed.
 #[derive(Debug, uniffi::Error, thiserror::Error)]
 pub enum PointerError {
-    #[error("MXBar isn't connected to the OpenLogi agent.")]
+    #[error("MXBar isn't connected to MXBar Agent.")]
     NotConnected,
     #[error("The agent doesn't list this mouse.")]
     NotFound,

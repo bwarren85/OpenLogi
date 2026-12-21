@@ -118,7 +118,7 @@ struct MouseHeader: View {
 
     private var status: String {
         guard let mouse else {
-            return model.connection.isConnected ? "Not found" : "Waiting for the OpenLogi agent"
+            return model.connection.isConnected ? "Not found" : "Waiting for MXBar Agent"
         }
         return mouse.online ? "Connected" : "Asleep or out of range"
     }

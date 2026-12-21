@@ -16,6 +16,13 @@ struct FormattingTests {
         #expect(battery(nil, .critical, .charging).label == "Critical, charging")
     }
 
+    /// The official OpenLogi app is gone; its agent is MXBar's helper.
+    @Test(arguments: [ConnectionState.connecting, .connected, .agentNotRunning, .agentOutdated, .appOutdated])
+    func connectionMessagesNameMXBarAgent(state: ConnectionState) {
+        #expect(state.summary.contains("MXBar Agent"))
+        #expect(!(state.summary + (state.recovery ?? "")).contains("OpenLogi"))
+    }
+
     @Test func onlyProblemsSuggestWhatToDo() {
         #expect(ConnectionState.connected.recovery == nil)
         #expect(ConnectionState.connecting.recovery == nil)
