@@ -15,7 +15,8 @@ struct MenuBarContent: View {
                 Label("\(id.displayName): \(mouse.statusLine)",
                       systemImage: mouse.online ? (mouse.battery?.systemImage ?? id.systemImage) : id.systemImage)
             } else {
-                Label("\(id.displayName): not found", systemImage: id.systemImage)
+                Label("\(id.displayName): \(model.connection.isConnected ? "not found" : "unavailable")",
+                      systemImage: id.systemImage)
             }
         }
         Label("MX Brio: \(model.brio.flatMap { $0 } == nil ? "not connected" : "connected")",

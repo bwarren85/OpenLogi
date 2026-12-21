@@ -47,7 +47,11 @@ private struct DeviceRow: View {
     private var subtitle: String {
         switch id {
         case .master, .anywhere:
-            model.mouse(id)?.statusLine ?? "Not found"
+            if let mouse = model.mouse(id) {
+                mouse.statusLine
+            } else {
+                model.connection.isConnected ? "Not found" : "Unavailable"
+            }
         case .brio:
             switch model.brio {
             case .none: "Checking…"
@@ -76,8 +80,10 @@ private struct DeviceDetail: View {
                             Text("—")
                         }
                     }
-                } else {
+                } else if model.connection.isConnected {
                     LabeledContent("Status", value: "The agent hasn't seen this mouse")
+                } else {
+                    LabeledContent("Status", value: "Waiting for the OpenLogi agent")
                 }
             case .brio:
                 if case .some(.some(let brio)) = model.brio {
