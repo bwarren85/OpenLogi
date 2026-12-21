@@ -12,14 +12,11 @@ final class WindowRequest {
     var isPending = false
 }
 
-/// Keeps MXBar out of the Dock unless its main window is open, and opens the
-/// window at launch unless the launch was a login.
+/// Opens the main window at launch unless the launch was a login. MXBar is
+/// a menu bar app from launch (`LSUIElement`, as menu bar managers expect);
+/// it joins the Dock only while the main window is open (`showsInDock`).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor let window = WindowRequest()
-
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        NSApplication.shared.setActivationPolicy(.accessory)
-    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
