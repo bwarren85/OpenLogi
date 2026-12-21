@@ -13,7 +13,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "IOKit USB plug-in (IOUSBDeviceInterface182) FFI for UVC control transfers"
+    reason = "IOKit USB plug-in (IOUSBDeviceInterface187) FFI for UVC control transfers"
 )]
 
 use std::ffi::c_void;
@@ -26,7 +26,7 @@ use objc2_io_kit::{
     IOCFPlugInInterface, IOCreatePlugInInterfaceForService, IODestroyPlugInInterface,
     IOIteratorNext, IOObjectRelease, IORegistryEntryCreateCFProperty, IOServiceGetMatchingServices,
     IOServiceMatching, IOUSBConfigurationDescriptor, IOUSBConfigurationDescriptorPtr,
-    IOUSBDevRequestTO, IOUSBDeviceInterface182, io_iterator_t, io_object_t, kIOMainPortDefault,
+    IOUSBDevRequestTO, IOUSBDeviceInterface187, io_iterator_t, io_object_t, kIOMainPortDefault,
     kIOUSBPipeStalled,
 };
 
@@ -107,9 +107,10 @@ const USB_DEVICE_USER_CLIENT_TYPE_ID: [u8; 16] = [
 const CF_PLUGIN_INTERFACE_ID: [u8; 16] = [
     0xc2, 0x44, 0xe8, 0x58, 0x10, 0x9c, 0x11, 0xd4, 0x91, 0xd4, 0x00, 0x50, 0xe4, 0xc6, 0x42, 0x6f,
 ];
-/// `kIOUSBDeviceInterfaceID182`.
-const USB_DEVICE_INTERFACE_ID_182: [u8; 16] = [
-    0x15, 0x2f, 0xc4, 0x96, 0x48, 0x91, 0x11, 0xd5, 0x9d, 0x52, 0x00, 0x0a, 0x27, 0x80, 0x1e, 0x86,
+/// `kIOUSBDeviceInterfaceID187`: 182 plus `USBDeviceReEnumerate`, which the
+/// hang recovery needs. (Upstream uses 182.)
+const USB_DEVICE_INTERFACE_ID_187: [u8; 16] = [
+    0x3c, 0x9e, 0xe1, 0xeb, 0x24, 0x02, 0x11, 0xb2, 0x8e, 0x7e, 0x00, 0x0a, 0x27, 0x80, 0x1e, 0x86,
 ];
 
 fn uuid(b: [u8; 16]) -> Option<CFRetained<CFUUID>> {
@@ -119,15 +120,15 @@ fn uuid(b: [u8; 16]) -> Option<CFRetained<CFUUID>> {
     )
 }
 
-/// A retained `IOUSBDeviceInterface182`, released on drop. Not open yet.
-pub(super) struct UsbInterface(NonNull<*mut IOUSBDeviceInterface182>);
+/// A retained `IOUSBDeviceInterface187`, released on drop. Not open yet.
+pub(super) struct UsbInterface(NonNull<*mut IOUSBDeviceInterface187>);
 
 impl UsbInterface {
     /// Ask IOKit's USB plug-in for `service`'s device interface.
     pub(super) fn new(service: &IoObject) -> Option<Self> {
         let user_client = uuid(USB_DEVICE_USER_CLIENT_TYPE_ID)?;
         let plugin_type = uuid(CF_PLUGIN_INTERFACE_ID)?;
-        let device_type = uuid(USB_DEVICE_INTERFACE_ID_182)?;
+        let device_type = uuid(USB_DEVICE_INTERFACE_ID_187)?;
         let mut plugin: *mut *mut IOCFPlugInInterface = ptr::null_mut();
         let mut score = 0i32;
 
@@ -167,10 +168,10 @@ impl UsbInterface {
             }
             device
         };
-        NonNull::new(device.cast::<*mut IOUSBDeviceInterface182>()).map(Self)
+        NonNull::new(device.cast::<*mut IOUSBDeviceInterface187>()).map(Self)
     }
 
-    fn vtable(&self) -> &IOUSBDeviceInterface182 {
+    fn vtable(&self) -> &IOUSBDeviceInterface187 {
         // SAFETY: `self.0` is the interface pointer IOKit returned, valid until
         // `Release` (only `Drop` calls it), and it points at its own vtable.
         unsafe { &**self.0.as_ptr() }
@@ -281,6 +282,18 @@ impl OpenDevice {
             stalled if stalled == kIOUSBPipeStalled.cast_signed() => Err(TransferError::Refused),
             _ => Err(TransferError::Failed),
         }
+    }
+
+    /// Reset the device's USB port and enumerate it again, as if it had been
+    /// unplugged and plugged back in. The device closes and disappears; open
+    /// it afresh once it has come back.
+    pub(super) fn re_enumerate(self) -> bool {
+        let Some(re_enumerate) = self.0.vtable().USBDeviceReEnumerate else {
+            return false;
+        };
+        // SAFETY: an open device's vtable entry with the interface as `this`;
+        // option bits 0 ask for a plain reset and re-enumeration.
+        unsafe { re_enumerate(self.0.this(), 0) == SUCCESS }
     }
 
     /// How many configurations the device advertises.

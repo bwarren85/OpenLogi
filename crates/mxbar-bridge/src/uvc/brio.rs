@@ -20,10 +20,13 @@ const MAX_SNAPSHOT_READ: usize = 64;
 /// Read size for a standard control, which may not answer GET_LEN. The camera
 /// returns a short packet with the real length.
 const STANDARD_READ: usize = 64;
-/// Controls whose GET_CUR has hung the MX Brio's firmware (unit, selector).
-/// Unit 10 selector 22 isn't declared, so it is skipped anyway; it is listed
-/// so the record survives a change to that rule.
-const KNOWN_HANGS: [(u8, u8); 2] = [(6, 8), (10, 22)];
+/// Controls a request to which has hung the MX Brio's firmware (unit,
+/// selector). `brio-xu` adds any new ones to its own skip list.
+const KNOWN_HANGS: [(u8, u8); 4] = [(6, 8), (8, 8), (10, 22), (10, 23)];
+/// Controls holding the camera's serial number (unit, selector): unit 8 is
+/// Logitech's device-information unit, and selector 7 reads back as the
+/// serial in ASCII. Never saved in a snapshot.
+const SERIAL_NUMBER: [(u8, u8); 1] = [(8, 7)];
 
 /// UVC class-specific request codes (UVC 1.5 table A-8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +94,14 @@ impl Brio {
             name,
             topology,
         })
+    }
+
+    /// Reset the camera's USB port so it re-enumerates, which recovers it
+    /// from a hang without unplugging it. Returns whether the reset was
+    /// accepted; the camera comes back as a new device a few seconds later.
+    #[must_use]
+    pub fn reset(self) -> bool {
+        self.device.re_enumerate()
     }
 
     #[must_use]
@@ -238,6 +249,14 @@ impl Brio {
         skip: &BTreeSet<(u8, u8)>,
     ) -> Result<Option<ControlReading>, OpenError> {
         let id = entity.id;
+        if skip.contains(&(id, selector)) || KNOWN_HANGS.contains(&(id, selector)) {
+            // Not even GET_INFO: some of these hang the camera on any request.
+            return Ok(Some(ControlReading {
+                selector,
+                skipped: Some("hangs the camera".to_owned()),
+                ..ControlReading::default()
+            }));
+        }
         let Some(info) = self
             .get(id, selector, Request::GetInfo, 1)?
             .and_then(|bytes| bytes.first().copied())
@@ -252,9 +271,8 @@ impl Brio {
             len,
             ..ControlReading::default()
         };
-        reading.skipped = if skip.contains(&(id, selector)) || KNOWN_HANGS.contains(&(id, selector))
-        {
-            Some("hangs the camera".to_owned())
+        reading.skipped = if SERIAL_NUMBER.contains(&(id, selector)) {
+            Some("serial number".to_owned())
         } else if !entity.declares(selector) {
             Some("not declared".to_owned())
         } else if size > MAX_SNAPSHOT_READ {

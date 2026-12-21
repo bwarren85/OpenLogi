@@ -30,6 +30,9 @@ struct Cli {
 enum Command {
     /// List every entity and the controls it answers, with current values.
     List,
+    /// Reset the camera's USB port, recovering it from a hang without
+    /// unplugging it.
+    Reset,
     /// Read every control and save it as target/brio-xu/<name>.json.
     Snapshot {
         /// Letters, digits, `-` and `_`, e.g. `hdr-on-1`.
@@ -52,6 +55,7 @@ enum Command {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::List => list(),
+        Command::Reset => reset(),
         Command::Snapshot { name } => save_snapshot(&name),
         Command::Diff { before, after } => show_diff(&before, &after),
         Command::Set {
@@ -75,10 +79,14 @@ fn open() -> Result<std::convert::Infallible> {
     bail!("brio-xu reads the camera through IOKit and only runs on macOS")
 }
 
-/// Snapshot every control, skipping the ones that have hung the camera
-/// before. A control that hangs it now is added to the skip list.
+/// How many hangs one snapshot recovers from before giving up.
+const MAX_RECOVERIES: usize = 30;
+
+/// Snapshot every control. When a control hangs the camera, it goes on the
+/// skip list, the camera's USB port is reset, and the snapshot starts again
+/// once the camera is back.
 #[cfg(target_os = "macos")]
-fn read_all(brio: &mxbar_bridge::uvc::Brio) -> Result<Snapshot> {
+fn read_all() -> Result<Snapshot> {
     use mxbar_bridge::uvc::OpenError;
 
     let path = data_dir().join("skip.json");
@@ -86,25 +94,48 @@ fn read_all(brio: &mxbar_bridge::uvc::Brio) -> Result<Snapshot> {
         Ok(text) => serde_json::from_str(&text).context("reading the skip list")?,
         Err(_) => BTreeSet::new(),
     };
-    match brio.snapshot(&skip) {
-        Err(OpenError::Hung { unit, selector }) => {
-            skip.insert((unit, selector));
-            fs::create_dir_all(data_dir())?;
-            fs::write(&path, serde_json::to_string_pretty(&skip)? + "\n")?;
-            Err(OpenError::Hung { unit, selector }.into())
+    let mut brio = open()?;
+    for _ in 0..MAX_RECOVERIES {
+        match brio.snapshot(&skip) {
+            Err(OpenError::Hung { unit, selector }) => {
+                eprintln!(
+                    "unit {unit} selector {selector:#04x} hung the camera; skipping it and resetting"
+                );
+                skip.insert((unit, selector));
+                fs::create_dir_all(data_dir())?;
+                fs::write(&path, serde_json::to_string_pretty(&skip)? + "\n")?;
+                brio = reset_and_reopen(brio)?;
+            }
+            Err(OpenError::Lost) => {
+                eprintln!("the camera isn't answering; resetting it");
+                brio = reset_and_reopen(brio)?;
+            }
+            result => return Ok(result?),
         }
-        result => Ok(result?),
     }
+    bail!("gave up after {MAX_RECOVERIES} resets")
+}
+
+/// Reset the camera's USB port and open it again once it is back.
+#[cfg(target_os = "macos")]
+fn reset_and_reopen(brio: mxbar_bridge::uvc::Brio) -> Result<mxbar_bridge::uvc::Brio> {
+    ensure!(brio.reset(), "macOS refused to reset the camera");
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if let Ok(brio) = open() {
+            return Ok(brio);
+        }
+    }
+    bail!("the camera didn't come back after a reset; unplug it and plug it back in")
 }
 
 #[cfg(not(target_os = "macos"))]
-fn read_all(brio: &std::convert::Infallible) -> Result<Snapshot> {
-    match *brio {}
+fn read_all() -> Result<Snapshot> {
+    match open()? {}
 }
 
 fn list() -> Result<()> {
-    let brio = open()?;
-    let reading = read_all(&brio)?;
+    let reading = read_all()?;
     println!("{}", reading.camera);
     for entity in &reading.entities {
         let id = entity.guid.as_deref().unwrap_or(&entity.kind);
@@ -131,9 +162,22 @@ fn list() -> Result<()> {
     Ok(())
 }
 
+fn reset() -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        ensure!(open()?.reset(), "macOS refused to reset the camera");
+        println!("Reset sent. The camera reconnects in a few seconds.");
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        match open()? {}
+    }
+}
+
 fn save_snapshot(name: &str) -> Result<()> {
     let path = snapshot_path(name)?;
-    let reading = read_all(&open()?)?;
+    let reading = read_all()?;
     let controls: usize = reading.entities.iter().map(|e| e.controls.len()).sum();
     fs::create_dir_all(path.parent().context("snapshot directory")?)?;
     fs::write(&path, serde_json::to_string_pretty(&reading)? + "\n")?;
