@@ -95,7 +95,7 @@ private struct PointerCard: View {
 
     var body: some View {
         if panel.dpi != nil || panel.pointerSpeed != nil || panel.reportRate != nil {
-            SettingsCard(title: "Pointer", systemImage: "cursorarrow.motionlines") {
+            SettingsCard(title: "Pointer") {
                 if let dpi = panel.dpi {
                     SettingSlider(
                         title: "Tracking speed",
@@ -180,7 +180,7 @@ private struct HapticCard: View {
     let online: Bool
 
     var body: some View {
-        SettingsCard(title: "Haptic panel", systemImage: "hand.tap",
+        SettingsCard(title: "Haptic panel",
                      note: "How hard you press the panel on the side of the mouse before it clicks.") {
             SettingSlider(
                 title: "Press force",
@@ -212,7 +212,7 @@ private struct WheelCard: View {
     let online: Bool
 
     var body: some View {
-        SettingsCard(title: "Scroll wheel", systemImage: "computermouse",
+        SettingsCard(title: "Scroll wheel",
                      note: setting.ratchet
                         ? "SmartShift lets the wheel spin freely when you flick it faster than the speed above, then clicks back to ratchet."
                         : nil) {
@@ -228,7 +228,7 @@ private struct ScrollingCard: View {
     let panel: PointerPanel
 
     var body: some View {
-        SettingsCard(title: "Scrolling", systemImage: "scroll") {
+        SettingsCard(title: "Scrolling") {
             SwitchRow(title: "Reverse scroll direction", isOn: Binding {
                 panel.scroll.inverted
             } set: { pointer.setScrollInverted($0) })
@@ -306,7 +306,7 @@ private struct HorizontalScrollCard: View {
     let hold: WheelHoldSetting
 
     var body: some View {
-        SettingsCard(title: "Horizontal scrolling", systemImage: "arrow.left.and.right",
+        SettingsCard(title: "Horizontal scrolling",
                      note: "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.") {
             SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
                 hold.back
