@@ -41,8 +41,8 @@ if ! build; then
     fi
 fi
 
-# Waits up to 5 seconds for no process to match the pgrep arguments given.
-# Wait up to 5 seconds for nothing to match; fails if something still does.
+# Waits up to 5 seconds for no process to match the pgrep arguments given;
+# fails if something still does.
 wait_for_exit() {
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         pgrep -q "$@" || return 0
