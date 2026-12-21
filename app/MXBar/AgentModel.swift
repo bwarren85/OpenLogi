@@ -1,0 +1,85 @@
+import Foundation
+import Observation
+
+/// The three devices MXBar supports, in sidebar order.
+enum DeviceID: String, CaseIterable, Identifiable {
+    case master, anywhere, brio
+
+    var id: Self { self }
+
+    var displayName: String {
+        switch self {
+        case .master: "MX Master 4"
+        case .anywhere: "MX Anywhere 3S"
+        case .brio: "MX Brio"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .master, .anywhere: "computermouse"
+        case .brio: "web.camera"
+        }
+    }
+}
+
+/// App-wide state fed by the Rust bridge. Owned by `MXBarApp`.
+@MainActor
+@Observable
+final class AgentModel {
+    private(set) var connection: ConnectionState = .connecting
+    private(set) var mice = Mice(master: nil, anywhere: nil)
+    /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
+    private(set) var brio: Brio??
+
+    @ObservationIgnored private var bridge: Bridge?
+
+    init() {
+        do {
+            let bridge = try Bridge()
+            bridge.start(listener: BridgeEvents(model: self))
+            self.bridge = bridge
+        } catch {
+            connection = .failed(message: error.localizedDescription)
+        }
+    }
+
+    func mouse(_ id: DeviceID) -> Mouse? {
+        switch id {
+        case .master: mice.master
+        case .anywhere: mice.anywhere
+        case .brio: nil
+        }
+    }
+
+    fileprivate func apply(_ state: ConnectionState) { connection = state }
+    fileprivate func apply(_ mice: Mice) { self.mice = mice }
+    fileprivate func apply(_ brio: Brio?) { self.brio = .some(brio) }
+}
+
+/// Receives the bridge's callbacks on its background threads and replays them
+/// on the main queue, in the order they arrived.
+private final class BridgeEvents: BridgeListener {
+    private let model: AgentModel
+
+    init(model: AgentModel) { self.model = model }
+
+    func onConnection(state: ConnectionState) {
+        onMain { $0.apply(state) }
+    }
+
+    func onMice(mice: Mice) {
+        onMain { $0.apply(mice) }
+    }
+
+    func onBrio(brio: Brio?) {
+        onMain { $0.apply(brio) }
+    }
+
+    private func onMain(_ update: @escaping @MainActor (AgentModel) -> Void) {
+        let model = model
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { update(model) }
+        }
+    }
+}
