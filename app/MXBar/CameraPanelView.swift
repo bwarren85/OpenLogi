@@ -594,7 +594,7 @@ private struct ControlRow: View {
             case .lowLightCompensation where info.min == 0 && info.max == 1:
                 SwitchRow(title: control.label, isOn: Binding {
                     info.current != 0
-                } set: { camera.commit(control, $0 ? 1 : 0) })
+                } set: { camera.commit(control, $0 ? 1 : 0) }, isWorking: camera.isWorking)
             case .powerLineFrequency:
                 ChoiceRow(info: info)
             default:
@@ -603,7 +603,7 @@ private struct ControlRow: View {
         } else if let autoInfo {
             SwitchRow(title: autoInfo.auto.label, isOn: Binding {
                 autoInfo.on
-            } set: { camera.setAuto(autoInfo.auto, on: $0) })
+            } set: { camera.setAuto(autoInfo.auto, on: $0) }, isWorking: camera.isWorking)
         }
     }
 }
