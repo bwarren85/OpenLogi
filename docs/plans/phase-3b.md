@@ -15,6 +15,8 @@ Saved to `docs/plans/phase-3b.md` before any code. App only (SwiftUI): no bridge
 - **Menu bar:** a small panel rather than a text menu: both mice with battery gauges, the Brio with its profile switcher, and preview and window buttons.
 - **States:** designed empty, asleep, agent-missing and error states in place of plain text rows.
 - Light and dark mode, a check at the smallest window size, and accessibility labels kept.
+- **Added during the build (user requests):** the menu bar panel lists only connected devices. The camera preview stays pinned while its controls scroll. A note appears when 78° or 65° is chosen at 4K, because the camera stutters there.
+- **Manual framing on the preview (user request):** drag the camera page's preview to pan and tilt, pinch on a trackpad or scroll the wheel over it to zoom, and double-click it to reset. Pan and tilt go live while dragging and are saved on release, as the sliders do now; the Pan and Tilt sliders are replaced by a one-line hint, and the Zoom slider stays. The camera's pan and tilt are digital, so dragging only moves the picture once zoomed in. The floating preview keeps dragging for moving its window.
 
 ## 3. Check
 - Impeccable's polish and audit pass on the finished screens. Screenshots are compared against the critique, and you review each screen.
