@@ -135,8 +135,8 @@ pub struct PointerPanel {
     pub smartshift: Option<SmartShiftSetting>,
     pub force: Option<ForceSetting>,
     pub scroll: ScrollSetting,
-    /// How fast the thumb wheel scrolls, as a [`speed_position`]; only on
-    /// mice with one.
+    /// How fast the thumb wheel scrolls, as a [`thumb_wheel_position`]; only
+    /// on mice with one.
     pub thumb_wheel_speed: Option<f32>,
     /// Offered when the mouse can divert Back and Forward with wheel reports
     /// and has no thumb wheel of its own.
@@ -228,7 +228,7 @@ pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> Po
         },
         thumb_wheel_speed: caps
             .thumbwheel
-            .then(|| thumb_wheel_position(crate::thumb_wheel::read(config, key).speed)),
+            .then(|| thumb_wheel_position(thumb_wheel::read(config, key).speed)),
         wheel_hold: (caps.virtual_thumbwheel && !caps.thumbwheel).then(|| WheelHoldSetting {
             back: config.is_wheel_hold(key, ButtonId::Back),
             forward: config.is_wheel_hold(key, ButtonId::Forward),
@@ -274,6 +274,7 @@ fn speed_sensitivity(position: f32) -> f32 {
     }
 }
 
+/// The agent's scroll sensitivity for a speed slider position.
 pub(crate) fn scroll_sensitivity(position: f32) -> VerticalScrollSensitivity {
     VerticalScrollSensitivity::from_rounded(speed_sensitivity(position))
 }
@@ -285,6 +286,7 @@ pub(crate) fn thumb_wheel_speed(position: f32) -> f32 {
     slowest + position.clamp(0.0, 100.0) / 100.0 * (1.0 - slowest)
 }
 
+/// Where a thumb wheel speed sits on its slider.
 pub(crate) fn thumb_wheel_position(speed: f32) -> f32 {
     let slowest = thumb_wheel::SLOWEST;
     ((speed - slowest) / (1.0 - slowest) * 100.0).clamp(0.0, 100.0)

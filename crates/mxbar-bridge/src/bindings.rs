@@ -343,54 +343,28 @@ pub(crate) fn panel(
     let overrides = app
         .as_deref()
         .and_then(|app| config.per_app_overrides(key, app));
-    let override_for = |button| overrides.and_then(|map| map.get(&button)).map(choice);
-    let binding_of = |button: ButtonId| {
-        global
-            .get(&button)
-            .cloned()
-            .unwrap_or_else(|| default_for(button))
-    };
     // The thumb wheel as it scrolls, which isn't always as it's stored.
     let wheel = thumb_wheel::read(config, key);
-    let wheel_app = app.as_deref().and_then(|app| wheel.apps.get(app));
     let controls = MouseControl::all_on(mouse)
         .iter()
         .map(|&control| {
-            let binding = if control == MouseControl::ThumbWheel {
-                ControlBinding::ThumbWheel {
-                    up: choice(&wheel.all_apps.up),
-                    down: choice(&wheel.all_apps.down),
-                }
-            } else {
-                project(&binding_of(control.button()))
-            };
-            let is_default = if control == MouseControl::ThumbWheel {
-                wheel.all_apps.is_reversed() == Some(false)
-            } else {
-                control.buttons().iter().all(|&button| {
-                    stored
-                        .get(&button)
-                        .is_none_or(|binding| *binding == default_for(button))
-                }) && (control != MouseControl::HapticPanel
-                    || stored.contains_key(&ButtonId::HapticPanel))
-            };
+            if control == MouseControl::ThumbWheel {
+                return thumb_wheel_state(&wheel, app.as_deref());
+            }
+            let button = control.button();
+            let binding = global
+                .get(&button)
+                .cloned()
+                .unwrap_or_else(|| default_for(button));
             ControlState {
                 control,
-                binding,
-                app_override: if control == MouseControl::ThumbWheel {
-                    wheel_app.map(|pair| choice(&pair.up))
-                } else {
-                    override_for(control.button())
-                },
-                app_override_down: (control == MouseControl::ThumbWheel)
-                    .then(|| wheel_app.map(|pair| choice(&pair.down)))
-                    .flatten(),
+                binding: project(&binding),
+                app_override: overrides.and_then(|map| map.get(&button)).map(choice),
+                app_override_down: None,
                 can_hold: control.can_hold(),
                 can_gesture: control.can_gesture(),
-                is_default,
-                thumb_wheel_reversed: (control == MouseControl::ThumbWheel)
-                    .then(|| wheel.pair(app.as_deref()).is_reversed())
-                    .flatten(),
+                is_default: is_default(control, &stored),
+                thumb_wheel_reversed: None,
             }
         })
         .collect();
@@ -400,6 +374,38 @@ pub(crate) fn panel(
         controls,
         apps: config.app_profiles(key).map(str::to_owned).collect(),
     }
+}
+
+/// The thumb wheel's row, from the wheel as it scrolls.
+fn thumb_wheel_state(wheel: &thumb_wheel::Wheel, app: Option<&str>) -> ControlState {
+    let control = MouseControl::ThumbWheel;
+    let app_pair = app.and_then(|app| wheel.apps.get(app));
+    ControlState {
+        control,
+        binding: ControlBinding::ThumbWheel {
+            up: choice(&wheel.all_apps.up),
+            down: choice(&wheel.all_apps.down),
+        },
+        app_override: app_pair.map(|pair| choice(&pair.up)),
+        app_override_down: app_pair.map(|pair| choice(&pair.down)),
+        can_hold: control.can_hold(),
+        can_gesture: control.can_gesture(),
+        is_default: wheel.all_apps.is_reversed() == Some(false),
+        thumb_wheel_reversed: wheel.pair(app).is_reversed(),
+    }
+}
+
+/// Whether every button of `control` stores MXBar's default (or nothing).
+/// The haptic panel only counts once its default is stored: with nothing
+/// stored the agent runs upstream's Actions Ring.
+fn is_default(control: MouseControl, stored: &BTreeMap<ButtonId, Binding>) -> bool {
+    let all_default = control.buttons().iter().all(|&button| {
+        stored
+            .get(&button)
+            .is_none_or(|binding| *binding == default_for(button))
+    });
+    all_default
+        && (control != MouseControl::HapticPanel || stored.contains_key(&ButtonId::HapticPanel))
 }
 
 fn project(binding: &Binding) -> ControlBinding {

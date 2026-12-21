@@ -64,6 +64,11 @@ impl Pair {
     }
 }
 
+/// Whether an app's overrides give the thumb wheel its own actions.
+fn overrides_wheel(overrides: &BTreeMap<ButtonId, Action>) -> bool {
+    overrides.contains_key(&UP) || overrides.contains_key(&DOWN)
+}
+
 fn mirror(action: &Action) -> Action {
     match action {
         Action::HorizontalScrollLeft => Action::HorizontalScrollRight,
@@ -96,6 +101,16 @@ impl Wheel {
     pub(crate) fn pair(&self, app: Option<&str>) -> &Pair {
         app.and_then(|app| self.apps.get(app))
             .unwrap_or(&self.all_apps)
+    }
+
+    /// Make the wheel do `pair` in `app` (or in all apps).
+    fn set_pair(&mut self, app: Option<&str>, pair: Pair) {
+        match app {
+            Some(app) => {
+                self.apps.insert(app.to_owned(), pair);
+            }
+            None => self.all_apps = pair,
+        }
     }
 
     /// Anything but normal sideways scrolling at full speed, which only the
@@ -132,9 +147,9 @@ fn speed_of(sensitivity: ThumbwheelSensitivity) -> f32 {
 /// The thumb wheel on `key` as it should show.
 pub(crate) fn read(config: &Config, key: &str) -> Wheel {
     let stored = config.thumbwheel_sensitivity(key);
+    let bindings = config.stored_bindings(key);
     let global = |button: ButtonId| {
-        config
-            .stored_bindings(key)
+        bindings
             .get(&button)
             .map_or_else(|| default_binding(button), Binding::click_action)
     };
@@ -154,10 +169,9 @@ pub(crate) fn read(config: &Config, key: &str) -> Wheel {
     let apps = config
         .app_profiles(key)
         .filter_map(|app| {
-            let overrides = config.per_app_overrides(key, app)?;
-            if !overrides.contains_key(&UP) && !overrides.contains_key(&DOWN) {
-                return None;
-            }
+            let overrides = config
+                .per_app_overrides(key, app)
+                .filter(|overrides| overrides_wheel(overrides))?;
             let effective = Pair {
                 up: overrides
                     .get(&UP)
@@ -204,9 +218,9 @@ pub(crate) fn write(config: &mut Config, key: &str, wheel: &Wheel) {
         .app_profiles(key)
         .filter(|app| !wheel.apps.contains_key(*app))
         .filter(|app| {
-            config.per_app_overrides(key, app).is_some_and(|overrides| {
-                overrides.contains_key(&UP) || overrides.contains_key(&DOWN)
-            })
+            config
+                .per_app_overrides(key, app)
+                .is_some_and(overrides_wheel)
         })
         .map(str::to_owned)
         .collect();
@@ -243,12 +257,7 @@ pub(crate) fn set_action(
         } else {
             pair.down = action;
         }
-        match app {
-            Some(app) => {
-                wheel.apps.insert(app.to_owned(), pair);
-            }
-            None => wheel.all_apps = pair,
-        }
+        wheel.set_pair(app, pair);
     });
 }
 
@@ -260,12 +269,7 @@ pub(crate) fn set_reversed(config: &mut Config, key: &str, app: Option<&str>, re
         } else {
             Pair::normal()
         };
-        match app {
-            Some(app) => {
-                wheel.apps.insert(app.to_owned(), pair);
-            }
-            None => wheel.all_apps = pair,
-        }
+        wheel.set_pair(app, pair);
     });
 }
 
