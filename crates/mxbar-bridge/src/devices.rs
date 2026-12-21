@@ -4,7 +4,9 @@
 //! an agent or hardware.
 
 use openlogi_camera::Camera;
-use openlogi_core::device::{BatteryInfo, BatteryLevel, BatteryStatus, DeviceInventory, PairedDevice};
+use openlogi_core::device::{
+    BatteryInfo, BatteryLevel, BatteryStatus, DeviceInventory, PairedDevice,
+};
 use openlogi_core::hid::route::is_receiver_pid;
 
 /// Firmware codename and per-transport PID of the MX Master 4 (fixture
@@ -35,7 +37,11 @@ impl Model {
             return codename.eq_ignore_ascii_case(self.codename);
         }
         let model_pids = device.model_info.iter().flat_map(|info| info.model_ids);
-        device.wpid.into_iter().chain(model_pids).any(|pid| pid == self.pid)
+        device
+            .wpid
+            .into_iter()
+            .chain(model_pids)
+            .any(|pid| pid == self.pid)
     }
 }
 
@@ -133,7 +139,10 @@ fn find(inventory: &[DeviceInventory], model: &Model) -> Option<Mouse> {
 
 fn mouse(device: &PairedDevice, transport: Transport, model: &Model) -> Mouse {
     Mouse {
-        name: device.codename.clone().unwrap_or_else(|| model.codename.to_owned()),
+        name: device
+            .codename
+            .clone()
+            .unwrap_or_else(|| model.codename.to_owned()),
         transport,
         online: device.online,
         battery: device.battery.as_ref().map(battery),
@@ -217,7 +226,10 @@ mod tests {
     #[test]
     fn both_mice_are_found_on_their_own_transports() {
         let inventory = [
-            entry(BOLT_RECEIVER, vec![device(Some("MX Master 4"), Some(0xb042), true)]),
+            entry(
+                BOLT_RECEIVER,
+                vec![device(Some("MX Master 4"), Some(0xb042), true)],
+            ),
             entry(0xb037, vec![device(Some("MX Anywhere 3S"), None, true)]),
         ];
 
@@ -233,7 +245,10 @@ mod tests {
                 power: PowerState::Charging,
             })
         );
-        assert_eq!(mice.anywhere.expect("MX Anywhere 3S").transport, Transport::Bluetooth);
+        assert_eq!(
+            mice.anywhere.expect("MX Anywhere 3S").transport,
+            Transport::Bluetooth
+        );
     }
 
     #[test]
@@ -251,7 +266,10 @@ mod tests {
 
     #[test]
     fn an_offline_slot_without_a_codename_is_matched_by_wpid() {
-        let inventory = [entry(BOLT_RECEIVER, vec![device(None, Some(0xb042), false)])];
+        let inventory = [entry(
+            BOLT_RECEIVER,
+            vec![device(None, Some(0xb042), false)],
+        )];
 
         let master = mice(&inventory).master.expect("matched by wpid");
 
@@ -262,7 +280,10 @@ mod tests {
 
     #[test]
     fn a_codename_overrides_a_colliding_pid() {
-        let inventory = [entry(BOLT_RECEIVER, vec![device(Some("MX Keys"), Some(0xb042), true)])];
+        let inventory = [entry(
+            BOLT_RECEIVER,
+            vec![device(Some("MX Keys"), Some(0xb042), true)],
+        )];
 
         assert_eq!(mice(&inventory).master, None);
     }
@@ -270,7 +291,10 @@ mod tests {
     #[test]
     fn the_online_entry_wins_over_an_offline_duplicate() {
         let inventory = [
-            entry(BOLT_RECEIVER, vec![device(Some("MX Anywhere 3S"), None, false)]),
+            entry(
+                BOLT_RECEIVER,
+                vec![device(Some("MX Anywhere 3S"), None, false)],
+            ),
             entry(0xb037, vec![device(Some("MX Anywhere 3S"), None, true)]),
         ];
 
