@@ -31,3 +31,18 @@ Spec: `docs/superpowers/specs/2026-12-21-phase-5-packaging-design.md`. One commi
 - macOS asks to approve the login item: the notice appears and the switch shows the true state.
 - The official OpenLogi still installed: `install.sh` stops and says to remove it first.
 - Shortcuts without the virtual keyboard: they still type correctly, including modifier shortcuts.
+
+## Menu bar icon on macOS 27
+
+Symptoms: MXBar's switch in System Settings > Menu Bar didn't hide its icon, so Thaw and Tuck, which hide apps by turning that switch off, couldn't hide it either. Separately, the icon was sometimes missing at launch with no menu bar tool running.
+
+Cause: macOS, not MXBar's code. MenuBarAgent keeps one entry per app in `~/Library/Group Containers/group.com.apple.controlcenter/Library/Preferences/group.com.apple.controlcenter.plist` (key `trackedApplications`). Each entry lists the processes whose icons its switch controls (`menuItemLocations`). MXBar's entry listed only `com.bwarren85.mxbar.agent`, because the agent drew its own icon before `show_in_menu_bar` was turned off (`config.toml` had it on until 00:22 on 22 Dec). After that:
+
+- Turning the switch off changed nothing while MXBar ran: the switch controlled the agent's old icon, not MXBar's.
+- macOS still checks the switch, by bundle ID, when MXBar starts. If Thaw or Tuck had left it off, the icon wasn't drawn. MenuBarAgent logs this as `Creating status item <id>, isAllowed: false`.
+
+Restarting MenuBarAgent didn't rebuild the entry. What fixed it was removing MXBar's entry through cfprefsd (`defaults import`), then restarting MenuBarAgent and opening MXBar. The rebuilt entry lists `com.bwarren85.mxbar`, and the switch now hides the icon while MXBar runs. The stale entry of an old Courier Debug build (`com.brad.courier`) was removed in the same change. The file needs Full Disk Access to read, so the change ran from Terminal with temporary Full Disk Access.
+
+To keep it fixed, MXBar Agent must never draw its own icon. The bridge turns `show_in_menu_bar` off on every connect, but on a brand-new config the agent could still draw it once before MXBar first connects, because upstream's default is on.
+
+Reference: github.com/boringbar/chest, `docs/APPROACH.md`.
