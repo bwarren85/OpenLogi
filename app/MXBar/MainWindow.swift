@@ -57,7 +57,21 @@ private struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center)
+        // No toolbar band: the page reads as one surface, like a device page.
+        .scrollEdgeEffectHidden(true, for: .top)
         .navigationTitle("Devices")
+        // A toolbar item keeps the title bar as tall as a device page's,
+        // whose back button sits there, so the window controls don't jump.
+        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarSpacer(.flexible)
+            ToolbarItem {
+                SettingsLink {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .help("MXBar Settings")
+            }
+        }
     }
 
     private var cards: some View {
