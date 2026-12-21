@@ -145,11 +145,18 @@ Key facts from reading the upstream code:
 
 **Done when:** MXBar and its agent start at login on your own Macs, and rebuilding and reinstalling doesn't ask for permissions again.
 
+## Phase 6: per-app scrolling and app tests (added 22 Dec 2026)
+
+- Scroll speed, smooth scrolling and wheel mode per app on the MX Master 4, switched by MXBar when the app comes to the front.
+- A unit test target for the app (`scripts/test-app.sh`).
+- The checks left over from earlier phases: mouse sleep and wake, and the floating preview in a video call.
+
+**Done when:** a game's scroll settings apply in the game and the normal ones return afterwards, including after a crash or a KVM switch. Signed off 22 Dec 2026.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
 - Auto-framing (Center Stage style, with user-set head position) as a virtual camera: MXBar crops the Brio's 4K picture itself, smoothly, and offers it as "MXBar Camera" for call apps to pick. Needs the paid Apple Developer Program, because a camera extension is a system extension and the free Personal Team can't sign one. Driving the camera's own pan and tilt was tried and rejected: it moves only in whole-degree hops (about 0.1 s per change), which looked too jumpy.
-- Per-app scroll settings for games (scroll speed and similar per app, like Options+). The agent only varies button bindings per app, so this needs either agent support or MXBar switching settings when a chosen app comes to the front.
 - Bolt pairing sheet for one receiver: pair (with the button-click authentication), unpair, list slots and clear stale pairings. The agent already supports all of it.
 
 ## Risks
