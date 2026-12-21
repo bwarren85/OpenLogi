@@ -261,14 +261,13 @@ private struct ScrollingCard: View {
     @Environment(PointerModel.self) private var pointer
     let panel: PointerPanel
 
-    /// A speed slider's middle, where scrolling runs at its normal speed.
-    private static let normalSpeed: Float = 50
-
     var body: some View {
         SettingsCard(title: "Scrolling", note: "Scroll speed applies to both mice.") {
             speedSlider(title: "Scroll speed", position: panel.scroll.speed, commit: pointer.setScrollSpeed)
             if let thumb = panel.thumbWheelSpeed {
-                speedSlider(title: "Thumb wheel speed", position: thumb, commit: pointer.setThumbWheelSpeed)
+                // Its right end is the mouse's own speed: the agent can't go faster.
+                speedSlider(title: "Thumb wheel speed", position: thumb, normal: 100,
+                            multiplier: thumbWheelMultiplier, commit: pointer.setThumbWheelSpeed)
             }
             SwitchRow(title: "Reverse scroll direction", isOn: Binding {
                 panel.scroll.inverted
@@ -287,15 +286,17 @@ private struct ScrollingCard: View {
 
     /// A 0–100 slider with normal speed in the middle, labelled as a
     /// multiple of normal.
-    private func speedSlider(title: String, position: Float, commit: @escaping (Float) -> Void) -> some View {
+    private func speedSlider(title: String, position: Float, normal: Float = 50, // normal speed sits in the middle
+                             multiplier: @escaping (Float) -> Float = speedMultiplier,
+                             commit: @escaping (Float) -> Void) -> some View {
         SettingSlider(
             title: title,
             value: Double(position),
             range: 0...100,
             step: 1,
-            format: { String(format: "%.1f×", speedMultiplier(position: Float($0))) },
+            format: { String(format: "%.1f×", multiplier(Float($0))) },
             commit: { commit(Float($0)) },
-            reset: abs(position - Self.normalSpeed) < 0.5 ? nil : { commit(Self.normalSpeed) })
+            reset: abs(position - normal) < 0.5 ? nil : { commit(normal) })
     }
 }
 
