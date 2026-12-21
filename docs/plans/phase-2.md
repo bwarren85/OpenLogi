@@ -33,3 +33,40 @@ Phase 2a comes first; 2b (camera panel) and 2c (floating preview) are planned in
 - Deviations: snapshots read values only from declared selectors and only GET_CUR on vendor units, because some vendor controls hang the firmware; `brio-xu` keeps a skip list and recovers with a USB port reset (IOUSBDeviceInterface187). The persistence check read the controls back instead of using Photo Booth.
 - Logi Options+ uninstalled after the findings were written.
 - Still deferred: the Phase 1 checks (MX Anywhere 3S over Bluetooth, mouse sleep).
+
+## 2b and 2c (approved 21 Dec 2026)
+
+### 2b: bridge (Rust)
+- **Camera service** in the bridge, wrapping `openlogi-camera`: read ranges and the current state, set a control, set an auto toggle, and apply a whole profile in one batch (`apply_settings`). Runs on a blocking thread and is exposed to Swift through UniFFI.
+- **FOV** through the bridge's own `uvc::Brio`: writes only unit 10 selector 5 (0/1/2 = 90°/78°/65°) and reads it back. That one known-safe control may be written while another app is using the camera, since it's a control, not the format. `brio-xu` keeps refusing to probe while the camera is in use.
+- **HDR off:** write backlight compensation = 0 on every apply. No HDR toggle anywhere.
+- **Config writes:** load the config with `openlogi-core`, edit it with its camera helpers (`set_camera_controls`, `save_camera_profile`, `set_camera_active_profile`, `set_camera_stream_mode`), save it, then `reload_saved_config_with_verdict` over IPC, the same path upstream's GUI uses. Phase 3 will reuse this path.
+- **Storing FOV:** an extra `fov` key in the per-camera `CameraControls` map. First, test that upstream ignores unknown keys when loading. If it doesn't, stop and ask.
+- **Built-in profiles:** Default / Streaming / Video call, copied from upstream's GUI values (they're relative to each control's range) with a credit. Plus saved custom profiles through `openlogi-core`.
+- **Re-apply on reconnect:** `watch_brio` already polls every 2 s. When the Brio reappears (KVM switch, replug, wake), apply the active profile, FOV and HDR off, then tell Swift. Debounced, and retried once if the camera isn't ready yet.
+- **USB link speed:** pass upstream's slow-link check (`usb_link`) through to Swift for the warning.
+- Tests: reconnect-transition logic as a sans-I/O state type, profile maths, the config round-trip, and unknown keys ignored.
+
+### 2b: app (SwiftUI, Impeccable)
+- Brio detail page: large preview on top, then a profile picker (built-ins plus custom; save, rename, delete), then groups **Framing** (FOV preset segmented control, zoom, pan, tilt), **Exposure** (auto, exposure, gain, low-light, anti-flicker, backlight hidden because it's HDR), **Colour** (auto white balance, temperature, tint, brightness, contrast, saturation, sharpness) and **Focus** (auto, focus).
+- Sliders write while dragging, rate-limited, and are saved when the drag ends. Controls the camera doesn't report are hidden.
+- Preview: native AVFoundation (`AVCaptureSession` with a preview layer). Resolution and frame-rate picker from the device's formats, labelled "Preview only", saved as `camera_stream_mode`.
+- If another app is using the camera, the preview opens without touching the active format, and the picker is disabled with a note saying why.
+- Camera permission: `NSCameraUsageDescription` plus the camera entitlement under the hardened runtime. Show a clear state, with a link to System Settings, when access is denied.
+- Slow-USB-link warning shown under the picker, as upstream does.
+
+### 2c: floating preview panel
+- `NSPanel` (non-activating, floating level) hosting a SwiftUI preview. Opened and closed from the menu bar and the main window, and closed only by the user.
+- Collection behaviour: on all desktops and over full-screen apps. Position and size remembered (frame autosave). Locked aspect ratio from the current format. Optional snapping to screen corners.
+- `sharingType = .none` to keep it out of screen sharing. Test with QuickTime screen recording and a video call screen share on macOS 26, and record the result in the plan.
+- Mirror and framing-grid toggles, preview only, remembered.
+- Global shortcut through Carbon `RegisterEventHotKey` (no Accessibility prompt). Default ⌃⌥⌘P, changeable in the app's settings, so a mouse button can trigger it through the agent's custom-shortcut action.
+- Shares one capture session with the detail-page preview, so the camera is opened once.
+
+### Order, commits, checks
+- One commit per step: camera service, config writes, FOV/HDR, reconnect re-apply, Swift panel, preview, panel, shortcut. Context7 for AVFoundation, AppKit and Carbon docs.
+- Hardware checks: KVM switch re-applies the profile and FOV with HDR off; FaceTime running while the preview opens leaves its format alone; the panel stays on top across desktops and full screen; screen-share exclusion.
+- Then code-simplifier, the broader checks, and the Phase 2 review checkpoint, with results written to `docs/plans/phase-2.md`.
+
+### Decisions
+- Preview shortcut default ⌃⌥⌘P; corner snapping is an option, off by default.
