@@ -50,7 +50,7 @@ private struct DeviceRow: View {
     private var isPresent: Bool {
         switch id {
         case .master, .anywhere: model.mouse(id)?.online == true
-        case .brio: model.brio?.flatMap { $0 } != nil
+        case .brio: model.isBrioConnected
         }
     }
 
@@ -97,7 +97,7 @@ private struct DeviceDetail: View {
                     LabeledContent("Status", value: "Waiting for the OpenLogi agent")
                 }
             case .brio:
-                if case .some(.some) = model.brio {
+                if model.isBrioConnected {
                     LabeledContent("Status", value: "Connected")
                     LabeledContent("Connection", value: "USB")
                 } else {

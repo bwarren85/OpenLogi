@@ -16,13 +16,13 @@ struct MenuBarContent: View {
         ForEach([DeviceID.master, .anywhere]) { id in
             if let mouse = model.mouse(id) {
                 Label("\(id.displayName): \(mouse.statusLine)",
-                      systemImage: mouse.online ? (mouse.battery?.systemImage ?? id.systemImage) : id.systemImage)
+                      systemImage: symbol(for: mouse, id: id))
             } else {
                 Label("\(id.displayName): \(model.connection.isConnected ? "not found" : "unavailable")",
                       systemImage: id.systemImage)
             }
         }
-        Label("MX Brio: \(model.brio.flatMap { $0 } == nil ? "not connected" : "connected")",
+        Label("MX Brio: \(model.isBrioConnected ? "connected" : "not connected")",
               systemImage: DeviceID.brio.systemImage)
 
         Divider()
@@ -34,5 +34,11 @@ struct MenuBarContent: View {
         .keyboardShortcut("o")
         Button("Quit MXBar") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// The battery gauge while the mouse is online, otherwise the device icon.
+    private func symbol(for mouse: Mouse, id: DeviceID) -> String {
+        guard mouse.online, let battery = mouse.battery else { return id.systemImage }
+        return battery.systemImage
     }
 }

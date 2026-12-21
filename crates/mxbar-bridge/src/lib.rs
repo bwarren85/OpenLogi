@@ -7,11 +7,11 @@
 
 mod devices;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
-use openlogi_ipc::ClientKind;
+use openlogi_ipc::{AgentClient, ClientKind};
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
@@ -22,6 +22,9 @@ uniffi::setup_scaffolding!();
 
 /// How often the camera list is checked for the Brio coming and going.
 const CAMERA_POLL: Duration = Duration::from_secs(2);
+
+/// The longest wait between attempts to reach the agent.
+const MAX_RECONNECT_DELAY: Duration = Duration::from_secs(10);
 
 /// Where the link to the agent stands.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -106,7 +109,7 @@ impl Bridge {
 }
 
 impl Bridge {
-    fn tasks(&self) -> std::sync::MutexGuard<'_, Vec<JoinHandle<()>>> {
+    fn tasks(&self) -> MutexGuard<'_, Vec<JoinHandle<()>>> {
         // The guarded list holds only task handles, which a panic can't leave
         // half-updated.
         self.tasks.lock().unwrap_or_else(PoisonError::into_inner)
@@ -123,7 +126,7 @@ impl Drop for Bridge {
 fn reconnect_backoff() -> ExponentialBackoff {
     ExponentialBuilder::default()
         .with_min_delay(Duration::from_millis(250))
-        .with_max_delay(Duration::from_secs(10))
+        .with_max_delay(MAX_RECONNECT_DELAY)
         .without_max_times()
         .build()
 }
@@ -137,22 +140,27 @@ async fn observe_agent(listener: Arc<dyn BridgeListener>) {
             Ok(client) => {
                 backoff = reconnect_backoff();
                 listener.on_connection(ConnectionState::Connected);
-                let mut observer = Observer::state(client);
-                let mut last: Option<Mice> = None;
-                // `next` errs once the connection is gone; reconnect then.
-                while let Ok(answer) = observer.next().await {
-                    let Some(observation) = answer else { continue };
-                    let mice = devices::mice(&observation.snapshot.inventory);
-                    if last.as_ref() != Some(&mice) {
-                        listener.on_mice(mice.clone());
-                        last = Some(mice);
-                    }
-                }
+                report_mice(client, listener.as_ref()).await;
             }
             Err(error) => listener.on_connection(connection_state(&error)),
         }
-        let delay = backoff.next().unwrap_or(Duration::from_secs(10));
+        let delay = backoff.next().unwrap_or(MAX_RECONNECT_DELAY);
         tokio::time::sleep(delay).await;
+    }
+}
+
+/// Report the mice whenever they change, until the connection drops.
+async fn report_mice(client: AgentClient, listener: &dyn BridgeListener) {
+    let mut observer = Observer::state(client);
+    let mut last: Option<Mice> = None;
+    // `next` errs once the connection is gone.
+    while let Ok(answer) = observer.next().await {
+        let Some(observation) = answer else { continue };
+        let mice = devices::mice(&observation.snapshot.inventory);
+        if last.as_ref() != Some(&mice) {
+            listener.on_mice(mice.clone());
+            last = Some(mice);
+        }
     }
 }
 

@@ -28,9 +28,11 @@ enum DeviceID: String, CaseIterable, Identifiable {
 @Observable
 final class AgentModel {
     private(set) var connection: ConnectionState = .connecting
-    private(set) var mice = Mice(master: nil, anywhere: nil)
+    private(set) var mice = AgentModel.noMice
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
+
+    private static let noMice = Mice(master: nil, anywhere: nil)
 
     @ObservationIgnored private var bridge: Bridge?
 
@@ -42,6 +44,11 @@ final class AgentModel {
         } catch {
             connection = .failed(message: error.localizedDescription)
         }
+    }
+
+    /// The last camera scan found the Brio.
+    var isBrioConnected: Bool {
+        if case .some(.some) = brio { true } else { false }
     }
 
     func mouse(_ id: DeviceID) -> Mouse? {
@@ -56,7 +63,7 @@ final class AgentModel {
         connection = state
         // What the agent last reported says nothing once it's gone; the next
         // connection's first snapshot repopulates the mice.
-        if state != .connected { mice = Mice(master: nil, anywhere: nil) }
+        if state != .connected { mice = Self.noMice }
     }
     fileprivate func apply(_ mice: Mice) { self.mice = mice }
     fileprivate func apply(_ brio: Brio?) { self.brio = .some(brio) }
