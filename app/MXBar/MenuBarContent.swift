@@ -5,6 +5,7 @@ import SwiftUI
 /// Devices that aren't connected are left out.
 struct MenuBarContent: View {
     @Environment(AgentModel.self) private var model
+    @Environment(LoginItems.self) private var loginItems
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +14,9 @@ struct MenuBarContent: View {
         VStack(alignment: .leading, spacing: 10) {
             if !model.connection.isConnected {
                 AgentNotice(state: model.connection)
+            }
+            if loginItems.needsApproval {
+                ApprovalNotice()
             }
             if !connectedMice.isEmpty {
                 VStack(spacing: 2) {
@@ -84,6 +88,28 @@ private struct AgentNotice: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 10)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// macOS is waiting for the user to allow MXBar's login items.
+private struct ApprovalNotice: View {
+    @Environment(LoginItems.self) private var loginItems
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("MXBar needs to be allowed in Login Items")
+                Text("Until then the mice keep their default buttons after you log in.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Open Login Items") { loginItems.openLoginItemsSettings() }
+                    .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 10)
     }
 }
 

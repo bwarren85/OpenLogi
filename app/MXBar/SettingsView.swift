@@ -5,10 +5,28 @@ import SwiftUI
 /// MXBar's settings window.
 struct SettingsView: View {
     @Environment(FloatingPreview.self) private var floating
+    @Environment(LoginItems.self) private var loginItems
 
     var body: some View {
         @Bindable var floating = floating
         Form {
+            Section {
+                Toggle("Open MXBar at login", isOn: Binding {
+                    loginItems.opensAtLogin
+                } set: { loginItems.setOpensAtLogin($0) })
+                .disabled(!loginItems.isInstalled)
+                if loginItems.needsApproval {
+                    LabeledContent("macOS needs you to allow MXBar") {
+                        Button("Open Login Items") { loginItems.openLoginItemsSettings() }
+                    }
+                }
+            } header: {
+                Text("General")
+            } footer: {
+                Text(loginFooter)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 LabeledContent("Show or hide") {
                     ShortcutRecorder()
@@ -25,6 +43,18 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension SettingsView {
+    private var loginFooter: String {
+        if !loginItems.isInstalled {
+            return "Only the copy of MXBar in Applications opens at login."
+        }
+        if let problem = loginItems.problem {
+            return problem
+        }
+        return "MXBar opens in the menu bar. Your mouse buttons work from login either way."
     }
 }
 
