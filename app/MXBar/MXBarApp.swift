@@ -4,11 +4,15 @@ import SwiftUI
 struct MXBarApp: App {
     @State private var model: AgentModel
     @State private var floating: FloatingPreview
+    @State private var loginItems: LoginItems
 
     init() {
         let model = AgentModel()
         _model = State(initialValue: model)
         _floating = State(initialValue: FloatingPreview(preview: model.preview))
+        let loginItems = LoginItems()
+        loginItems.setUp()
+        _loginItems = State(initialValue: loginItems)
     }
 
     var body: some Scene {
@@ -34,12 +38,14 @@ struct MXBarApp: App {
             MenuBarContent()
                 .environment(model)
                 .environment(floating)
+                .environment(loginItems)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
                 .environment(floating)
+                .environment(loginItems)
         }
     }
 }
