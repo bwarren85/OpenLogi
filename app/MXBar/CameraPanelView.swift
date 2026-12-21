@@ -294,10 +294,11 @@ private struct ProfileCard: View {
 
 private struct FramingCard: View {
     @Environment(CameraModel.self) private var camera
+    @Environment(CameraPreview.self) private var preview
     let panel: CameraPanel
 
     var body: some View {
-        SettingsCard(title: "Framing", systemImage: "viewfinder") {
+        SettingsCard(title: "Framing", systemImage: "viewfinder", note: note) {
             SettingRow(title: "Field of view") {
                 FovPicker(camera: camera, panel: panel)
                     .fixedSize()
@@ -306,6 +307,14 @@ private struct FramingCard: View {
             ControlRow(panel: panel, control: .pan)
             ControlRow(panel: panel, control: .tilt)
         }
+    }
+
+    /// The camera crops its sensor for 78° and 65° and can't keep that
+    /// smooth at 4K (docs/brio-xu.md), so say so while both are chosen.
+    private var note: String? {
+        guard let fov = panel.fov, fov != .wide,
+              let mode = preview.activeMode, mode.width >= 3840 else { return nil }
+        return "At 4K the camera can't keep \(fov.label) smooth, so the picture may stutter. Use 1440p or lower for a narrower view."
     }
 }
 
