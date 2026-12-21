@@ -17,7 +17,7 @@ struct MXBarApp: App {
                 .environment(model)
                 .environment(floating)
         }
-        .defaultSize(width: 1100, height: 760)
+        .defaultSize(width: 1280, height: 820)
         .commands {
             CommandGroup(before: .sidebar) {
                 ForEach(Array(DeviceID.allCases.enumerated()), id: \.element) { index, id in

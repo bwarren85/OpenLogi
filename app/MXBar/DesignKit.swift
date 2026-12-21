@@ -432,7 +432,6 @@ struct ProblemBanner: View {
                 .foregroundStyle(.yellow)
                 .frame(width: 20)
             Text(message)
-                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button("Dismiss", action: dismiss)
                 .controlSize(.small)

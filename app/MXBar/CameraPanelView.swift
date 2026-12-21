@@ -1,54 +1,70 @@
 import SwiftUI
 
-/// The MX Brio's page: the live preview leads, with profiles and field of view
-/// beside it for the minute before a call, then exposure, colour and focus.
+/// The MX Brio's page. The preview stays put while the controls scroll, so
+/// every change can be seen as it's made: side by side in a wide window,
+/// preview on top in a narrow one.
 struct CameraPanelView: View {
     @Environment(CameraModel.self) private var camera
 
-    /// Below this page width the columns stack into one.
+    /// Below this page width the controls go under the preview.
     private static let wideWidth: CGFloat = 820
+    /// The controls column's width in the side-by-side layout.
+    private static let controlsWidth: CGFloat = 380
 
     @State private var width: CGFloat = 0
 
     var body: some View {
-        DevicePage {
-            DeviceHeader(id: .brio, isPresent: true, status: "Connected over USB")
-            if let problem = camera.problem {
-                ProblemBanner(message: problem, dismiss: camera.dismissProblem)
-            }
+        Group {
             if width >= Self.wideWidth {
                 HStack(alignment: .top, spacing: 16) {
-                    PreviewCard()
-                    VStack(spacing: 16) { quickColumn }
-                        .frame(width: 320)
-                }
-                if let panel = camera.panel {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) {
-                            ExposureCard(panel: panel)
-                            FocusCard(panel: panel)
-                        }
-                        ColourCard(panel: panel)
+                    stage(maxPreviewHeight: nil)
+                        .padding([.leading, .vertical], 24)
+                    ScrollView {
+                        VStack(spacing: 16) { controls }
+                            .padding([.trailing, .vertical], 24)
                     }
+                    .frame(width: Self.controlsWidth + 24)
+                    .frame(minHeight: 0, maxHeight: .infinity)
                 }
             } else {
-                PreviewCard()
-                quickColumn
-                if let panel = camera.panel {
-                    ExposureCard(panel: panel)
-                    ColourCard(panel: panel)
-                    FocusCard(panel: panel)
+                VStack(spacing: 0) {
+                    stage(maxPreviewHeight: 280)
+                        .padding([.horizontal, .top], 24)
+                        .padding(.bottom, 12)
+                    Divider()
+                    ScrollView {
+                        VStack(spacing: 16) { controls }
+                            .padding(24)
+                    }
+                    .frame(minHeight: 0, maxHeight: .infinity)
                 }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .toolbar(removing: .title)
     }
 
-    /// What to set before a call: the profile and the framing.
-    @ViewBuilder private var quickColumn: some View {
+    /// The part that doesn't scroll: header, any problem, and the preview.
+    private func stage(maxPreviewHeight: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            DeviceHeader(id: .brio, isPresent: true, status: "Connected over USB")
+            if let problem = camera.problem {
+                ProblemBanner(message: problem, dismiss: camera.dismissProblem)
+            }
+            PreviewCard(maxPreviewHeight: maxPreviewHeight)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Profile and framing first, for the minute before a call, then the
+    /// picture's exposure, colour and focus.
+    @ViewBuilder private var controls: some View {
         if let panel = camera.panel {
             ProfileCard(panel: panel)
             FramingCard(panel: panel)
+            ExposureCard(panel: panel)
+            ColourCard(panel: panel)
+            FocusCard(panel: panel)
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -66,6 +82,8 @@ private struct PreviewCard: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
     @Environment(FloatingPreview.self) private var floating
+    /// The tallest the video may be; `nil` lets it fill the column's width.
+    let maxPreviewHeight: CGFloat?
 
     var body: some View {
         @Bindable var preview = preview
@@ -73,6 +91,8 @@ private struct PreviewCard: View {
             LivePreview()
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 8, style: .continuous))
+                .frame(maxHeight: maxPreviewHeight)
+                .frame(maxWidth: .infinity)
             HStack(spacing: 8) {
                 Picker("Resolution", selection: sizeSelection) {
                     ForEach(sizes, id: \.self) { size in
@@ -124,7 +144,6 @@ private struct PreviewCard: View {
             }
             .font(.callout)
             .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 10)
