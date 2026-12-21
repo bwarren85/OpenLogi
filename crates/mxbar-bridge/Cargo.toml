@@ -11,12 +11,12 @@ description = "UniFFI bridge between the MXBar SwiftUI app and the OpenLogi agen
 crate-type = ["staticlib", "lib"]
 
 [features]
-# Builds the `uniffi-bindgen` helper that generates the Swift bindings.
+# Builds the `uniffi-bindgen-swift` helper that generates the Swift bindings.
 bindgen = ["uniffi/cli"]
 
 [[bin]]
-name = "uniffi-bindgen"
-path = "src/bin/uniffi-bindgen.rs"
+name = "uniffi-bindgen-swift"
+path = "src/bin/uniffi-bindgen-swift.rs"
 required-features = ["bindgen"]
 
 [dependencies]
