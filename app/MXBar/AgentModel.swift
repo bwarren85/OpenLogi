@@ -33,7 +33,17 @@ final class AgentModel {
     private(set) var brio: Brio??
     /// The device page the main window shows, or `nil` for the home page.
     /// The menu bar panel sets it too.
-    var selection: DeviceID?
+    var selection: DeviceID? = AgentModel.launchPage
+
+    /// Debug builds open on the page `MXBAR_OPEN` names (`master`, `anywhere`
+    /// or `brio`), so a page can be checked without clicking into it.
+    private static var launchPage: DeviceID? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["MXBAR_OPEN"].flatMap(DeviceID.init(rawValue:))
+        #else
+        nil
+        #endif
+    }
 
     /// The Brio's camera panel; `nil` only if the bridge couldn't start.
     let camera: CameraModel?
