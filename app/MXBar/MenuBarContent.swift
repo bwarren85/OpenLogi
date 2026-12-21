@@ -64,7 +64,7 @@ struct MenuBarContent: View {
     private func open(_ device: DeviceID?) {
         if let device { model.selection = device }
         dismiss()
-        openWindow(id: "main")
+        openWindow(id: MXBarApp.mainWindowID)
         NSApplication.shared.activate()
     }
 }
