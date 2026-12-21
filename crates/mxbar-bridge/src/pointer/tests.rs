@@ -144,6 +144,7 @@ fn a_permanent_ratchet_reads_as_smartshift_off_with_the_default_threshold() {
     ));
     assert!(setting.ratchet && !setting.smart);
     assert_eq!(setting.threshold, 16);
+    assert_eq!(setting.threshold_default, 16);
     assert_eq!(setting.torque, None);
 }
 

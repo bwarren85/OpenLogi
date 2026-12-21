@@ -65,6 +65,8 @@ pub struct SmartShiftSetting {
     pub threshold: u8,
     pub threshold_min: u8,
     pub threshold_max: u8,
+    /// The threshold OpenLogi uses when none is saved, for a reset.
+    pub threshold_default: u8,
     /// The ratchet's force in percent, when the wheel's force can be tuned.
     pub torque: Option<u8>,
 }
@@ -249,6 +251,7 @@ fn smartshift_setting(status: SmartShiftStatus) -> SmartShiftSetting {
         threshold: u8::from(threshold).clamp(min, THRESHOLD_MAX),
         threshold_min: min,
         threshold_max: THRESHOLD_MAX,
+        threshold_default: u8::from(SMARTSHIFT_AUTO_DISENGAGE_DEFAULT),
         torque: status.tunable_torque.map(u8::from),
     }
 }
