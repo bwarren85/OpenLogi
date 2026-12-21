@@ -50,13 +50,25 @@ if pgrep -xq MXBar; then
     done
 fi
 
+# Stop the agent, however it was started: after a permission grant it
+# relaunches itself outside launchd, and launchd can't replace that copy.
+AGENT_EXE="MXBar Agent.app/Contents/MacOS/openlogi-agent"
+if pgrep -fq "$AGENT_EXE"; then
+    echo "Stopping MXBar Agent…"
+    pkill -f "$AGENT_EXE" || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -fq "$AGENT_EXE" || break
+        sleep 0.5
+    done
+fi
+
 echo "Installing to ${DEST}…"
 rm -rf "$DEST"
 ditto "$BUILT" "$DEST"
 
-# A running agent still has the old binary open: restart it on the new one.
-# (Before the first launch it isn't registered yet, and this does nothing.)
-launchctl kickstart -k "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
+# Start the new agent. (Before the first launch it isn't registered yet; MXBar
+# registers it when it opens, and that starts it.)
+launchctl kickstart "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
 
 open "$DEST"
 
