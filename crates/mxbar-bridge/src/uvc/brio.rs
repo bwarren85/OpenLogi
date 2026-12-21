@@ -53,6 +53,10 @@ pub enum OpenError {
     Refused,
     #[error("the MX Brio's descriptor lists no VideoControl interface")]
     NoVideoControl,
+    #[error("this camera has no MX Brio field-of-view control")]
+    NoFieldOfView,
+    #[error("the MX Brio refused the field-of-view value {0}")]
+    FieldOfViewRefused(u8),
     #[error("IOKit call {0} failed")]
     Io(&'static str),
     #[error("the MX Brio stopped answering; unplug it and plug it back in, then try again")]
@@ -80,15 +84,7 @@ impl Brio {
         if in_use() {
             return Err(OpenError::InUse);
         }
-        let (service, name) = find()?;
-        let device = UsbInterface::new(&service)
-            .ok_or(OpenError::Refused)?
-            .open()
-            .ok_or(OpenError::Refused)?;
-        let topology = (0..device.configuration_count().unwrap_or(1))
-            .filter_map(|index| device.configuration_descriptor(index))
-            .find_map(descriptor::parse)
-            .ok_or(OpenError::NoVideoControl)?;
+        let (device, name, topology) = connect(UsbInterface::open)?;
         Ok(Self {
             device,
             name,
@@ -300,6 +296,106 @@ impl Brio {
     fn index(&self, entity: u8) -> u16 {
         (u16::from(entity) << 8) | u16::from(self.topology.interface)
     }
+}
+
+/// The MX Brio's field-of-view setting, found in Phase 2a: one byte on
+/// extension unit 10, selector 5 (`docs/brio-xu.md`).
+const FOV_UNIT: u8 = 10;
+const FOV_UNIT_GUID: &str = "49e40215-f434-47fe-b158-0e885023e51b";
+const FOV_SELECTOR: u8 = 5;
+
+/// The one vendor control MXBar writes in normal use: the field of view.
+///
+/// Opened shared, never seized, so it works while another app is capturing
+/// from the camera and doesn't interrupt that stream. It reaches no other
+/// control, so none of the controls that hang the firmware can be touched
+/// through it.
+pub struct FieldOfView {
+    device: OpenDevice,
+    index: u16,
+}
+
+impl FieldOfView {
+    /// Open the connected MX Brio's field-of-view control.
+    ///
+    /// # Errors
+    /// [`OpenError::NoFieldOfView`] when unit 10 isn't the expected vendor
+    /// unit, otherwise as [`Brio::open`] minus [`OpenError::InUse`].
+    pub fn open() -> Result<Self, OpenError> {
+        let (device, _, topology) = connect(UsbInterface::open_shared)?;
+        let unit = topology
+            .entities
+            .iter()
+            .find(|entity| entity.id == FOV_UNIT)
+            .ok_or(OpenError::NoFieldOfView)?;
+        match &unit.kind {
+            EntityKind::Extension { guid, .. } if guid.to_string() == FOV_UNIT_GUID => {}
+            _ => return Err(OpenError::NoFieldOfView),
+        }
+        Ok(Self {
+            device,
+            index: (u16::from(FOV_UNIT) << 8) | u16::from(topology.interface),
+        })
+    }
+
+    /// The current setting: `0`, `1` or `2` for 90°, 78° or 65°.
+    ///
+    /// # Errors
+    /// [`OpenError::NoFieldOfView`] if the camera refuses the read,
+    /// [`OpenError::Lost`] if it doesn't answer.
+    pub fn get(&self) -> Result<u8, OpenError> {
+        let mut value = [0u8; 1];
+        match self.device.control_request(
+            REQUEST_GET,
+            Request::GetCur as u8,
+            u16::from(FOV_SELECTOR) << 8,
+            self.index,
+            &mut value,
+        ) {
+            Ok(1) => Ok(value[0]),
+            Ok(_) | Err(TransferError::Refused) => Err(OpenError::NoFieldOfView),
+            Err(TransferError::Failed) => Err(OpenError::Lost),
+        }
+    }
+
+    /// Write `value` (`0`, `1` or `2`) and read it back.
+    ///
+    /// # Errors
+    /// [`OpenError::FieldOfViewRefused`] if the camera rejects or doesn't
+    /// keep the value, [`OpenError::Lost`] if it doesn't answer.
+    pub fn set(&self, value: u8) -> Result<(), OpenError> {
+        let mut data = [value];
+        match self.device.control_request(
+            REQUEST_SET,
+            Request::SetCur as u8,
+            u16::from(FOV_SELECTOR) << 8,
+            self.index,
+            &mut data,
+        ) {
+            Ok(_) => {}
+            Err(TransferError::Refused) => return Err(OpenError::FieldOfViewRefused(value)),
+            Err(TransferError::Failed) => return Err(OpenError::Lost),
+        }
+        if self.get()? == value {
+            Ok(())
+        } else {
+            Err(OpenError::FieldOfViewRefused(value))
+        }
+    }
+}
+
+/// Find the Brio, open it with `open`, and resolve its VideoControl topology.
+fn connect(
+    open: fn(UsbInterface) -> Option<OpenDevice>,
+) -> Result<(OpenDevice, String, VideoControl), OpenError> {
+    let (service, name) = find()?;
+    let device =
+        open(UsbInterface::new(&service).ok_or(OpenError::Refused)?).ok_or(OpenError::Refused)?;
+    let topology = (0..device.configuration_count().unwrap_or(1))
+        .filter_map(|index| device.configuration_descriptor(index))
+        .find_map(descriptor::parse)
+        .ok_or(OpenError::NoVideoControl)?;
+    Ok((device, name, topology))
 }
 
 /// The name used in snapshots for an entity kind.

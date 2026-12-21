@@ -1,5 +1,6 @@
 //! Direct UVC access to the MX Brio, for the vendor controls (HDR, field of
-//! view) that `openlogi-camera` doesn't expose. Used by the `brio-xu` tool.
+//! view) that `openlogi-camera` doesn't expose: the `brio-xu` tool reaches
+//! every control, the app only the field of view ([`FieldOfView`]).
 
 pub mod descriptor;
 pub mod snapshot;
@@ -10,4 +11,4 @@ mod brio;
 mod iokit;
 
 #[cfg(target_os = "macos")]
-pub use brio::{Brio, OpenError, Request, kind_name};
+pub use brio::{Brio, FieldOfView, OpenError, Request, kind_name};
