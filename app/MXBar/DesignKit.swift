@@ -273,7 +273,7 @@ struct PendingWrite {
     }
 }
 
-/// The top of a device's page: its tile, name, state and battery.
+/// The top of a device's page: its render (or tile), name, state and battery.
 struct DeviceHeader: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
@@ -308,16 +308,26 @@ struct DeviceHeader: View {
     /// while the device isn't connected.
     @ViewBuilder private var picture: some View {
         if let image = model.images?[id] {
-            Image(nsImage: image)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
+            DeviceRender(image: image)
                 .frame(maxWidth: id == .brio ? 132 : 64, maxHeight: 64)
                 .opacity(isPresent ? 1 : 0.6)
-                .accessibilityHidden(true)
         } else {
             DeviceTile(id: id, size: 52, isPresent: isPresent)
         }
+    }
+}
+
+/// A device's Logitech render, scaled to fit. Decorative: the name beside it
+/// carries the meaning.
+struct DeviceRender: View {
+    let image: NSImage
+
+    var body: some View {
+        Image(nsImage: image)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .accessibilityHidden(true)
     }
 }
 

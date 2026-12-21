@@ -186,6 +186,9 @@ extension MouseControl {
 }
 
 extension Direction {
+    /// The directions in the order the callouts and inspector list them.
+    static let listed: [Direction] = [.click, .up, .down, .left, .right]
+
     var label: String {
         switch self {
         case .up: "Swipe up"
