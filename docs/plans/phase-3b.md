@@ -1,0 +1,31 @@
+# Phase 3b: UI pass
+
+Saved to `docs/plans/phase-3b.md` before any code. App only (SwiftUI): no bridge or upstream changes. Native controls stay; what changes is the page around them.
+
+## 1. Groundwork (Impeccable)
+- Write `PRODUCT.md` with Impeccable's init: who MXBar is for (you, at a desk, glancing at it), what it shouldn't be (Options+'s clutter, branding), and the mode: Operate, so it stays precise rather than decorative.
+- Critique every screen as it is now, from screenshots: menu bar menu, both mouse pages, the camera page, the floating preview, Settings, and the empty and asleep states. You see the findings before anything changes.
+- Propose a direction in a few lines (type, spacing, how cards and accents are used, how each device is drawn) and get your OK. That becomes `DESIGN.md`.
+
+## 2. Build
+- **Device header:** a large symbol or simple drawing, the name, a connection pill (Bolt, Bluetooth, USB), and a battery gauge. It replaces the Status rows on every device page.
+- **Mouse pages:** settings grouped into cards (Pointer, Haptic panel, Scroll wheel, Horizontal scrolling), with a short line saying what each does, values shown as you'd say them (1000 DPI, 3 turns/s), and DPI presets as chips.
+- **Camera page:** the preview leads, large and framed. Profiles become chips, with FOV next to them, and the image controls sit in compact cards beside it.
+- **Sidebar:** each device shows its battery or live state at a glance.
+- **Menu bar:** a small panel rather than a text menu: both mice with battery gauges, the Brio with its profile switcher, and preview and window buttons.
+- **States:** designed empty, asleep, agent-missing and error states in place of plain text rows.
+- Light and dark mode, a check at the smallest window size, and accessibility labels kept.
+
+## 3. Check
+- Impeccable's polish and audit pass on the finished screens. Screenshots are compared against the critique, and you review each screen.
+- Code-simplifier, the Xcode builds, and the review checkpoint.
+
+## Commits
+One per screen or shared piece: `docs: plan Phase 3b`, then for example `feat(app): add the device header`, `feat(app): restyle the mouse pages`, and so on.
+
+## Limits
+- SF Symbols, or drawings made in SwiftUI. No Logitech images and no photos.
+- Phase 4's mouse layouts (clickable button maps) stay in Phase 4, built in this style.
+
+## Decisions (21 Dec 2026, approved with "Start the plan")
+- Screenshots for the critique are taken with `screencapture` where macOS allows it; otherwise the user grants Screen Recording or sends them.
