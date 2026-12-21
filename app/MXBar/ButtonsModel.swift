@@ -1,0 +1,220 @@
+import AppKit
+import Foundation
+import Observation
+
+/// One mouse's button mappings, its render, and the app profile being edited.
+///
+/// Like `PointerModel`, bridge calls wait on the agent, so they run on one
+/// serial queue in the order they were made.
+@MainActor
+@Observable
+final class ButtonsModel {
+    let mouse: MouseId
+    /// `nil` until the first read finishes.
+    private(set) var panel: BindingsPanel?
+    private(set) var art: MouseArt?
+    /// No render could be fetched or found in the cache.
+    private(set) var artUnavailable = false
+    private(set) var catalog: [ActionChoice] = []
+    /// The last failure, shown until the next change succeeds or is dismissed.
+    private(set) var problem: String?
+    private(set) var isWorking = false
+    /// The app profile shown, by bundle id; `nil` for all apps.
+    private(set) var app: String?
+    /// Apps added here that have no override yet. A profile only exists in
+    /// the config once it overrides something, so these live here until then.
+    private(set) var addedApps: [String] = []
+
+    @ObservationIgnored private let bridge: Bridge
+    @ObservationIgnored private let queue: DispatchQueue
+    @ObservationIgnored private var calls = 0
+    @ObservationIgnored private var loadingArt = false
+
+    init(bridge: Bridge, mouse: MouseId) {
+        self.bridge = bridge
+        self.mouse = mouse
+        queue = DispatchQueue(label: "mxbar.buttons.\(mouse)", qos: .userInitiated)
+    }
+
+    /// Every app with a profile, saved or just added, in a stable order.
+    var apps: [String] {
+        let saved = panel?.apps ?? []
+        return saved + addedApps.filter { !saved.contains($0) }
+    }
+
+    func refresh() {
+        if catalog.isEmpty { catalog = bridge.actionCatalog() }
+        loadArt()
+        let app = app
+        run(isWrite: false) { try $0.bindingsPanel(mouse: $1, app: app) }
+    }
+
+    func dismissProblem() { problem = nil }
+
+    func show(app: String?) {
+        guard app != self.app else { return }
+        self.app = app
+        refresh()
+    }
+
+    /// Start a profile for the app at `url`, or show it if it has one.
+    func addApp(at url: URL) {
+        guard let id = Bundle(url: url)?.bundleIdentifier else {
+            problem = "That app has no bundle identifier, so it can't have its own buttons."
+            return
+        }
+        if !apps.contains(id) { addedApps.append(id) }
+        show(app: id)
+    }
+
+    func removeApp(_ id: String) {
+        addedApps.removeAll { $0 == id }
+        if app == id { app = nil }
+        let app = app
+        run { bridge, mouse in
+            _ = try bridge.removeAppProfile(mouse: mouse, app: id)
+            return try bridge.bindingsPanel(mouse: mouse, app: app)
+        }
+    }
+
+    func set(_ control: MouseControl, _ slot: BindingSlot, to action: ActionChoice) {
+        let app = app
+        run { try $0.setBindingAction(mouse: $1, app: app, control: control, slot: slot, action: action.id) }
+    }
+
+    func setGestures(_ control: MouseControl, on: Bool) {
+        let app = app
+        run { bridge, mouse in
+            _ = try bridge.setGestureMode(mouse: mouse, control: control, on: on)
+            return try bridge.bindingsPanel(mouse: mouse, app: app)
+        }
+    }
+
+    func reset(_ control: MouseControl) {
+        let app = app
+        run { try $0.resetControl(mouse: $1, app: app, control: control) }
+    }
+
+    /// The action a recorded shortcut runs, if the agent can send it.
+    func shortcut(_ keys: String) -> ActionChoice? {
+        bridge.shortcutAction(keys: keys)
+    }
+
+    private func loadArt() {
+        guard art == nil, !loadingArt else { return }
+        loadingArt = true
+        let bridge = bridge
+        let mouse = mouse
+        let cache = Self.artCache.path
+        queue.async {
+            let result = Result { try bridge.mouseArt(mouse: mouse, cacheDir: cache) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.loadingArt = false
+                    switch result {
+                    case .success(let art):
+                        self.art = art
+                        self.artUnavailable = false
+                    case .failure:
+                        self.artUnavailable = true
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where fetched renders are kept: MXBar's own cache, never the repo.
+    private static var artCache: URL {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return caches
+            .appending(path: Bundle.main.bundleIdentifier ?? "MXBar")
+            .appending(path: "device-art")
+    }
+
+    private func run(
+        isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> BindingsPanel
+    ) {
+        calls += 1
+        isWorking = true
+        let bridge = bridge
+        let mouse = mouse
+        queue.async {
+            let result = Result { try call(bridge, mouse) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.finish(result, isWrite: isWrite) }
+            }
+        }
+    }
+
+    private func finish(_ result: Result<BindingsPanel, Error>, isWrite: Bool) {
+        calls -= 1
+        isWorking = calls > 0
+        switch result {
+        case .success(let panel):
+            // A reply for a profile no longer shown is stale.
+            guard panel.app == app else { return }
+            self.panel = panel
+            problem = nil
+        case .failure(let error):
+            problem = (error as? BindingError)?.message ?? error.localizedDescription
+            if isWrite, calls == 0 { refresh() }
+        }
+    }
+}
+
+extension BindingError {
+    /// What to tell the user. (The generated `errorDescription` prints the
+    /// raw case.)
+    var message: String {
+        switch self {
+        case .NotFound: "The agent doesn't list this mouse."
+        case .NoIdentity: "The mouse hasn't reported an identity to save its buttons under yet."
+        case .UnknownAction: "That action isn't available."
+        case .OnlyTapInApps: "App profiles hold one action per button, so holds and gestures stay in All Apps."
+        case .NoSuchSlot: "This button can't do that."
+        case .Config(let message): "Couldn't save the button setting: \(message)"
+        }
+    }
+}
+
+extension MouseControl {
+    var label: String {
+        switch self {
+        case .left: "Left button"
+        case .right: "Right button"
+        case .middle: "Middle button"
+        case .back: "Back"
+        case .forward: "Forward"
+        case .modeShift: "Button behind the wheel"
+        case .thumbWheel: "Thumb wheel"
+        case .gestureButton: "Gesture button"
+        case .hapticPanel: "Haptic panel"
+        }
+    }
+}
+
+extension Direction {
+    var label: String {
+        switch self {
+        case .up: "Swipe up"
+        case .down: "Swipe down"
+        case .left: "Swipe left"
+        case .right: "Swipe right"
+        case .click: "Press"
+        }
+    }
+}
+
+/// An app's name and icon, from its bundle id.
+@MainActor
+enum AppInfo {
+    static func name(_ id: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    static func icon(_ id: String) -> NSImage? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+}

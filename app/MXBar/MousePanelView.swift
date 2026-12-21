@@ -1,76 +1,97 @@
 import SwiftUI
 
-/// A mouse's page: a header with its state, then pointer, haptic and
-/// scroll-wheel cards, in two columns when the window is wide enough.
+/// A mouse's page, laid out like the camera page: the mouse and what each
+/// button does stay in view on the left while the pointer, haptic and
+/// scrolling cards scroll on the right. Narrow, everything stacks.
 struct MousePanelView: View {
     @Environment(AgentModel.self) private var model
     @Environment(PointerModel.self) private var pointer
+    @Environment(ButtonsModel.self) private var buttons
     let id: DeviceID
 
-    /// Below this page width the two columns stack into one.
-    private static let twoColumnWidth: CGFloat = 820
+    /// Below this page width the settings go under the buttons.
+    private static let wideWidth: CGFloat = 900
+    /// The settings column's width in the side-by-side layout.
+    private static let settingsWidth: CGFloat = 380
 
     @State private var width: CGFloat = 0
 
     var body: some View {
+        Group {
+            if width >= Self.wideWidth {
+                HStack(spacing: 0) {
+                    stage
+                        .padding([.leading, .vertical], 24)
+                        .padding(.trailing, 8)
+                    ScrollView {
+                        VStack(spacing: 16) { settings }
+                            .padding(24)
+                    }
+                    .frame(width: Self.settingsWidth + 48)
+                    .frame(minHeight: 0, maxHeight: .infinity)
+                }
+            } else {
+                DevicePage {
+                    stage
+                    settings
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onAppear { buttons.refresh() }
+        .navigationTitle(id.displayName)
+        .toolbar(removing: .title)
+    }
+
+    /// The header, any notices, and the buttons on the mouse.
+    private var stage: some View {
         let mouse = model.mouse(id)
-        DevicePage {
+        return VStack(alignment: .leading, spacing: 16) {
             MouseHeader(id: id, mouse: mouse)
             if let problem = pointer.problem {
                 ProblemBanner(message: problem, dismiss: pointer.dismissProblem)
+            }
+            if let problem = buttons.problem {
+                ProblemBanner(message: problem, dismiss: buttons.dismissProblem)
             }
             if let mouse, !mouse.online {
                 NoticeCard(title: "Asleep or out of range",
                            message: "Move the mouse to wake it. Until then, settings stored on the mouse can't change.",
                            systemImage: "moon.zzz.fill")
             }
-            if let panel = pointer.panel {
-                if width >= Self.twoColumnWidth {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { mouseColumn(panel) }
-                        VStack(spacing: 16) { wheelColumn(panel) }
-                    }
-                } else {
-                    mouseColumn(panel)
-                    wheelColumn(panel)
-                }
-            } else if pointer.isWorking {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Reading the mouse…").foregroundStyle(.secondary)
-                }
-                .padding(.leading, 4)
+            AppProfileBar()
+            if let panel = buttons.panel {
+                ButtonMap(panel: panel)
+            } else if buttons.isWorking {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .navigationTitle(id.displayName)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Scrolling goes with the wheel when the haptic panel's card already
-    /// fills the first column (MX Master 4), so the columns come out even.
-    private func scrollingBesideWheel(_ panel: PointerPanel) -> Bool {
-        panel.force != nil
+    /// The pointer, haptic and scrolling cards.
+    @ViewBuilder private var settings: some View {
+        if let panel = pointer.panel {
+            cards(panel)
+        } else if pointer.isWorking {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the mouse…").foregroundStyle(.secondary)
+            }
+            .padding(.leading, 4)
+        }
     }
 
-    /// How the pointer moves, and the haptic panel.
-    @ViewBuilder private func mouseColumn(_ panel: PointerPanel) -> some View {
+    /// The settings cards, in one column.
+    @ViewBuilder private func cards(_ panel: PointerPanel) -> some View {
         PointerCard(panel: panel)
         if let force = panel.force {
             HapticCard(force: force, online: panel.online)
         }
-        if !scrollingBesideWheel(panel) {
-            ScrollingCard(panel: panel)
-        }
-    }
-
-    /// The scroll wheel.
-    @ViewBuilder private func wheelColumn(_ panel: PointerPanel) -> some View {
         if let smartshift = panel.smartshift {
             WheelCard(setting: smartshift, online: panel.online)
         }
-        if scrollingBesideWheel(panel) {
-            ScrollingCard(panel: panel)
-        }
+        ScrollingCard(panel: panel)
         if let hold = panel.wheelHold {
             HorizontalScrollCard(hold: hold)
         }
