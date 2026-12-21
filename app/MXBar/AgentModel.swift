@@ -1,33 +1,6 @@
 import Foundation
 import Observation
 
-/// The three devices MXBar supports, in sidebar order.
-enum DeviceID: String, CaseIterable, Identifiable {
-    case master, anywhere, brio
-
-    var id: Self { self }
-
-    /// The devices the app shows, in order. The MX Anywhere 3S is left out
-    /// until it's needed on a work MacBook (2027): its support is all still
-    /// here, so adding `.anywhere` back is the whole change.
-    static let shown: [DeviceID] = [.master, .brio]
-
-    var displayName: String {
-        switch self {
-        case .master: "MX Master 4"
-        case .anywhere: "MX Anywhere 3S"
-        case .brio: "MX Brio"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .master, .anywhere: "computermouse"
-        case .brio: "web.camera"
-        }
-    }
-}
-
 /// App-wide state fed by the Rust bridge. Owned by `MXBarApp`.
 @MainActor
 @Observable
@@ -133,6 +106,26 @@ final class AgentModel {
     }
 
     fileprivate func cameraReapplied() { camera?.refresh() }
+}
+
+extension AgentModel {
+    /// The Brio's selected profile for status lines, or "Connected" before its
+    /// panel has been read.
+    var brioProfileName: String {
+        camera?.panel?.activeProfileName ?? "Connected"
+    }
+
+    /// What the Brio is streaming to, or `nil` while it's idle. CoreMediaIO
+    /// counts MXBar's own preview too.
+    var brioLiveLabel: String? {
+        guard cameraLive.isStreaming else { return nil }
+        return preview.status == .running ? "Live" : "In use by another app"
+    }
+
+    /// The Brio's one-line status for the sidebar and menu bar panel.
+    var brioStatus: String {
+        [brioLiveLabel, brioProfileName].compactMap(\.self).joined(separator: " · ")
+    }
 }
 
 /// Receives the bridge's callbacks on its background threads and replays them

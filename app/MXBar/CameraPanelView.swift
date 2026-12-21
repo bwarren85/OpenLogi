@@ -682,18 +682,6 @@ private struct ControlSlider: View {
 
 // MARK: Labels
 
-extension Profile {
-    var displayName: String {
-        guard builtin else { return id }
-        switch id {
-        case "default": return "Default"
-        case "streaming": return "Streaming"
-        case "video_call": return "Video call"
-        default: return id
-        }
-    }
-}
-
 extension Fov {
     var label: String {
         switch self {
