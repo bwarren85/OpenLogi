@@ -34,3 +34,17 @@ Then code-simplifier, the broader checks, and the review checkpoint.
 ## Decisions (21 Dec 2026, approved with "Start the plan")
 - DPI presets are kept as quick buttons beside the slider, read from and saved to the device's config presets.
 - The MX Anywhere 3S is checked against the mock unless it's available; hardware testing is noted as pending if not.
+
+## Status (21 Dec 2026): done, awaiting review
+
+Verified on the MX Master 4 by the user: DPI and presets, haptic press force (the device's range is narrow, so the change is slight), wheel mode, SmartShift and its threshold and force, scroll direction, high-resolution and smooth scrolling. Every write is read back from the mouse.
+
+MX Anywhere 3S, against the mock agent with its recorded fixture: the panel reads DPI, SmartShift (with ratchet force) and wheel settings, and a DPI write reads back. The fixture predates upstream's `virtual_thumbwheel` capability, so the hold Back/Forward toggles stay hidden there; the setting saves, but showing and using it needs the real mouse.
+
+Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (43 tests) on `mxbar-bridge`; Xcode Debug and Release builds with no Swift warnings. The only upstream change remains the workspace `members` line.
+
+Deviations from the plan:
+- Sliders write when released rather than streaming values while dragging: each write goes to the mouse, is saved and read back.
+- The planned fake-agent tests became tests of the panel and write rules (what is shown, what is written, what is offered); the IPC round trips were checked against the real agent and the mock instead.
+
+Not yet tested: the asleep/wake behaviour, and the MX Anywhere 3S on Bluetooth (including hold Back/Forward + wheel).
