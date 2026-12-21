@@ -301,6 +301,8 @@ struct NoticeCard: View {
     let message: String
     let systemImage: String
     var tint: Color = .secondary
+    /// A button that fixes it, such as opening System Settings.
+    var action: (title: String, perform: () -> Void)?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -312,11 +314,15 @@ struct NoticeCard: View {
                 Text(message)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let action {
+                    Button(action.title, action: action.perform)
+                        .padding(.top, 6)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
