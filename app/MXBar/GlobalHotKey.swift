@@ -101,7 +101,6 @@ struct KeyCombo: Codable, Equatable, Sendable {
 /// which needs no Accessibility or Input Monitoring permission.
 @MainActor
 final class GlobalHotKey {
-    private let action: () -> Void
     private let id: UInt32
     private var reference: EventHotKeyRef?
 
@@ -112,7 +111,6 @@ final class GlobalHotKey {
     private static let signature: OSType = 0x4D58_4272
 
     init(action: @escaping () -> Void) {
-        self.action = action
         id = Self.nextID
         Self.nextID += 1
         Self.actions[id] = action

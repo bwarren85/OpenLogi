@@ -103,6 +103,10 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
         tearDown()
     }
 
+    func windowWillMove(_ notification: Notification) {
+        if sizeBeforeDrag == nil { sizeBeforeDrag = panel?.frame.size }
+    }
+
     func windowDidMove(_ notification: Notification) {
         guard snapsToCorners else { return }
         // Snap once the drag has settled, not on every step of it.
@@ -184,14 +188,10 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
         guard !NSEqualRects(target.integral, frame.integral) else { return }
         panel.setFrame(target, display: true, animate: true)
     }
-
-    func windowWillMove(_ notification: Notification) {
-        if sizeBeforeDrag == nil { sizeBeforeDrag = panel?.frame.size }
-    }
 }
 
-/// The panel's content: the preview filling it, with mirror, grid and close
-/// buttons on hover.
+/// The panel's content: the preview filling it, with mirror and grid buttons
+/// on hover.
 private struct FloatingPreviewContent: View {
     @Environment(CameraPreview.self) private var preview
     let controller: FloatingPreview

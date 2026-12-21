@@ -60,7 +60,7 @@ private struct GlobalShortcutHint: ViewModifier {
     let combo: KeyCombo?
 
     func body(content: Content) -> some View {
-        if let combo, let shortcut = combo.keyboardShortcut {
+        if let shortcut = combo?.keyboardShortcut {
             content.keyboardShortcut(shortcut)
         } else {
             content

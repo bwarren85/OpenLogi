@@ -16,7 +16,7 @@ enum CameraActivity {
         return isRunningSomewhere(uniqueID: uniqueID)
     }
 
-    nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
+    private nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
         guard let device = deviceID(forUID: uniqueID) else { return false }
         var running: UInt32 = 0
         return read(device, kCMIODevicePropertyDeviceIsRunningSomewhere, into: &running) && running != 0

@@ -5,7 +5,7 @@
 //! `reload_saved_config_with_verdict`, the same path upstream's GUI uses.
 //! Swift never reads or writes the file.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use openlogi_core::config::{Config, ConfigError, ConfigFile, ConfigRevision};
 use openlogi_ipc::{AgentClient, SavedConfig};
@@ -42,9 +42,8 @@ impl AgentLink {
         self.slot().clone()
     }
 
-    fn slot(&self) -> std::sync::MutexGuard<'_, Option<AgentClient>> {
-        // Only ever replaced whole, so a panic can't leave it half-written.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    fn slot(&self) -> MutexGuard<'_, Option<AgentClient>> {
+        crate::lock(&self.0)
     }
 }
 

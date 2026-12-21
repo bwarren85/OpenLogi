@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// MXBar's settings window.
@@ -32,7 +33,6 @@ private struct ShortcutRecorder: View {
     @Environment(FloatingPreview.self) private var floating
     @State private var recording = false
     @State private var monitor: Any?
-    @State private var refused = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -58,7 +58,7 @@ private struct ShortcutRecorder: View {
         recording = true
         floating.suspendShortcut()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 { // Esc
+            if Int(event.keyCode) == kVK_Escape {
                 stopRecording()
                 return nil
             }
