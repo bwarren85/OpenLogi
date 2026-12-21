@@ -4,9 +4,9 @@ Mode: Operate. Audience and job: see PRODUCT.md. Scope: Phase 3b UI pass, all tw
 
 ## Direction contract
 
-THESIS: Device-first and glanceable. Every surface leads with the device's live state (what it is, how it's connected, how charged, what the camera is set to), and settings follow in cards sized to their content. Refuses the stock full-width grouped Form where the device is a sidebar footnote.
+THESIS: Device-first and glanceable. Every surface leads with the device's live state (what it is, how it's connected, how charged, what the camera is set to), and settings follow in cards sized to their content. Refuses the stock full-width grouped Form where the device is a footnote.
 
-OWN-WORLD: System materials and SF Pro only; numerals monospaced. Each device is a rounded tile with its SF Symbol, the only ornament. Cards: continuous 12-pt corners on a quaternary fill, no shadows, no borders. Colour carries state only: battery level (green, amber, red), live camera (red dot), problems (yellow). The system accent drives controls and the selected profile.
+OWN-WORLD: System materials and SF Pro only; numerals monospaced. Each device is shown by Logitech's render of it, fetched locally at runtime; the SF Symbol tile stands in at menu-panel size. Cards: continuous 12-pt corners on a quaternary fill, no shadows, no borders. Colour carries state only: battery level (green, amber, red), live camera (red dot), problems (yellow). The system accent drives controls and the selected profile.
 
 STORY: Glance: everything connected, charged, camera set. Act: switch the camera profile or open the preview in one click; adjust a mouse rarely, in a page that reads like the device's own.
 

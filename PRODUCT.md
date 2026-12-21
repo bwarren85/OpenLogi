@@ -20,7 +20,7 @@ Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow 
 
 ## Operating Context
 
-- Menu bar extra plus a main window with a sidebar of the three devices, a floating always-on-top camera preview (hidden from screen capture), and a Settings window.
+- Menu bar extra plus a main window that opens on a home page of the three devices, a floating always-on-top camera preview (hidden from screen capture), and a Settings window.
 - The Brio and the Bolt receiver sit on the KVM hub, so devices disconnect and reconnect on every switch; mice also sleep. Asleep, disconnected and agent-not-running are everyday states, not edge cases.
 - The camera may be in use by FaceTime or another call app while MXBar shows its preview.
 
@@ -34,7 +34,7 @@ Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow 
 ## Brand Commitments
 
 - Name: MXBar. Its own icon (in Phase 5); OpenLogi's `design/` art is proprietary and not used.
-- No Logitech product images (Logitech's Assets License doesn't allow this use) and no photos of the devices: devices are shown with SF Symbols or simple drawings in MXBar's own style.
+- Devices are shown with Logitech's own renders, fetched at runtime from OpenLogi's public asset mirror into MXBar's cache on this Mac and never committed or distributed. MXBar is personal and never shipped. No photos of the devices; SF Symbols stand in where a render would be too small (the menu bar panel) or can't be fetched.
 
 ## Evidence on Hand
 

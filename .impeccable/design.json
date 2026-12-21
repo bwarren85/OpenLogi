@@ -123,7 +123,7 @@
       },
       "caption": {
         "displayName": "Caption (.caption)",
-        "purpose": "Line under a device name in the menu panel and sidebar; secondary."
+        "purpose": "Line under a device name in the menu panel and on home cards; secondary."
       }
     },
     "shadows": [
@@ -210,10 +210,10 @@
   ],
   "narrative": {
     "northStar": "The Device's Own Page",
-    "overview": "MXBar looks like an app Apple might have shipped for these three devices. Everything is system material, SF Pro and native controls (switches, sliders, segmented pickers, pop-up menus); the identity comes from structure, not from ornament. Every surface leads with the device: a rounded tile with its symbol, its name, how it's connected and how charged it is. Settings follow in cards sized to their content, never the stock full-width grouped Form.\n\nDensity is calm and Mac-sized: 13 pt body, 16 pt between cards, 24 pt page margins. The menu bar panel is a fixed 340 pt column that shows only what is connected right now. Colour is withheld almost everywhere, so when it appears (a green battery, an amber one, a yellow warning) it means something.\n\nThe rendered values below are the dark appearance. Light appearance and the user's chosen accent come for free from the semantic SwiftUI styles; the semantic style is normative, the hex is its dark rendering.",
+    "overview": "MXBar looks like an app Apple might have shipped for these three devices. Everything is system material, SF Pro and native controls (switches, sliders, segmented pickers, pop-up menus); the identity comes from structure, not from ornament. Every surface leads with the device: Logitech's render of it, its name, how it's connected and how charged it is. Settings follow in cards sized to their content, never the stock full-width grouped Form.\n\nDensity is calm and Mac-sized: 13 pt body, 16 pt between cards, 24 pt page margins. The menu bar panel is a fixed 340 pt column that shows only what is connected right now. Colour is withheld almost everywhere, so when it appears (a green battery, an amber one, a yellow warning) it means something.\n\nThe rendered values below are the dark appearance. Light appearance and the user's chosen accent come for free from the semantic SwiftUI styles; the semantic style is normative, the hex is its dark rendering.",
     "keyCharacteristics": [
       "System materials, SF Pro and native controls only.",
-      "The device tile is the one ornament.",
+      "The device's render is the one image; the symbol tile stands in where the render would be too small.",
       "Content-sized cards on a quaternary fill: no borders, no shadows.",
       "Colour carries state; the system accent carries controls and selection.",
       "Numerals are monospaced so changing values don't shift."
@@ -251,7 +251,7 @@
       }
     ],
     "dos": [
-      "**Do** lead every device surface with its tile, name, connection and battery.",
+      "**Do** lead every device surface with its render (or, at menu-panel size, its tile), name, connection and battery.",
       "**Do** put settings in content-sized cards (12 pt continuous corners, quaternary fill) with hairline rows.",
       "**Do** keep colour to state: green, amber (<30%), red (<15%) for battery; yellow for problems; the accent for selection and controls.",
       "**Do** use SwiftUI text styles and `.monospacedDigit()` on every changing number.",
@@ -260,7 +260,7 @@
       "**Do** keep motion short and functional (0.15 to 0.2 s ease-out fades for hover controls and hints)."
     ],
     "donts": [
-      "**Don't** use Logitech product images, renders or photos of the devices. Devices are drawn with SF Symbols, or later with MXBar's own line drawings.",
+      "**Don't** shrink a render below about 60 pt, crop it, or use photos of the devices; below that size use the symbol tile.",
       "**Don't** list disconnected devices in the menu bar panel.",
       "**Don't** put borders or shadows on cards, or use a full-width grouped Form for device settings (the small Settings window is the one place a grouped Form belongs).",
       "**Don't** colour anything for decoration, or use a state colour for a control.",
