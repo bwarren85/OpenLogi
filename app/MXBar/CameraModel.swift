@@ -93,9 +93,10 @@ final class CameraModel {
     }
 
     /// The shortest gap between live writes. Each write seizes the camera's
-    /// USB device, which can cost the stream a frame, so a drag sends its
-    /// newest values about 20 times a second rather than on every mouse move.
-    private static let dragInterval: TimeInterval = 0.05
+    /// USB device, which makes the stream stutter, so a drag sends its newest
+    /// values about 10 times a second rather than on every mouse move: fewer
+    /// hiccups, at the cost of coarser steps.
+    private static let dragInterval: TimeInterval = 0.1
 
     private func sendNextDrag() {
         guard !pendingDrags.isEmpty else {
