@@ -544,7 +544,9 @@ private struct ExposureCard: View {
     var body: some View {
         SettingsCard(title: "Exposure") {
             ControlRow(panel: panel, control: .exposure, auto: .exposure)
-            ControlRow(panel: panel, control: .gain)
+            // Auto exposure sets gain too: the camera ignores a manual
+            // gain while it's on.
+            ControlRow(panel: panel, control: .gain, setBy: .exposure)
             ControlRow(panel: panel, control: .lowLightCompensation)
             ControlRow(panel: panel, control: .powerLineFrequency)
         }
@@ -586,9 +588,13 @@ private struct ControlRow: View {
     let panel: CameraPanel
     let control: Control
     var auto: Auto?
+    /// Another control's automatic mode that also sets this one, so the
+    /// slider rests while it's on.
+    var setBy: Auto?
 
     var body: some View {
         let autoInfo = auto.flatMap { auto in panel.autos.first { $0.auto == auto } }
+        let setByInfo = setBy.flatMap { auto in panel.autos.first { $0.auto == auto } }
         if let info = panel.controls.first(where: { $0.control == control }), info.max > info.min {
             switch control {
             case .lowLightCompensation where info.min == 0 && info.max == 1:
@@ -598,7 +604,7 @@ private struct ControlRow: View {
             case .powerLineFrequency:
                 ChoiceRow(info: info)
             default:
-                ControlSlider(info: info, auto: autoInfo)
+                ControlSlider(info: info, auto: autoInfo, setBy: setByInfo)
             }
         } else if let autoInfo {
             SwitchRow(title: autoInfo.auto.label, isOn: Binding {
@@ -638,9 +644,10 @@ private struct ControlSlider: View {
     @Environment(CameraModel.self) private var camera
     let info: ControlInfo
     let auto: AutoInfo?
+    var setBy: AutoInfo?
 
     var body: some View {
-        let automatic = auto?.on == true
+        let automatic = auto?.on == true || setBy?.on == true
         SliderRow(title: info.control.label,
                   value: Double(info.current),
                   range: Double(info.min)...Double(info.max),
@@ -659,6 +666,10 @@ private struct ControlSlider: View {
                           .toggleStyle(.button)
                           .controlSize(.small)
                           .help(auto.auto.label)
+                      } else if let setBy, setBy.on {
+                          Text("Auto")
+                              .foregroundStyle(.secondary)
+                              .help("Set by \(setBy.auto.label.lowercased()). Turn that off to set it yourself.")
                       }
                   })
     }
