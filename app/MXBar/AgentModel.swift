@@ -32,6 +32,11 @@ final class AgentModel {
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
 
+    /// The Brio's camera panel; `nil` only if the bridge couldn't start.
+    let camera: CameraModel?
+    /// The Brio's live preview, shared by every view that shows it.
+    let preview = CameraPreview()
+
     private static let noMice = Mice(master: nil, anywhere: nil)
 
     @ObservationIgnored private var bridge: Bridge?
@@ -39,9 +44,14 @@ final class AgentModel {
     init() {
         do {
             let bridge = try Bridge()
-            bridge.start(listener: BridgeEvents(model: self))
+            let camera = CameraModel(bridge: bridge)
+            self.camera = camera
             self.bridge = bridge
+            let preview = preview
+            camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
+            bridge.start(listener: BridgeEvents(model: self))
         } catch {
+            camera = nil
             connection = .failed(message: error.localizedDescription)
         }
     }
@@ -66,7 +76,15 @@ final class AgentModel {
         if state != .connected { mice = Self.noMice }
     }
     fileprivate func apply(_ mice: Mice) { self.mice = mice }
-    fileprivate func apply(_ brio: Brio?) { self.brio = .some(brio) }
+    fileprivate func apply(_ brio: Brio?) {
+        self.brio = .some(brio)
+        preview.setCamera(brio?.uniqueId)
+        // The bridge has already written the saved settings to a Brio that
+        // just appeared, so the panel reads what the camera has now.
+        if brio != nil { camera?.refresh() } else { camera?.clear() }
+    }
+
+    fileprivate func cameraReapplied() { camera?.refresh() }
 }
 
 /// Receives the bridge's callbacks on its background threads and replays them
@@ -86,6 +104,10 @@ private final class BridgeEvents: BridgeListener {
 
     func onBrio(brio: Brio?) {
         onMain { $0.apply(brio) }
+    }
+
+    func onCameraReapplied() {
+        onMain { $0.cameraReapplied() }
     }
 
     private func onMain(_ update: @escaping @MainActor (AgentModel) -> Void) {
