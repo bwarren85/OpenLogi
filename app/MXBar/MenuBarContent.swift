@@ -92,6 +92,7 @@ private struct MouseRow: View {
                 Spacer(minLength: 8)
                 if let mouse, mouse.online, let battery = mouse.battery {
                     BatteryMeter(battery: battery)
+                        .font(.callout)
                 }
             }
             .padding(.horizontal, 6)
@@ -162,10 +163,7 @@ private struct BrioCard: View {
     }
 
     private var activeProfileName: String {
-        guard let panel = model.camera?.panel else { return "Connected" }
-        guard let active = panel.activeProfile,
-              let profile = panel.profiles.first(where: { $0.id == active }) else { return "Custom settings" }
-        return profile.displayName
+        model.camera?.panel?.activeProfileName ?? "Connected"
     }
 }
 

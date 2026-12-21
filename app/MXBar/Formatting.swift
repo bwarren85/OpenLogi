@@ -44,19 +44,6 @@ extension Battery {
         case .discharging, .unknown: return charge
         }
     }
-
-    /// An SF Symbol for the charge, for the menu and sidebar.
-    var systemImage: String {
-        if power == .charging { return "battery.100percent.bolt" }
-        let value = percent.map(Int.init) ?? level.approximatePercent
-        switch value {
-        case ..<13: return "battery.0percent"
-        case ..<38: return "battery.25percent"
-        case ..<63: return "battery.50percent"
-        case ..<88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
-    }
 }
 
 extension ChargeLevel {
@@ -69,22 +56,13 @@ extension ChargeLevel {
         case .unknown: "Unknown"
         }
     }
-
-    fileprivate var approximatePercent: Int {
-        switch self {
-        case .critical: 5
-        case .low: 20
-        case .good: 60
-        case .full: 100
-        case .unknown: 50
-        }
-    }
 }
 
-extension Mouse {
-    /// One line: battery when online, otherwise why it can't be read.
-    var statusLine: String {
-        guard online else { return "Not connected" }
-        return battery?.label ?? "Battery not reported"
+extension CameraPanel {
+    /// The selected profile's name, or "Custom settings" when none is.
+    var activeProfileName: String {
+        guard let activeProfile,
+              let profile = profiles.first(where: { $0.id == activeProfile }) else { return "Custom settings" }
+        return profile.displayName
     }
 }
