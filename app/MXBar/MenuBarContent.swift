@@ -7,6 +7,9 @@ struct MenuBarContent: View {
 
     var body: some View {
         Text(model.connection.summary)
+        if let recovery = model.connection.recovery {
+            Text(recovery)
+        }
 
         Divider()
 

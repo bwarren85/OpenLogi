@@ -4,11 +4,22 @@ extension ConnectionState {
     var summary: String {
         switch self {
         case .connecting: "Connecting to the OpenLogi agent…"
-        case .connected: "Connected"
-        case .agentNotRunning: "OpenLogi agent isn't running"
-        case .agentOutdated: "OpenLogi agent is out of date"
-        case .appOutdated: "MXBar needs rebuilding for this agent"
+        case .connected: "Connected to the OpenLogi agent"
+        case .agentNotRunning: "The OpenLogi agent isn't running."
+        case .agentOutdated: "The OpenLogi agent is older than MXBar."
+        case .appOutdated: "MXBar is older than the OpenLogi agent."
         case .failed(let message): message
+        }
+    }
+
+    /// What to do about it, for the window's banner. `nil` while things are fine.
+    var recovery: String? {
+        switch self {
+        case .connecting, .connected: nil
+        case .agentNotRunning: "Open OpenLogi to start it. MXBar connects on its own."
+        case .agentOutdated: "Update OpenLogi so both speak the same protocol."
+        case .appOutdated: "Rebuild MXBar against the current upstream."
+        case .failed: "MXBar keeps retrying."
         }
     }
 

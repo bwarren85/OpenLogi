@@ -36,12 +36,22 @@ private struct DeviceRow: View {
                 Text(id.displayName)
                 Text(subtitle)
                     .font(.caption)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         } icon: {
             Image(systemName: id.systemImage)
+                .foregroundStyle(isPresent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         }
         .padding(.vertical, 2)
+    }
+
+    /// Connected right now: an online mouse, or a plugged-in Brio.
+    private var isPresent: Bool {
+        switch id {
+        case .master, .anywhere: model.mouse(id)?.online == true
+        case .brio: model.brio?.flatMap { $0 } != nil
+        }
     }
 
     private var subtitle: String {
@@ -76,6 +86,7 @@ private struct DeviceDetail: View {
                     LabeledContent("Battery") {
                         if let battery = mouse.battery, mouse.online {
                             Label(battery.label, systemImage: battery.systemImage)
+                                .monospacedDigit()
                         } else {
                             Text("—")
                         }
@@ -86,9 +97,9 @@ private struct DeviceDetail: View {
                     LabeledContent("Status", value: "Waiting for the OpenLogi agent")
                 }
             case .brio:
-                if case .some(.some(let brio)) = model.brio {
+                if case .some(.some) = model.brio {
                     LabeledContent("Status", value: "Connected")
-                    LabeledContent("Name", value: brio.name)
+                    LabeledContent("Connection", value: "USB")
                 } else {
                     LabeledContent("Status", value: "Not connected")
                 }
@@ -103,9 +114,22 @@ private struct ConnectionBanner: View {
     let state: ConnectionState
 
     var body: some View {
-        Label(state.summary, systemImage: "exclamationmark.triangle")
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(.bar)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.summary)
+                if let recovery = state.recovery {
+                    Text(recovery)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.bar)
+        .accessibilityElement(children: .combine)
     }
 }
