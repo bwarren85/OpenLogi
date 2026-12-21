@@ -6,7 +6,8 @@ use openlogi_core::config::{Config, ConfigError};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
-    missing_defaults, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
+    missing_defaults, panel, reset, set_action, set_gesture_mode, set_thumb_wheel_reversed,
+    shortcut, write_defaults,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock, pointer};
@@ -98,6 +99,22 @@ impl Bridge {
         let action = action_for(action).ok_or(BindingError::UnknownAction)?;
         self.edit_bindings(mouse, app, |config, key, app| {
             set_action(config, key, app, control, slot, action.clone())
+        })
+    }
+
+    /// Make the thumb wheel scroll the other way (`reversed`) or the usual
+    /// way, in all apps or in `app`'s profile, by swapping its two actions.
+    ///
+    /// # Errors
+    /// See [`BindingError`]; nothing is saved on an error.
+    pub fn set_thumb_wheel_reversed(
+        &self,
+        mouse: MouseId,
+        app: Option<String>,
+        reversed: bool,
+    ) -> Result<BindingsPanel, BindingError> {
+        self.edit_bindings(mouse, app, |config, key, app| {
+            set_thumb_wheel_reversed(config, key, app, reversed)
         })
     }
 

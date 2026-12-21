@@ -171,6 +171,10 @@ pub struct ControlState {
     pub can_gesture: bool,
     /// Already MXBar's default, so Reset has nothing to do.
     pub is_default: bool,
+    /// For the thumb wheel, in the profile shown: whether turning it up
+    /// scrolls right. `None` when it isn't set to scroll sideways at all, so
+    /// there's no direction to reverse.
+    pub thumb_wheel_reversed: Option<bool>,
 }
 
 /// A mouse's controls, in the "All apps" profile or one app's.
@@ -338,6 +342,14 @@ pub(crate) fn panel(
             .cloned()
             .unwrap_or_else(|| default_for(button))
     };
+    // The thumb wheel's actions in the profile shown: an app's own, else
+    // All Apps'.
+    let thumb_action = |button: ButtonId| {
+        overrides
+            .and_then(|map| map.get(&button))
+            .cloned()
+            .unwrap_or_else(|| binding_of(button).click_action())
+    };
     let controls = MouseControl::all_on(mouse)
         .iter()
         .map(|&control| {
@@ -365,6 +377,14 @@ pub(crate) fn panel(
                 can_hold: control.can_hold(),
                 can_gesture: control.can_gesture(),
                 is_default,
+                thumb_wheel_reversed: (control == MouseControl::ThumbWheel)
+                    .then(|| {
+                        thumb_wheel_reversed(
+                            &thumb_action(ButtonId::ThumbwheelScrollUp),
+                            &thumb_action(ButtonId::ThumbwheelScrollDown),
+                        )
+                    })
+                    .flatten(),
             }
         })
         .collect();
@@ -410,6 +430,35 @@ pub(crate) enum EditRefused {
 }
 
 /// Set one action of `control`, in all apps or in `app`'s profile.
+/// Whether a thumb wheel turning `up` and `down` scrolls the other way
+/// round: `None` unless the two scroll sideways in opposite directions.
+fn thumb_wheel_reversed(up: &Action, down: &Action) -> Option<bool> {
+    match (up, down) {
+        (Action::HorizontalScrollLeft, Action::HorizontalScrollRight) => Some(false),
+        (Action::HorizontalScrollRight, Action::HorizontalScrollLeft) => Some(true),
+        _ => None,
+    }
+}
+
+/// Point the thumb wheel's sideways scroll the other way, or back, by
+/// swapping which turn scrolls left and which right. Nothing is sent to the
+/// mouse: the agent just runs the other action.
+pub(crate) fn set_thumb_wheel_reversed(
+    config: &mut Config,
+    key: &str,
+    app: Option<&str>,
+    reversed: bool,
+) -> Result<(), EditRefused> {
+    let (up, down) = if reversed {
+        (Action::HorizontalScrollRight, Action::HorizontalScrollLeft)
+    } else {
+        (Action::HorizontalScrollLeft, Action::HorizontalScrollRight)
+    };
+    let control = MouseControl::ThumbWheel;
+    set_action(config, key, app, control, BindingSlot::ThumbUp, up)?;
+    set_action(config, key, app, control, BindingSlot::ThumbDown, down)
+}
+
 pub(crate) fn set_action(
     config: &mut Config,
     key: &str,
