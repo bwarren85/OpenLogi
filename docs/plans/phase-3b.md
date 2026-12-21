@@ -31,3 +31,14 @@ One per screen or shared piece: `docs: plan Phase 3b`, then for example `feat(ap
 
 ## Decisions (21 Dec 2026, approved with "Start the plan")
 - Screenshots for the critique are taken with `screencapture` where macOS allows it; otherwise the user grants Screen Recording or sends them.
+
+## Finish review (2026-12-21)
+
+An independent review against the direction contract asked for these, all done:
+- The Brio's live state (red dot, "Live" or "In use by another app") in the camera header, sidebar and menu panel, from CoreMediaIO.
+- The preview shortcut on the panel's Preview button; the Brio's tile and name are a real button with hover.
+- No accent icons on card titles; Scrolling sits beside the wheel on the MX Master 4 so the columns are even.
+- Reset for SmartShift's free-spin threshold. DPI and ratchet force have no default the agent reports, so they have none.
+- A spinner beside switches and wheel mode while they write.
+- Open Bluetooth Settings on the missing MX Anywhere 3S, chip hover, battery transitions, one grid icon.
+- ⌘1–3 device shortcuts were already in place.
