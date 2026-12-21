@@ -158,11 +158,13 @@ Key facts from reading the upstream code:
 |---|---|
 | Brio vendor selectors not readable back (2a) | Windows USB capture. FOV falls back to zoom presets; HDR-off may persist on the camera anyway. |
 | Upstream churn (pre-1.0, protocol bumps every release, `openlogi-core` types change) | Never edit upstream crates. Rebase on upstream regularly; bridge fixes are the only expected conflicts. |
-| TCC permissions reset on every rebuild | Phase 5 helper identity + consistent signing. Until then, use the officially installed agent. |
+| TCC permissions reset on every rebuild | Resolved in Phase 5: the embedded MXBar Agent helper, signed with the Personal Team certificate, keeps its grants across reinstalls. |
 | Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. macOS 26 target keeps the option open; add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
 | Preview capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
 
 ## Decisions log (21 Dec 2026)
+
+- macOS 27 (22 Dec, Phase 5): users can't add apps to Accessibility, so MXBar Agent gets it through Privacy & Security > System & App Protection Override. MXBar Agent must never draw its own menu bar icon: macOS then links MXBar's menu bar switch to the agent, and the switch stops hiding MXBar's icon (`docs/plans/phase-5.md`).
 
 - Auto-framing is dropped (after Phase 4). The camera's pan and tilt move only in whole-degree hops, and a hop test on the MX Brio looked too jumpy for calls. Smooth framing needs a virtual camera, which needs a paid Apple developer account; it's in the backlog. Packaging is Phase 5 again.
 
