@@ -34,7 +34,7 @@ Spec: `docs/superpowers/specs/2026-12-21-phase-5-packaging-design.md`. One commi
 
 ## Results
 
-All hardware checks passed on the installed build on 22 Dec 2026, checked by the user:
+Signed off on 22 Dec 2026. All hardware checks passed on the installed build on 22 Dec 2026, checked by the user:
 - remaps, the thumb wheel, a custom shortcut, Back and Forward, and the camera page;
 - log out and back in: MXBar returns with only its menu bar icon and no window, and the buttons work;
 - `install.sh` run again: no permission prompts;
