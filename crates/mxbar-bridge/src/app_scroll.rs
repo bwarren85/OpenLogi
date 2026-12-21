@@ -51,14 +51,15 @@ pub struct WheelState {
     pub torque: Option<u8>,
 }
 
-/// The scroll settings to go back to when no app's own apply.
+/// The scroll settings to go back to when no app's own apply. `None` leaves
+/// a setting as it is, unless an app sets it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct NormalScroll {
     /// The agent's scroll sensitivity, 1 to 100.
-    pub sensitivity: u8,
-    pub smooth: bool,
+    pub sensitivity: Option<u8>,
+    pub smooth: Option<bool>,
     /// `None` when the mouse has no wheel modes, or when no app has changed
-    /// the mode: applying then leaves the wheel as it is.
+    /// the mode. Applying never touches the wheel then.
     pub wheel: Option<WheelState>,
 }
 
@@ -107,21 +108,26 @@ fn wheel_status(normal: WheelState, mode: Option<WheelMode>) -> SmartShiftStatus
 }
 
 /// The config-held settings for `app` over `normal`.
-fn config_settings(app: &AppScroll, normal: NormalScroll) -> (VerticalScrollSensitivity, bool) {
-    let sensitivity = app.speed.map_or_else(
-        || VerticalScrollSensitivity::from_rounded(f32::from(normal.sensitivity)),
-        scroll_sensitivity,
-    );
-    (sensitivity, app.smooth.unwrap_or(normal.smooth))
+fn config_settings(
+    app: &AppScroll,
+    normal: NormalScroll,
+) -> (Option<VerticalScrollSensitivity>, Option<bool>) {
+    let normal_sensitivity = normal
+        .sensitivity
+        .map(|raw| VerticalScrollSensitivity::from_rounded(f32::from(raw)));
+    (
+        app.speed.map(scroll_sensitivity).or(normal_sensitivity),
+        app.smooth.or(normal.smooth),
+    )
 }
 
 fn holds(
     config: &Config,
     key: &str,
-    (sensitivity, smooth): (VerticalScrollSensitivity, bool),
+    (sensitivity, smooth): (Option<VerticalScrollSensitivity>, Option<bool>),
 ) -> bool {
-    config.app_settings.vertical_scroll_sensitivity == sensitivity
-        && config.smooth_wheel(key) == smooth
+    sensitivity.is_none_or(|it| config.app_settings.vertical_scroll_sensitivity == it)
+        && smooth.is_none_or(|it| config.smooth_wheel(key) == it)
 }
 
 #[uniffi::export]
@@ -149,16 +155,16 @@ impl Bridge {
             Err(_) => None,
         };
         Ok(NormalScroll {
-            sensitivity: config.app_settings.vertical_scroll_sensitivity.into_inner(),
-            smooth: config.smooth_wheel(target.key.as_deref().unwrap_or_default()),
+            sensitivity: Some(config.app_settings.vertical_scroll_sensitivity.into_inner()),
+            smooth: Some(config.smooth_wheel(target.key.as_deref().unwrap_or_default())),
             wheel,
         })
     }
 
     /// Put `app`'s scroll settings into effect over the `normal` ones, or,
     /// with an empty `app`, go back to the normal ones. Writes only what
-    /// differs. The config is written first, so when the mouse is asleep only
-    /// the wheel mode is left to do.
+    /// differs. The config is written first, so [`PointerError::Asleep`] means
+    /// only the wheel mode is left to do.
     ///
     /// # Errors
     /// See [`PointerError`]. Calling again finishes what's left.
@@ -176,8 +182,12 @@ impl Bridge {
         let (sensitivity, smooth) = config_settings(&app, normal);
         if !holds(&config, &key, (sensitivity, smooth)) {
             self.saver.edit_and_wait(|config| {
-                config.app_settings.vertical_scroll_sensitivity = sensitivity;
-                config.set_smooth_wheel(&key, smooth);
+                if let Some(sensitivity) = sensitivity {
+                    config.app_settings.vertical_scroll_sensitivity = sensitivity;
+                }
+                if let Some(smooth) = smooth {
+                    config.set_smooth_wheel(&key, smooth);
+                }
             })?;
         }
         if let Some(wheel) = normal.wheel {
@@ -219,8 +229,8 @@ mod tests {
 
     fn normal() -> NormalScroll {
         NormalScroll {
-            sensitivity: 14,
-            smooth: true,
+            sensitivity: Some(14),
+            smooth: Some(true),
             wheel: Some(wheel()),
         }
     }
@@ -282,26 +292,29 @@ mod tests {
             ..AppScroll::default()
         };
         let (sensitivity, smooth) = config_settings(&app, normal());
-        assert_eq!(sensitivity, VerticalScrollSensitivity::MAX);
-        assert!(smooth, "smoothing stays as it normally is");
+        assert_eq!(sensitivity, Some(VerticalScrollSensitivity::MAX));
+        assert_eq!(smooth, Some(true), "smoothing stays as it normally is");
         let app = AppScroll {
             smooth: Some(false),
             ..AppScroll::default()
         };
         let (sensitivity, smooth) = config_settings(&app, normal());
-        assert_eq!(sensitivity.into_inner(), 14);
-        assert!(!smooth);
+        assert_eq!(
+            sensitivity.map(VerticalScrollSensitivity::into_inner),
+            Some(14)
+        );
+        assert_eq!(smooth, Some(false));
     }
 
     #[test]
     fn every_sensitivity_is_restored_exactly() {
         for raw in 1..=100 {
             let normal = NormalScroll {
-                sensitivity: raw,
+                sensitivity: Some(raw),
                 ..normal()
             };
             let (back, _) = config_settings(&AppScroll::default(), normal);
-            assert_eq!(back.into_inner(), raw);
+            assert_eq!(back.map(VerticalScrollSensitivity::into_inner), Some(raw));
         }
     }
 
@@ -312,5 +325,9 @@ mod tests {
         assert!(!holds(&config, KEY, wanted), "smoothing differs");
         config.set_smooth_wheel(KEY, true);
         assert!(holds(&config, KEY, wanted));
+        assert!(
+            holds(&Config::default(), KEY, (None, None)),
+            "settings already put back are left alone"
+        );
     }
 }
