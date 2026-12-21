@@ -11,6 +11,7 @@ mod camera;
 mod config;
 mod devices;
 mod pointer;
+mod thumb_wheel;
 pub mod uvc;
 
 use std::collections::HashMap;
