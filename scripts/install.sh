@@ -60,9 +60,18 @@ launchctl kickstart -k "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
 
 open "$DEST"
 
+# Whether something accepts connections on the socket. (macOS's nc can't
+# test a Unix socket without sending data, so this asks Python.)
+answers() {
+    python3 -I -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+s.connect(sys.argv[1])' "$1" >/dev/null 2>&1
+}
+
 echo "Waiting for the agent…"
 for _ in $(seq 1 30); do
-    if [ -S "$SOCKET" ] && nc -U -z "$SOCKET" >/dev/null 2>&1; then
+    if [ -S "$SOCKET" ] && answers "$SOCKET"; then
         echo "MXBar is installed and its agent is running."
         exit 0
     fi
