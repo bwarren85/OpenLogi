@@ -11,8 +11,8 @@ use openlogi_core::config::{CameraStreamMode, Config, ConfigError};
 
 use super::hardware::{self, WriteError};
 use super::{
-    Auto, BUILTINS, CameraPanel, Control, Fov, Plan, PreviewMode, Profile, SlowLink, builtin,
-    panel_rows, snapshot,
+    Auto, BUILTINS, CameraPanel, Control, ControlValue, Fov, Plan, PreviewMode, Profile, SlowLink,
+    builtin, panel_rows, snapshot,
 };
 use crate::Bridge;
 use crate::config;
@@ -83,15 +83,23 @@ impl Bridge {
         Ok(panel(&camera, &config::read()?, &state, fov))
     }
 
-    /// Set a control while a slider is moving, without saving. Follow with
-    /// [`Self::commit_control`] when the slider is let go.
+    /// Set controls while a slider or a framing gesture is moving, without
+    /// saving. Follow with [`Self::commit_control`] when it's let go.
+    ///
+    /// Every write seizes the camera's USB device, which can cost the stream
+    /// a frame, so the values go in one batch: one seize however many there
+    /// are (pan and tilt from a drag, say).
     ///
     /// # Errors
     /// See [`CameraError`].
-    pub fn preview_control(&self, control: Control, value: i32) -> Result<(), CameraError> {
+    pub fn preview_controls(&self, values: Vec<ControlValue>) -> Result<(), CameraError> {
         let camera = self.connected_brio()?;
         let _camera = hardware::hold();
-        openlogi_camera::set_control(&camera.unique_id, control.to_camera(), value)?;
+        let values: Vec<_> = values
+            .into_iter()
+            .map(|value| (value.control.to_camera(), value.value))
+            .collect();
+        openlogi_camera::apply_settings(&camera.unique_id, &[], &values)?;
         Ok(())
     }
 
