@@ -3,11 +3,12 @@ import SwiftUI
 /// Sidebar of the three devices; the detail shows the selected one.
 struct MainWindow: View {
     @Environment(AgentModel.self) private var model
-    @State private var selection: DeviceID? = .master
 
     var body: some View {
+        @Bindable var model = model
+        let selection = model.selection
         NavigationSplitView {
-            List(DeviceID.allCases, selection: $selection) { id in
+            List(DeviceID.allCases, selection: $model.selection) { id in
                 DeviceRow(id: id)
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
