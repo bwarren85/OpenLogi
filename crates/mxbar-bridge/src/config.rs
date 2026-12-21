@@ -108,6 +108,46 @@ impl Saver {
     }
 }
 
+/// MXBar is the agent's menu bar presence, so the agent's own item stays off
+/// (upstream shows it by default). Returns whether that was a change.
+fn hide_agent_menu_bar_item(config: &mut Config) -> bool {
+    let changed = config.app_settings.show_in_menu_bar;
+    config.app_settings.show_in_menu_bar = false;
+    changed
+}
+
+/// Turn the agent's own menu bar item off if it's on, and have the agent
+/// reload so it disappears now. Run on every connect, so a reset or
+/// hand-edited config can't bring it back.
+///
+/// # Errors
+/// The config couldn't be loaded or saved.
+pub(crate) async fn keep_agent_out_of_menu_bar(client: &AgentClient) -> Result<(), ConfigError> {
+    let shown = tokio::task::spawn_blocking(|| read().map(|c| c.app_settings.show_in_menu_bar))
+        .await
+        .unwrap_or(Ok(false))?;
+    if !shown {
+        return Ok(());
+    }
+    let saved = tokio::task::spawn_blocking(|| {
+        save(|config| {
+            hide_agent_menu_bar_item(config);
+        })
+    })
+    .await;
+    let Ok(saved) = saved else { return Ok(()) };
+    let (_, revision) = saved?;
+    let saved = SavedConfig {
+        revision,
+        chosen: Vec::new(),
+    };
+    // As in `Saver::edit`, the verdict isn't needed.
+    let _ = client
+        .reload_saved_config_with_verdict(context::current(), saved)
+        .await;
+    Ok(())
+}
+
 fn save(change: impl Fn(&mut Config)) -> Result<(Config, ConfigRevision), ConfigError> {
     let mut attempt = 1;
     loop {
@@ -118,5 +158,19 @@ fn save(change: impl Fn(&mut Config)) -> Result<(Config, ConfigRevision), Config
             Err(ConfigError::Conflict { .. }) if attempt < SAVE_ATTEMPTS => attempt += 1,
             Err(error) => return Err(error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_agents_own_menu_bar_item_is_turned_off() {
+        let mut config = Config::default();
+        assert!(config.app_settings.show_in_menu_bar, "upstream shows it by default");
+        assert!(hide_agent_menu_bar_item(&mut config), "a change to save");
+        assert!(!config.app_settings.show_in_menu_bar);
+        assert!(!hide_agent_menu_bar_item(&mut config), "nothing to save once it's off");
     }
 }

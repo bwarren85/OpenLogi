@@ -204,6 +204,9 @@ async fn observe_agent(
                 backoff = reconnect_backoff();
                 listener.on_connection(ConnectionState::Connected);
                 link.connected(client.clone());
+                // Best effort: if the config can't be written the agent's
+                // item just stays as it was.
+                let _ = config::keep_agent_out_of_menu_bar(&client).await;
                 report_mice(client, listener.as_ref(), &inventory).await;
                 link.disconnected();
                 lock(&inventory).clear();
