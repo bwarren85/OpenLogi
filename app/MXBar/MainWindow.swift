@@ -3,13 +3,15 @@ import SwiftUI
 
 /// A home page of the three devices; clicking one opens its page, and the
 /// toolbar's back button returns. The menu bar and ⌘1–3 open a page directly.
+/// A device MXBar can't find has no page: if it goes away while its page is
+/// open (a KVM switch), home shows until it's back, then the page returns.
 struct MainWindow: View {
     @Environment(AgentModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: Binding {
-            model.selection.map { [$0] } ?? []
+            model.selection.flatMap { model.hasPage($0) ? [$0] : nil } ?? []
         } set: { path in
             model.selection = path.last
         }) {
@@ -22,8 +24,7 @@ struct MainWindow: View {
     }
 }
 
-/// The page for one device: its settings when MXBar can reach it, otherwise
-/// what's wrong.
+/// The page for one device MXBar has found.
 private struct DeviceView: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
@@ -38,28 +39,40 @@ private struct DeviceView: View {
             MousePanelView(id: id)
                 .environment(pointer)
                 .environment(buttons)
-        } else {
-            DeviceDetail(id: id)
         }
     }
 }
 
-/// Every device as a card with its render, name and state.
+/// MXBar's header, and every device as a card with its render, name and state.
 private struct HomeView: View {
+    @Environment(AgentModel.self) private var model
+
     var body: some View {
-        ScrollView {
-            // Side by side and centred, or stacked when the window is too
-            // narrow for a row.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 20) { cards }
-                VStack(spacing: 20) { cards }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                HomeHeader()
+                if let recovery = model.connection.recovery {
+                    NoticeCard(title: model.connection.summary, message: recovery,
+                               systemImage: "exclamationmark.triangle.fill", tint: .yellow)
+                }
             }
-            .padding(32)
-            .frame(maxWidth: .infinity)
+            // Where a device page's header sits, so it doesn't move.
+            .padding([.horizontal, .top], 24)
+            ScrollView {
+                // Side by side and centred, or stacked when the window is too
+                // narrow for a row.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 20) { cards }
+                    VStack(spacing: 20) { cards }
+                }
+                .padding(32)
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center)
         }
-        .defaultScrollAnchor(.center)
         // No toolbar band: the page reads as one surface, like a device page.
         .scrollEdgeEffectHidden(true, for: .top)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .navigationTitle("Devices")
         // A toolbar item keeps the title bar as tall as a device page's,
         // whose back button sits there, so the window controls don't jump.
@@ -83,11 +96,51 @@ private struct HomeView: View {
     }
 }
 
+/// MXBar's icon and name, laid out like a device page's header, and how many
+/// devices are connected.
+private struct HomeHeader: View {
+    @Environment(AgentModel.self) private var model
+
+    var body: some View {
+        let connected = DeviceID.shown.count(where: model.isPresent)
+        HStack(spacing: 16) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
+            PageTitle("MXBar")
+            Spacer(minLength: 12)
+            HStack(spacing: 8) {
+                StatusDot(isPresent: connected > 0)
+                Text("\(connected) of \(DeviceID.shown.count) connected")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .font(.title3)
+            .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Draws a card as it is. The plain style also dims a disabled one, which
+/// would make a missing device's advice hard to read.
+private struct CardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// One device. Clicking it opens its page, if MXBar has found it.
 private struct DeviceCard: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isHighlighted: Bool { hovering && model.hasPage(id) }
 
     var body: some View {
         Button { model.selection = id } label: {
@@ -95,7 +148,7 @@ private struct DeviceCard: View {
                 picture
                     .frame(height: 210)
                     .frame(maxWidth: .infinity)
-                    .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
+                    .scaleEffect(isHighlighted && !reduceMotion ? 1.03 : 1)
                 VStack(spacing: 5) {
                     Text(id.displayName)
                         .font(.title3.weight(.semibold))
@@ -115,16 +168,17 @@ private struct DeviceCard: View {
             .padding(.vertical, 28)
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
-            .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
+            .background(isHighlighted ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
                         in: .rect(cornerRadius: Design.cardRadius, style: .continuous))
             .contentShape(.rect(cornerRadius: Design.cardRadius, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardButtonStyle())
+        .disabled(!model.hasPage(id))
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(.easeOut(duration: 0.15), value: isHighlighted)
         .accessibilityLabel([id.displayName, model.status(of: id), model.transport(of: id)?.label]
             .compactMap(\.self).joined(separator: ", "))
-        .accessibilityHint("Shows its settings")
+        .accessibilityHint(model.hasPage(id) ? "Shows its settings" : "")
     }
 
     /// The render when one is cached, the device's symbol otherwise. Dimmed
@@ -154,6 +208,12 @@ extension AgentModel {
         }
     }
 
+    /// Whether MXBar has found the device, so its page has settings to show.
+    /// A mouse that's asleep still has one.
+    func hasPage(_ id: DeviceID) -> Bool {
+        id == .brio ? isBrioConnected : mouse(id) != nil
+    }
+
     /// How an online mouse reaches the Mac; `nil` for the camera, and for a
     /// mouse that's asleep or missing.
     func transport(of id: DeviceID) -> Transport? {
@@ -161,66 +221,23 @@ extension AgentModel {
         return mouse.transport
     }
 
-    /// One line on the device's state, for its card.
+    /// One line on the device's state, for its card, with what to do about a
+    /// missing one.
     func status(of id: DeviceID) -> String {
         switch id {
         case .master, .anywhere:
             guard let mouse = mouse(id) else {
-                return connection.isConnected ? "Not found" : "Agent not running"
+                guard connection.isConnected else { return "Waiting for MXBar Agent" }
+                return id == .anywhere ? "Not found. Is it on and paired?" : "Not found. Check the Bolt receiver."
             }
             guard mouse.online else { return "Asleep" }
             return mouse.battery?.label ?? "Connected"
         case .brio:
             switch brio {
             case .none: return "Checking…"
-            case .some(.none): return "Not connected"
+            case .some(.none): return "Not connected. Plug it in over USB."
             case .some(.some): return brioStatus
             }
         }
-    }
-}
-
-/// A device MXBar can't show settings for: what's wrong and what to do.
-private struct DeviceDetail: View {
-    @Environment(AgentModel.self) private var model
-    let id: DeviceID
-
-    var body: some View {
-        DevicePage {
-            switch id {
-            case .master, .anywhere:
-                MouseHeader(id: id, mouse: model.mouse(id))
-                if !model.connection.isConnected {
-                    NoticeCard(title: model.connection.summary,
-                               message: model.connection.recovery ?? "",
-                               systemImage: "exclamationmark.triangle.fill",
-                               tint: .yellow)
-                } else if model.mouse(id) == nil {
-                    NoticeCard(title: "MXBar hasn't found this mouse",
-                               message: id == .anywhere
-                                ? "Turn it on, or pair it in System Settings › Bluetooth. It shows up here on its own."
-                                : "Turn it on and check the Logi Bolt receiver is plugged in. It shows up here on its own.",
-                               systemImage: "magnifyingglass",
-                               action: recovery)
-                }
-            case .brio:
-                DeviceHeader(id: .brio, isPresent: false, status: "Not connected")
-                NoticeCard(title: "Plug in the MX Brio",
-                           message: "Connect it over USB. MXBar puts its profile back on as soon as it's plugged in.",
-                           systemImage: "cable.connector")
-            }
-        }
-        .navigationTitle(id.displayName)
-    }
-
-    /// The Anywhere 3S pairs over Bluetooth, so its notice opens the pane.
-    private var recovery: (title: String, perform: () -> Void)? {
-        guard id == .anywhere else { return nil }
-        return (title: "Open Bluetooth Settings", perform: Self.openBluetoothSettings)
-    }
-
-    private static func openBluetoothSettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") else { return }
-        NSWorkspace.shared.open(url)
     }
 }

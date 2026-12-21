@@ -38,6 +38,7 @@ struct MXBarApp: App {
                 ForEach(Array(DeviceID.shown.enumerated()), id: \.element) { index, id in
                     Button(id.displayName) { model.selection = id }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                        .disabled(!model.hasPage(id))
                 }
                 Divider()
             }
