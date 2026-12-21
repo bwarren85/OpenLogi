@@ -114,7 +114,7 @@ private struct ApprovalNotice: View {
     }
 }
 
-/// One connected mouse: tile, name, how it's connected, and its battery.
+/// One connected mouse: picture, name, how it's connected, and its battery.
 /// Clicking it opens its page.
 private struct MouseRow: View {
     @Environment(AgentModel.self) private var model
@@ -126,7 +126,7 @@ private struct MouseRow: View {
         let mouse = model.mouse(id)
         Button { open(id) } label: {
             HStack(spacing: 10) {
-                DeviceTile(id: id, size: 30, isPresent: true)
+                MenuDevicePicture(id: id)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(id.displayName)
                     if let mouse {
@@ -182,7 +182,7 @@ private struct BrioCard: View {
     }
 }
 
-/// The Brio's tile, name and status, which open its page.
+/// The Brio's picture, name and status, which open its page.
 private struct BrioRow: View {
     @Environment(AgentModel.self) private var model
     let open: (DeviceID?) -> Void
@@ -191,7 +191,7 @@ private struct BrioRow: View {
     var body: some View {
         Button { open(.brio) } label: {
             HStack(spacing: 10) {
-                DeviceTile(id: .brio, size: 30, isPresent: true)
+                MenuDevicePicture(id: .brio)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(DeviceID.brio.displayName)
                     HStack(spacing: 5) {
