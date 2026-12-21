@@ -38,7 +38,7 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 
 ## Build facts
 
-- Rust is pinned by `rust-toolchain.toml` (1.99, edition 2024). Full Xcode is required.
+- Rust: `rust-toolchain.toml` tracks the `stable` channel; the minimum is `rust-version = "1.99"` in the root `Cargo.toml` (edition 2024). Full Xcode is required.
 - The bridge builds as a `staticlib` with UniFFI-generated Swift, packaged as an XCFramework the Xcode project links.
 - Swift deployment target: macOS 26 (so it can run on a work Mac a version behind).
 - Sign the app and the agent helper with Xcode's free Personal Team certificate, never ad-hoc, so macOS keeps the Input Monitoring and Accessibility grants across rebuilds. No Developer ID or notarisation unless the user asks.
