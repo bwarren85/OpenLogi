@@ -48,7 +48,7 @@ private struct HomeView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 320), spacing: 20)], spacing: 20) {
-                ForEach(DeviceID.allCases) { id in
+                ForEach(DeviceID.shown) { id in
                     DeviceCard(id: id)
                 }
             }
