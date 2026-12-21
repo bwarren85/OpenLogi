@@ -168,9 +168,15 @@ mod tests {
     #[test]
     fn the_agents_own_menu_bar_item_is_turned_off() {
         let mut config = Config::default();
-        assert!(config.app_settings.show_in_menu_bar, "upstream shows it by default");
+        assert!(
+            config.app_settings.show_in_menu_bar,
+            "upstream shows it by default"
+        );
         assert!(hide_agent_menu_bar_item(&mut config), "a change to save");
         assert!(!config.app_settings.show_in_menu_bar);
-        assert!(!hide_agent_menu_bar_item(&mut config), "nothing to save once it's off");
+        assert!(
+            !hide_agent_menu_bar_item(&mut config),
+            "nothing to save once it's off"
+        );
     }
 }
