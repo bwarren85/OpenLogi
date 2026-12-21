@@ -428,6 +428,6 @@ fn find() -> Result<(IoObject, String), OpenError> {
 /// Whether another app is capturing from the Brio right now.
 fn in_use() -> bool {
     let busy = openlogi_camera::cameras_in_use();
-    crate::devices::brio(&openlogi_camera::enumerate_cameras())
+    crate::devices::brio_camera(&openlogi_camera::enumerate_cameras())
         .is_some_and(|brio| busy.contains(&brio.unique_id))
 }

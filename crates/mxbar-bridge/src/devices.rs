@@ -175,14 +175,19 @@ fn battery(info: &BatteryInfo) -> Battery {
 
 /// Pick the MX Brio out of the connected Logitech cameras, by name.
 #[must_use]
-pub fn brio(cameras: &[Camera]) -> Option<Brio> {
+pub fn brio_camera(cameras: &[Camera]) -> Option<&Camera> {
     cameras
         .iter()
         .find(|camera| camera.name.to_ascii_lowercase().contains("brio"))
-        .map(|camera| Brio {
-            name: camera.name.clone(),
-            unique_id: camera.unique_id.clone(),
-        })
+}
+
+/// The MX Brio as Swift sees it.
+#[must_use]
+pub fn brio(camera: &Camera) -> Brio {
+    Brio {
+        name: camera.name.clone(),
+        unique_id: camera.unique_id.clone(),
+    }
 }
 
 #[cfg(test)]

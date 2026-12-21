@@ -5,6 +5,8 @@
 //! The agent socket follows `OPENLOGI_PROFILE`: `dev` meets the mock agent,
 //! unset meets the installed agent.
 
+mod camera;
+mod config;
 mod devices;
 pub mod uvc;
 
@@ -12,11 +14,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
+use openlogi_camera::Camera;
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
+pub use camera::{
+    Auto, AutoInfo, CameraError, CameraPanel, Control, ControlInfo, Fov, PreviewMode, Profile,
+    SlowLink,
+};
 pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, PowerState, Transport};
 
 uniffi::setup_scaffolding!();
@@ -51,8 +58,13 @@ pub trait BridgeListener: Send + Sync {
     fn on_connection(&self, state: ConnectionState);
     /// The mice as of the agent's latest snapshot. Sent only when they change.
     fn on_mice(&self, mice: Mice);
-    /// The Brio appearing (`Some`) or going away (`None`). Sent only on change.
+    /// The Brio appearing (`Some`) or going away (`None`). Sent only on change,
+    /// after the saved camera settings have been written to a Brio that
+    /// appeared.
     fn on_brio(&self, brio: Option<Brio>);
+    /// The saved camera settings were written to the Brio again after the
+    /// first attempt failed: re-read the camera panel.
+    fn on_camera_reapplied(&self);
 }
 
 /// The bridge's handle, owned by the app for its lifetime.
@@ -60,6 +72,9 @@ pub trait BridgeListener: Send + Sync {
 pub struct Bridge {
     runtime: Runtime,
     tasks: Mutex<Vec<JoinHandle<()>>>,
+    saver: config::Saver,
+    /// The connected Brio, as the latest camera scan found it.
+    brio: Arc<Mutex<Option<Camera>>>,
 }
 
 /// Failure to set the bridge up.
@@ -86,9 +101,15 @@ impl Bridge {
             .map_err(|e| BridgeError::Runtime {
                 message: e.to_string(),
             })?;
+        let saver = config::Saver {
+            link: config::AgentLink::default(),
+            runtime: runtime.handle().clone(),
+        };
         Ok(Arc::new(Self {
             runtime,
             tasks: Mutex::new(Vec::new()),
+            saver,
+            brio: Arc::new(Mutex::new(None)),
         }))
     }
 
@@ -96,8 +117,12 @@ impl Bridge {
     /// Starting again replaces the previous listener.
     pub fn start(&self, listener: Arc<dyn BridgeListener>) {
         self.stop();
-        let agent = self.runtime.spawn(observe_agent(listener.clone()));
-        let camera = self.runtime.spawn(watch_brio(listener));
+        let agent = self
+            .runtime
+            .spawn(observe_agent(listener.clone(), self.saver.link.clone()));
+        let camera = self
+            .runtime
+            .spawn(watch_brio(listener, Arc::clone(&self.brio)));
         self.tasks().extend([agent, camera]);
     }
 
@@ -115,6 +140,16 @@ impl Bridge {
         // half-updated.
         self.tasks.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn brio(&self) -> Option<Camera> {
+        lock(&self.brio).clone()
+    }
+}
+
+/// Lock a slot that is only ever replaced whole, so a panic can't leave it
+/// half-written.
+fn lock<T>(slot: &Mutex<T>) -> MutexGuard<'_, T> {
+    slot.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Drop for Bridge {
@@ -133,7 +168,7 @@ fn reconnect_backoff() -> ExponentialBackoff {
 }
 
 /// Connect, observe until the connection drops, and repeat, forever.
-async fn observe_agent(listener: Arc<dyn BridgeListener>) {
+async fn observe_agent(listener: Arc<dyn BridgeListener>, link: config::AgentLink) {
     let mut backoff = reconnect_backoff();
     loop {
         listener.on_connection(ConnectionState::Connecting);
@@ -141,7 +176,9 @@ async fn observe_agent(listener: Arc<dyn BridgeListener>) {
             Ok(client) => {
                 backoff = reconnect_backoff();
                 listener.on_connection(ConnectionState::Connected);
+                link.connected(client.clone());
                 report_mice(client, listener.as_ref()).await;
+                link.disconnected();
             }
             Err(error) => listener.on_connection(connection_state(&error)),
         }
@@ -176,13 +213,30 @@ fn connection_state(error: &ConnectError) -> ConnectionState {
     }
 }
 
-/// Report the Brio's presence whenever it changes (KVM switch, replug).
-async fn watch_brio(listener: Arc<dyn BridgeListener>) {
+/// Report the Brio's presence whenever it changes (KVM switch, replug), and
+/// write the saved camera settings to it each time it appears: another
+/// computer on the KVM may have changed them.
+async fn watch_brio(listener: Arc<dyn BridgeListener>, slot: Arc<Mutex<Option<Camera>>>) {
+    let mut watch = camera::BrioWatch::default();
     let mut last: Option<Option<Brio>> = None;
     loop {
         // Enumeration goes through AVFoundation and IOKit and blocks.
-        if let Ok(cameras) = tokio::task::spawn_blocking(openlogi_camera::enumerate_cameras).await {
-            let brio = devices::brio(&cameras);
+        if let Ok(cameras) = tokio::task::spawn_blocking(camera::cameras).await {
+            let found = devices::brio_camera(&cameras).cloned();
+            lock(&slot).clone_from(&found);
+            let retry = last.as_ref().is_some_and(Option::is_some);
+            if watch.scanned(found.as_ref().map(|c| c.unique_id.as_str()))
+                && let Some(brio) = found.clone()
+            {
+                let applied = tokio::task::spawn_blocking(move || camera::reapply(&brio))
+                    .await
+                    .unwrap_or(false);
+                watch.applied(applied);
+                if applied && retry && last.as_ref() == Some(&found.as_ref().map(devices::brio)) {
+                    listener.on_camera_reapplied();
+                }
+            }
+            let brio = found.as_ref().map(devices::brio);
             if last.as_ref() != Some(&brio) {
                 listener.on_brio(brio.clone());
                 last = Some(brio);
