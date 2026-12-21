@@ -106,7 +106,9 @@ pub enum BridgeError {
 
 #[uniffi::export]
 impl Bridge {
-    /// Create the bridge. Nothing connects until [`Bridge::start`].
+    /// Create the bridge. Nothing connects until [`Bridge::start`]. Create it
+    /// before registering the agent: it writes the setting that keeps the
+    /// agent's own menu bar item from showing on the agent's first run.
     ///
     /// # Errors
     ///
@@ -121,6 +123,8 @@ impl Bridge {
             .map_err(|e| BridgeError::Runtime {
                 message: e.to_string(),
             })?;
+        // Best effort, like the same change on every connect.
+        let _ = config::hide_agent_menu_bar_item_before_start();
         let saver = config::Saver {
             link: config::AgentLink::default(),
             runtime: runtime.handle().clone(),

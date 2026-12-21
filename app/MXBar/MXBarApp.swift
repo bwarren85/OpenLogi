@@ -10,6 +10,8 @@ struct MXBarApp: App {
     @State private var loginItems: LoginItems
 
     init() {
+        // Before `loginItems.setUp()` starts the agent: creating the bridge
+        // turns off the agent's own menu bar item, even on a new config.
         let model = AgentModel()
         _model = State(initialValue: model)
         _floating = State(initialValue: FloatingPreview(preview: model.preview))
