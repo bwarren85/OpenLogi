@@ -116,6 +116,31 @@ fn hide_agent_menu_bar_item(config: &mut Config) -> bool {
     changed
 }
 
+/// Save the agent's own menu bar item as off if the config has it on (as a
+/// config that doesn't exist yet does). Returns the revision to have the
+/// agent reload, or `None` when there was nothing to change.
+fn save_agent_menu_bar_item_off() -> Result<Option<ConfigRevision>, ConfigError> {
+    if !read()?.app_settings.show_in_menu_bar {
+        return Ok(None);
+    }
+    save(|config| {
+        hide_agent_menu_bar_item(config);
+    })
+    .map(|(_, revision)| Some(revision))
+}
+
+/// Turn the agent's own menu bar item off before the agent first runs. On a
+/// new config the agent would otherwise draw it until MXBar connects, and
+/// macOS 27 then ties MXBar's menu bar switch to the agent's icon
+/// (`docs/plans/phase-5.md`). [`crate::Bridge::new`] calls this, and the app
+/// creates the bridge before it registers the agent.
+///
+/// # Errors
+/// The config couldn't be loaded or saved.
+pub(crate) fn hide_agent_menu_bar_item_before_start() -> Result<(), ConfigError> {
+    save_agent_menu_bar_item_off().map(|_| ())
+}
+
 /// Turn the agent's own menu bar item off if it's on, and have the agent
 /// reload so it disappears now. Run on every connect, so a reset or
 /// hand-edited config can't bring it back.
@@ -123,20 +148,12 @@ fn hide_agent_menu_bar_item(config: &mut Config) -> bool {
 /// # Errors
 /// The config couldn't be loaded or saved.
 pub(crate) async fn keep_agent_out_of_menu_bar(client: &AgentClient) -> Result<(), ConfigError> {
-    let shown = tokio::task::spawn_blocking(|| read().map(|c| c.app_settings.show_in_menu_bar))
+    let saved = tokio::task::spawn_blocking(save_agent_menu_bar_item_off)
         .await
-        .unwrap_or(Ok(false))?;
-    if !shown {
+        .unwrap_or(Ok(None))?;
+    let Some(revision) = saved else {
         return Ok(());
-    }
-    let saved = tokio::task::spawn_blocking(|| {
-        save(|config| {
-            hide_agent_menu_bar_item(config);
-        })
-    })
-    .await;
-    let Ok(saved) = saved else { return Ok(()) };
-    let (_, revision) = saved?;
+    };
     let saved = SavedConfig {
         revision,
         chosen: Vec::new(),

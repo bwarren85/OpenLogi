@@ -55,7 +55,7 @@ Left for later (minor, from the final review):
 - the official-OpenLogi check in `install.sh` only looks at two paths;
 - `AppDelegate` has a redundant `@MainActor`/`assumeIsolated`;
 - `build-agent.sh` uses `--locked` but `build-bridge.sh` doesn't;
-- on a brand-new config, the agent can draw its own menu bar icon once before MXBar first connects.
+- ~~on a brand-new config, the agent can draw its own menu bar icon once before MXBar first connects~~ (fixed 22 Dec 2026: creating the bridge writes the setting before the agent is registered).
 
 ## Menu bar icon on macOS 27
 
@@ -68,6 +68,6 @@ Cause: macOS, not MXBar's code. MenuBarAgent keeps one entry per app in `~/Libra
 
 Restarting MenuBarAgent didn't rebuild the entry. What fixed it was removing MXBar's entry through cfprefsd (`defaults import`), then restarting MenuBarAgent and opening MXBar. The rebuilt entry lists `com.bwarren85.mxbar`, and the switch now hides the icon while MXBar runs. The stale entry of an old Courier Debug build (`com.brad.courier`) was removed in the same change. The file needs Full Disk Access to read, so the change ran from Terminal with temporary Full Disk Access.
 
-To keep it fixed, MXBar Agent must never draw its own icon. The bridge turns `show_in_menu_bar` off on every connect, but on a brand-new config the agent could still draw it once before MXBar first connects, because upstream's default is on.
+To keep it fixed, MXBar Agent must never draw its own icon. The bridge turns `show_in_menu_bar` off when it's created, before MXBar registers the agent, and again on every connect. (Upstream's default is on.)
 
 Reference: github.com/boringbar/chest, `docs/APPROACH.md`.
