@@ -52,7 +52,12 @@ final class AgentModel {
         }
     }
 
-    fileprivate func apply(_ state: ConnectionState) { connection = state }
+    fileprivate func apply(_ state: ConnectionState) {
+        connection = state
+        // What the agent last reported says nothing once it's gone; the next
+        // connection's first snapshot repopulates the mice.
+        if state != .connected { mice = Mice(master: nil, anywhere: nil) }
+    }
     fileprivate func apply(_ mice: Mice) { self.mice = mice }
     fileprivate func apply(_ brio: Brio?) { self.brio = .some(brio) }
 }
