@@ -31,3 +31,10 @@ Saved to `docs/plans/phase-4.md` before any code. The agent already runs remaps 
 
 ## Commits
 One per step: `docs: plan Phase 4`, `feat(bridge): read button bindings`, `feat(app): add the MX Master 4 drawing`, and so on.
+
+## Changes during the build
+
+- **Renders, not drawings.** The traced line drawings were rejected. MXBar instead fetches Logitech's renders and button hotspots at runtime from upstream's public asset mirrors (`openlogi-assets`), as OpenLogi's own app does, into `~/Library/Caches/<bundle id>/device-art`. Nothing is committed, so the repo stays public and code-only. Mice get the render for the colour they report; the MX Brio doesn't report one, so it uses the graphite default.
+- **Button positions** come from Logitech's metadata for the side render; left and right click sit below it.
+- **Home page instead of a sidebar.** The window opens on a card per device with its render and state; clicking one opens its page, the back button or ⌘0 returns. ⌘1–3 and the menu bar still open a page directly. Page headers show the render in place of the symbol tile.
+- **App picker** adds an app with an Open panel in /Applications rather than a list of running apps.
