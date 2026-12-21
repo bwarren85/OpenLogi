@@ -42,8 +42,9 @@ final class CameraModel {
 
     func dismissProblem() { problem = nil }
 
-    /// A slider moved: set the camera live without saving. Only the newest
-    /// value per control is sent, as fast as the camera takes them.
+    /// A slider or framing gesture moved: set the camera live without saving.
+    /// Only the newest value per control is sent, batched, at most every
+    /// `dragInterval`.
     func drag(_ control: Control, to value: Int32) {
         pendingDrags[control] = value
         if !dragInFlight { sendNextDrag() }
@@ -91,17 +92,24 @@ final class CameraModel {
         }
     }
 
+    /// The shortest gap between live writes. Each write seizes the camera's
+    /// USB device, which can cost the stream a frame, so a drag sends its
+    /// newest values about 20 times a second rather than on every mouse move.
+    private static let dragInterval: TimeInterval = 0.05
+
     private func sendNextDrag() {
-        guard let (control, value) = pendingDrags.popFirst() else {
+        guard !pendingDrags.isEmpty else {
             dragInFlight = false
             return
         }
+        let values = pendingDrags.map { ControlValue(control: $0.key, value: $0.value) }
+        pendingDrags = [:]
         dragInFlight = true
         let bridge = bridge
         queue.async {
             // A live value that doesn't land is corrected by the commit.
-            try? bridge.previewControl(control: control, value: value)
-            DispatchQueue.main.async {
+            try? bridge.previewControls(values: values)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragInterval) {
                 MainActor.assumeIsolated { self.sendNextDrag() }
             }
         }
