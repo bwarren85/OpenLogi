@@ -327,6 +327,25 @@ struct DeviceHeader: View {
     }
 }
 
+/// A connected device's render at menu bar panel size, or its tile until one
+/// is cached. Every device gets the same width, wide enough for the Brio, so
+/// the names line up.
+struct MenuDevicePicture: View {
+    @Environment(AgentModel.self) private var model
+    let id: DeviceID
+
+    var body: some View {
+        Group {
+            if let image = model.images?[id] {
+                DeviceRender(image: image)
+            } else {
+                DeviceTile(id: id, size: 30, isPresent: true)
+            }
+        }
+        .frame(width: 44, height: 34)
+    }
+}
+
 /// A device's Logitech render, scaled to fit. Decorative: the name beside it
 /// carries the meaning.
 struct DeviceRender: View {
