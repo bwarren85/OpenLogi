@@ -50,7 +50,7 @@ if pgrep -xq MXBar; then
     done
 fi
 
-echo "Installing to $DEST…"
+echo "Installing to ${DEST}…"
 rm -rf "$DEST"
 ditto "$BUILT" "$DEST"
 
