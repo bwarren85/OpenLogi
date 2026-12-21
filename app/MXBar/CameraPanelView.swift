@@ -272,14 +272,14 @@ private struct FramingGestures: ViewModifier {
                 }
                 let start = dragStart ?? (pan.current, tilt.current)
                 dragStart = start
-                // Arc-seconds per point: the visible width, in degrees, over
-                // the preview's width. Dragging moves the picture with the
-                // pointer, so the camera turns the other way.
-                let visible = (panel?.fov ?? .wide).horizontalDegrees * 100 / Double(zoom.current)
-                let perPoint = visible / Double(width) * 3600
+                // Arc-seconds per point: how many pan degrees span the visible
+                // width, over the preview's width. Dragging moves the picture
+                // with the pointer, so the camera turns the other way.
+                let span = (panel?.fov ?? .wide).panDegreesAcross * 100 / Double(zoom.current)
+                let perPoint = span / Double(width) * 3600
                 let across = preview.mirrored ? value.translation.width : -value.translation.width
-                send(.pan, clamp(Double(start.pan) + across * perPoint, pan))
-                send(.tilt, clamp(Double(start.tilt) + value.translation.height * perPoint, tilt))
+                send(.pan, clampToStep(Double(start.pan) + across * perPoint, pan))
+                send(.tilt, clampToStep(Double(start.tilt) + value.translation.height * perPoint, tilt))
             }
             .onEnded { _ in
                 showsZoomHint = false
@@ -344,6 +344,13 @@ private struct FramingGestures: ViewModifier {
     private func clamp(_ value: Double, _ info: ControlInfo) -> Int32 {
         Int32(min(Double(info.max), max(Double(info.min), value.rounded())))
     }
+
+    /// Clamp a pan or tilt value and round it to whole degrees: the Brio
+    /// keeps finer values but only moves its crop a degree at a time
+    /// (docs/brio-xu.md), so anything finer is a write that changes nothing.
+    private func clampToStep(_ value: Double, _ info: ControlInfo) -> Int32 {
+        clamp((value / 3600).rounded() * 3600, info)
+    }
 }
 
 /// Scroll-wheel zoom over the preview. SwiftUI has no scroll-wheel gesture on
@@ -384,12 +391,15 @@ private final class ScrollZoom {
 }
 
 extension Fov {
-    /// The picture's horizontal angle at 16:9, from the diagonal preset.
-    var horizontalDegrees: Double {
+    /// How many degrees of the camera's pan span the picture's width at 1×
+    /// zoom. Measured at 90°: at 4× one pan degree moves the picture about 7%
+    /// of its width (docs/brio-xu.md). The narrower presets are scaled by
+    /// their angle, which is an estimate.
+    var panDegreesAcross: Double {
         switch self {
-        case .wide: 82
-        case .medium: 70
-        case .narrow: 58
+        case .wide: 57
+        case .medium: 49
+        case .narrow: 40
         }
     }
 }
