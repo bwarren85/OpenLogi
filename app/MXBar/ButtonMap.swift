@@ -49,7 +49,7 @@ struct ButtonMap: View {
                 Canvas { context, _ in
                     for state in shown {
                         guard let line = layout.leader(for: state.control) else { continue }
-                        let active = state.control == hovered || state.control == editing
+                        let active = isActive(state.control)
                         var path = Path()
                         path.move(to: line.from)
                         path.addLine(to: line.elbow)
@@ -67,8 +67,9 @@ struct ButtonMap: View {
                 .allowsHitTesting(false)
                 ForEach(shown, id: \.control) { state in
                     if let frame = layout.callouts[state.control] {
-                        callout(state, alignment: frame.midX < proxy.size.width / 2 ? .trailing : .leading)
-                            .frame(width: frame.width, alignment: frame.midX < proxy.size.width / 2 ? .trailing : .leading)
+                        let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
+                        callout(state, alignment: alignment)
+                            .frame(width: frame.width, alignment: Alignment(horizontal: alignment, vertical: .center))
                             .position(x: frame.midX, y: frame.midY)
                     }
                 }
@@ -88,8 +89,8 @@ struct ButtonMap: View {
                 summaryText(state)
                     .lineLimit(state.isGesture ? 4 : 2)
                     .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-                    .foregroundStyle(isOverridden(state) || buttons.app == nil ? .primary : .secondary)
-                if isOverridden(state), let app = buttons.app {
+                    .foregroundStyle(state.hasAppOverride || buttons.app == nil ? .primary : .secondary)
+                if state.hasAppOverride, let app = buttons.app {
                     Label("Only in \(AppInfo.name(app))", systemImage: "app.badge")
                         .font(.caption2)
                         .foregroundStyle(.tint)
@@ -97,14 +98,19 @@ struct ButtonMap: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(state.control == hovered || state.control == editing
-                        ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
+            .background(isActive(state.control) ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
                         in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .pointerStyle(.link)
-        .onHover { hovered = $0 ? state.control : (hovered == state.control ? nil : hovered) }
+        .onHover { inside in
+            if inside {
+                hovered = state.control
+            } else if hovered == state.control {
+                hovered = nil
+            }
+        }
         .popover(isPresented: Binding {
             editing == state.control
         } set: { shown in
@@ -124,7 +130,7 @@ struct ButtonMap: View {
             ForEach(panel.controls.filter(\.isPrimaryClick), id: \.control) { state in
                 let alignment: HorizontalAlignment = state.control == .left ? .leading : .trailing
                 callout(state, alignment: alignment)
-                    .frame(maxWidth: .infinity, alignment: state.control == .left ? .leading : .trailing)
+                    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
             }
         }
     }
@@ -140,14 +146,15 @@ struct ButtonMap: View {
         }
     }
 
-    private func isOverridden(_ state: ControlState) -> Bool {
-        state.appOverride != nil || state.appOverrideDown != nil
+    /// Hovered, or open in the inspector.
+    private func isActive(_ control: MouseControl) -> Bool {
+        control == hovered || control == editing
     }
 
     /// A callout's height: one more line for the app note, two more for a
     /// gesture button's directions.
     private func calloutHeight(_ state: ControlState) -> CGFloat {
-        46 + (state.isGesture ? 36 : 0) + (isOverridden(state) && buttons.app != nil ? 15 : 0)
+        46 + (state.isGesture ? 36 : 0) + (state.hasAppOverride && buttons.app != nil ? 15 : 0)
     }
 
     /// What the button does, in the profile shown, shown with arrows.
@@ -162,7 +169,7 @@ struct ButtonMap: View {
 
     /// What the button does, in the profile shown.
     private func summary(_ state: ControlState) -> [SummaryPart] {
-        if buttons.app != nil, isOverridden(state) {
+        if buttons.app != nil, state.hasAppOverride {
             if state.control == .thumbWheel {
                 return [.up(state.appOverride?.label ?? "Same as All Apps"),
                         .down(state.appOverrideDown?.label ?? "Same as All Apps")]
@@ -173,7 +180,7 @@ struct ButtonMap: View {
         case .single(let action): return [.plain(action.label)]
         case .tapAndHold(let tap, let hold): return [.plain(tap.label), .plain("Hold: \(hold.label)")]
         case .gesture(let directions):
-            return [Direction.click, .up, .down, .left, .right].compactMap { direction in
+            return Direction.listed.compactMap { direction in
                 directions.first { $0.direction == direction }.map { SummaryPart(direction, $0.action.label) }
             }
         case .wheelHold(let click): return [.plain(click.label), .plain("Hold to scroll sideways")]
@@ -217,6 +224,9 @@ extension ControlState {
     var isGesture: Bool {
         if case .gesture = binding { true } else { false }
     }
+
+    /// The app profile shown sets its own action for this control.
+    var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
 }
 
 /// Places the render in the middle and the callouts in a column either side,
@@ -307,7 +317,7 @@ struct ActionInspector: View {
                     Spacer()
                     if buttons.app != nil {
                         Button("Same as All Apps") { buttons.reset(control) }
-                            .disabled(state.appOverride == nil && state.appOverrideDown == nil)
+                            .disabled(!state.hasAppOverride)
                     } else {
                         Button("Reset to Default") { buttons.reset(control) }
                             .disabled(state.isDefault)
@@ -326,8 +336,8 @@ struct ActionInspector: View {
             row("Turn up", ActionPicker(current: up) { buttons.set(control, .thumbUp, to: $0) })
             row("Turn down", ActionPicker(current: down) { buttons.set(control, .thumbDown, to: $0) })
         case .gesture(let directions):
-            gestureToggle(on: true, state)
-            ForEach([Direction.click, .up, .down, .left, .right], id: \.self) { direction in
+            gestureToggle(on: true)
+            ForEach(Direction.listed, id: \.self) { direction in
                 if let entry = directions.first(where: { $0.direction == direction }) {
                     row(direction.label, ActionPicker(current: entry.action) {
                         buttons.set(control, .direction(direction: direction), to: $0)
@@ -335,7 +345,7 @@ struct ActionInspector: View {
                 }
             }
         case .single(let action):
-            if state.canGesture { gestureToggle(on: false, state) }
+            if state.canGesture { gestureToggle(on: false) }
             row("Press", ActionPicker(current: action) { buttons.set(control, .tap, to: $0) })
             if state.canHold {
                 row("Hold", ActionPicker(current: nil, noneLabel: "Nothing") {
@@ -343,7 +353,7 @@ struct ActionInspector: View {
                 })
             }
         case .tapAndHold(let tap, let hold):
-            if state.canGesture { gestureToggle(on: false, state) }
+            if state.canGesture { gestureToggle(on: false) }
             row("Press", ActionPicker(current: tap) { buttons.set(control, .tap, to: $0) })
             row("Hold", ActionPicker(current: hold, noneLabel: "Nothing") {
                 buttons.set(control, .hold, to: $0)
@@ -363,20 +373,22 @@ struct ActionInspector: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         if control == .thumbWheel {
-            row("Turn up", ActionPicker(current: state.appOverride, noneLabel: "Same as All Apps", offersNone: false) {
-                buttons.set(control, .thumbUp, to: $0)
-            })
-            row("Turn down", ActionPicker(current: state.appOverrideDown, noneLabel: "Same as All Apps", offersNone: false) {
-                buttons.set(control, .thumbDown, to: $0)
-            })
+            row("Turn up", overridePicker(current: state.appOverride, slot: .thumbUp))
+            row("Turn down", overridePicker(current: state.appOverrideDown, slot: .thumbDown))
         } else {
-            row("Press", ActionPicker(current: state.appOverride, noneLabel: "Same as All Apps", offersNone: false) {
-                buttons.set(control, .tap, to: $0)
-            })
+            row("Press", overridePicker(current: state.appOverride, slot: .tap))
         }
     }
 
-    private func gestureToggle(on: Bool, _ state: ControlState) -> some View {
+    /// An app override's picker: unset follows All Apps, cleared with the
+    /// inspector's own button rather than a "Do Nothing" item.
+    private func overridePicker(current: ActionChoice?, slot: BindingSlot) -> ActionPicker {
+        ActionPicker(current: current, noneLabel: "Same as All Apps", offersNone: false) {
+            buttons.set(control, slot, to: $0)
+        }
+    }
+
+    private func gestureToggle(on: Bool) -> some View {
         Toggle("Hold and swipe for gestures", isOn: Binding {
             on
         } set: { buttons.setGestures(control, on: $0) })
@@ -495,6 +507,12 @@ struct ActionShortcutRecorder: View {
         }
     }
 
+    /// The modifiers in the order macOS menus write them, with their glyph
+    /// and the name the agent's shortcut parser reads.
+    private static let modifiers: [(flag: NSEvent.ModifierFlags, glyph: String, name: String)] = [
+        (.control, "⌃", "Ctrl"), (.option, "⌥", "Option"), (.shift, "⇧", "Shift"), (.command, "⌘", "Cmd"),
+    ]
+
     private func handle(_ event: NSEvent) {
         if event.type == .flagsChanged {
             held = Self.glyphs(event.modifierFlags)
@@ -511,10 +529,7 @@ struct ActionShortcutRecorder: View {
 
     /// Held modifiers the way macOS menus write them: ⌃⌥⇧⌘.
     private static func glyphs(_ flags: NSEvent.ModifierFlags) -> String {
-        [(NSEvent.ModifierFlags.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
-            .filter { flags.contains($0.0) }
-            .map(\.1)
-            .joined()
+        modifiers.filter { flags.contains($0.flag) }.map(\.glyph).joined()
     }
 
     private static let named: [UInt16: String] = [
@@ -532,16 +547,12 @@ struct ActionShortcutRecorder: View {
         return character
     }
 
-    static func keys(for event: NSEvent) -> String? {
+    /// The shortcut as "Cmd+Shift+K", or `nil` for a key with no name.
+    private static func keys(for event: NSEvent) -> String? {
         let key = key(for: event)
         guard !key.isEmpty else { return nil }
-        let flags = event.modifierFlags
-        var parts: [String] = []
-        if flags.contains(.control) { parts.append("Ctrl") }
-        if flags.contains(.option) { parts.append("Option") }
-        if flags.contains(.shift) { parts.append("Shift") }
-        if flags.contains(.command) { parts.append("Cmd") }
-        return (parts + [key]).joined(separator: "+")
+        let held = modifiers.filter { event.modifierFlags.contains($0.flag) }.map(\.name)
+        return (held + [key]).joined(separator: "+")
     }
 }
 

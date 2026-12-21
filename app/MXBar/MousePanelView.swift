@@ -105,10 +105,11 @@ struct MouseHeader: View {
     let mouse: Mouse?
 
     var body: some View {
+        let isOnline = mouse?.online == true
         DeviceHeader(id: id,
-                     isPresent: mouse?.online == true,
+                     isPresent: isOnline,
                      status: status,
-                     battery: mouse?.online == true ? mouse?.battery : nil)
+                     battery: isOnline ? mouse?.battery : nil)
     }
 
     private var status: String {

@@ -105,15 +105,11 @@ private struct DeviceCard: View {
     /// while the device isn't connected.
     @ViewBuilder private var picture: some View {
         if let image = model.images?[id] {
-            Image(nsImage: image)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
+            DeviceRender(image: image)
                 // The camera is wide and short; held narrower it weighs about
                 // the same as the mice beside it.
                 .frame(maxWidth: id == .brio ? 210 : nil)
                 .opacity(model.isPresent(id) ? 1 : 0.55)
-                .accessibilityHidden(true)
         } else {
             Image(systemName: id.systemImage)
                 .font(.system(size: 64, weight: .light))
