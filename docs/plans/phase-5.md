@@ -41,7 +41,7 @@ Signed off on 22 Dec 2026. All hardware checks passed on the installed build on 
 - the menu bar switch hides and restores the icon;
 - the window adds and removes the Dock icon.
 
-Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (77 tests) on `mxbar-bridge`. Xcode Debug and Release builds succeed with no Swift warnings, and `codesign --verify --deep --strict` passes on both. The only warnings come from upstream's root `Cargo.toml` (an unused `description` field) and Xcode's App Intents metadata note. The only upstream change remains the workspace `members` line. Code-simplifier made three small changes, each committed on its own (e44919c6, ce8b0d73, deae58bc).
+Checks at phase end: `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` (77 tests) on `mxbar-bridge`. Xcode Debug and Release builds succeed with no Swift warnings, and `codesign --verify --deep --strict` passes on both. The only warnings come from upstream's root `Cargo.toml` (an unused `description` field) and Xcode's App Intents metadata note. The only upstream change remains the workspace `members` line. Code-simplifier made three small changes, each committed on its own (07a28fe5, f68dc0b8, 5ba9a41c).
 
 Found and fixed during the phase:
 - The agent's own menu bar item showed. Upstream defaults `show_in_menu_bar` to on, so the bridge now turns it off on every connect (26c8ee5a).
