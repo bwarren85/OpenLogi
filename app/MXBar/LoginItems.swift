@@ -38,7 +38,7 @@ final class LoginItems {
     /// Register the agent (always) and, the first time, MXBar itself.
     func setUp() {
         guard isInstalled else { return }
-        if agent.status == .notRegistered || agent.status == .notFound {
+        if [.notRegistered, .notFound].contains(agent.status) {
             attempt { try agent.register() }
         }
         if !UserDefaults.standard.bool(forKey: Self.setUpKey) {
