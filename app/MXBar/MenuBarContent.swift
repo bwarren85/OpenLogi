@@ -103,7 +103,7 @@ private struct MouseRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(id.displayName)
                     if let mouse {
-                        Text(mouse.transport.label)
+                        TransportBadge(transport: mouse.transport, size: 10)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

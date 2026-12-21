@@ -280,6 +280,8 @@ struct DeviceHeader: View {
     let isPresent: Bool
     let status: String
     var battery: Battery?
+    /// How a connected mouse reaches the Mac, shown after the status.
+    var transport: Transport?
     /// The camera is streaming: the dot turns red.
     var isLive = false
 
@@ -292,8 +294,11 @@ struct DeviceHeader: View {
                 HStack(spacing: 6) {
                     StatusDot(isPresent: isPresent, isLive: isLive)
                     Text(status)
-                        .foregroundStyle(.secondary)
+                    if let transport {
+                        TransportBadge(transport: transport, size: 13)
+                    }
                 }
+                .foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
             if let battery {
@@ -517,5 +522,50 @@ struct StatusDot: View {
         if isLive { return AnyShapeStyle(.red) }
         if isPresent { return AnyShapeStyle(.green) }
         return AnyShapeStyle(.tertiary)
+    }
+}
+
+/// How a mouse reaches the Mac: the Logi Bolt mark, as Options+ shows it,
+/// or "Bluetooth" (macOS has no public Bluetooth symbol). Takes the
+/// surrounding text colour.
+struct TransportBadge: View {
+    let transport: Transport
+    /// The Bolt mark's height; about the cap height of the text beside it.
+    var size: CGFloat = 12
+
+    var body: some View {
+        switch transport {
+        case .bolt:
+            BoltMark()
+                .frame(width: size, height: size)
+                .accessibilityElement()
+                .accessibilityLabel(transport.label)
+                .help(transport.label)
+        case .bluetooth:
+            Text(transport.label)
+        }
+    }
+}
+
+/// The Logi Bolt mark: two interlocking chevrons. Traced from upstream's
+/// `openlogi-ui/action-icons/bolt.svg` (MIT/Apache), whose 32-unit view box
+/// starts at (7, 7).
+struct BoltMark: Shape {
+    private static let polygons: [[CGPoint]] = [
+        [(25.5367, 36.4498), (15.7592, 21.831), (22.9999, 21.831), (15.7911, 10.772),
+         (7.66663, 23.3069), (16.1851, 36.4498)],
+        [(29.8498, 36.3957), (38.3333, 23.3069), (29.8148, 10.1641), (20.0492, 10.1641),
+         (29.3888, 24.9927), (22.361, 24.9927)],
+    ].map { $0.map { CGPoint(x: $0.0 - 7, y: $0.1 - 7) } }
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 32
+        let origin = CGPoint(x: rect.midX - 16 * scale, y: rect.midY - 16 * scale)
+        var path = Path()
+        for polygon in Self.polygons {
+            path.addLines(polygon.map { CGPoint(x: origin.x + $0.x * scale, y: origin.y + $0.y * scale) })
+            path.closeSubpath()
+        }
+        return path
     }
 }

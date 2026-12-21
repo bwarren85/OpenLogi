@@ -109,14 +109,15 @@ struct MouseHeader: View {
         DeviceHeader(id: id,
                      isPresent: isOnline,
                      status: status,
-                     battery: isOnline ? mouse?.battery : nil)
+                     battery: isOnline ? mouse?.battery : nil,
+                     transport: isOnline ? mouse?.transport : nil)
     }
 
     private var status: String {
         guard let mouse else {
             return model.connection.isConnected ? "Not found" : "Waiting for the OpenLogi agent"
         }
-        return mouse.online ? "Connected over \(mouse.transport.label)" : "Asleep or out of range"
+        return mouse.online ? "Connected" : "Asleep or out of range"
     }
 }
 
