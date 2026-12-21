@@ -38,9 +38,7 @@ private struct DeviceRow: View {
     let id: DeviceID
 
     var body: some View {
-        HStack(spacing: 10) {
-            icon
-                .frame(width: 34, height: 34)
+        Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(id.displayName)
                 Text(subtitle)
@@ -48,27 +46,11 @@ private struct DeviceRow: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-        }
-        .padding(.vertical, 3)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The device's render when one is cached, its symbol otherwise. Dimmed
-    /// while the device isn't connected.
-    @ViewBuilder private var icon: some View {
-        if let image = model.images?[id] {
-            Image(nsImage: image)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .opacity(isPresent ? 1 : 0.6)
-                .accessibilityHidden(true)
-        } else {
+        } icon: {
             Image(systemName: id.systemImage)
-                .font(.title3)
                 .foregroundStyle(isPresent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .accessibilityHidden(true)
         }
+        .padding(.vertical, 2)
     }
 
     /// Connected right now: an online mouse, or a plugged-in Brio.

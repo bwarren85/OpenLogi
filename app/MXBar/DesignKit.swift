@@ -275,6 +275,7 @@ struct PendingWrite {
 
 /// The top of a device's page: its tile, name, state and battery.
 struct DeviceHeader: View {
+    @Environment(AgentModel.self) private var model
     let id: DeviceID
     let isPresent: Bool
     let status: String
@@ -284,7 +285,7 @@ struct DeviceHeader: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            DeviceTile(id: id, size: 52, isPresent: isPresent)
+            picture
             VStack(alignment: .leading, spacing: 3) {
                 Text(id.displayName)
                     .font(.title2.weight(.semibold))
@@ -301,6 +302,22 @@ struct DeviceHeader: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The device's render when one is cached, its tile otherwise. Dimmed
+    /// while the device isn't connected.
+    @ViewBuilder private var picture: some View {
+        if let image = model.images?[id] {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(maxWidth: id == .brio ? 132 : 64, maxHeight: 64)
+                .opacity(isPresent ? 1 : 0.6)
+                .accessibilityHidden(true)
+        } else {
+            DeviceTile(id: id, size: 52, isPresent: isPresent)
+        }
     }
 }
 
