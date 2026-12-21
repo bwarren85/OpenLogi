@@ -252,9 +252,7 @@ private struct SmartShiftRows: View {
         Picker("Wheel mode", selection: Binding {
             setting.ratchet
         } set: { ratchet in
-            var next = setting
-            next.ratchet = ratchet
-            pointer.setSmartShift(next)
+            write { $0.ratchet = ratchet }
         }) {
             Text("Ratchet").tag(true)
             Text("Free spin").tag(false)
@@ -263,9 +261,7 @@ private struct SmartShiftRows: View {
         Toggle("SmartShift", isOn: Binding {
             setting.smart
         } set: { smart in
-            var next = setting
-            next.smart = smart
-            pointer.setSmartShift(next)
+            write { $0.smart = smart }
         })
         .disabled(!setting.ratchet)
         .help("Switch from ratchet to free spin when you flick the wheel")
@@ -276,9 +272,7 @@ private struct SmartShiftRows: View {
             step: 1,
             format: { String(format: "%.1f turns/s", $0 / 4) },
             commit: { threshold in
-                var next = setting
-                next.threshold = UInt8(threshold.rounded())
-                pointer.setSmartShift(next)
+                write { $0.threshold = UInt8(threshold.rounded()) }
             })
         .disabled(!setting.ratchet || !setting.smart)
         if let torque = setting.torque {
@@ -289,12 +283,17 @@ private struct SmartShiftRows: View {
                 step: 1,
                 format: { "\(Int($0.rounded()))%" },
                 commit: { force in
-                    var next = setting
-                    next.torque = UInt8(force.rounded())
-                    pointer.setSmartShift(next)
+                    write { $0.torque = UInt8(force.rounded()) }
                 })
             .disabled(!setting.ratchet)
         }
+    }
+
+    /// Write the current setting with one part changed.
+    private func write(_ change: (inout SmartShiftSetting) -> Void) {
+        var next = setting
+        change(&next)
+        pointer.setSmartShift(next)
     }
 }
 

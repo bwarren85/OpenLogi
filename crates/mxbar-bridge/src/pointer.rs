@@ -19,13 +19,11 @@ use openlogi_core::config::{
     Config, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution,
 };
 use openlogi_core::device::{Capabilities, DeviceInventory};
-use openlogi_core::device_order::{DeviceIdentity, DeviceStableId};
+use openlogi_core::device_order::{DeviceIdentity, DeviceStableId, PhysicalDeviceKey};
 use openlogi_core::hid::smartshift::{
     SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus, SmartShiftThreshold, TunableTorque,
 };
-use openlogi_core::hid::{
-    DeviceRoute, DpiInfo, ForceSensingInfo, PointerSpeed, ReportRateInfo, WriteError,
-};
+use openlogi_core::hid::{DeviceRoute, DpiInfo, ForceSensingInfo, PointerSpeed, ReportRateInfo};
 
 use crate::devices::{self, MouseId};
 
@@ -175,7 +173,7 @@ pub(crate) fn target(
     let identity = DeviceIdentity::from_parts(serial, unit_id);
     let key = config
         .resolve_device_key(&stable, device.online.then_some(&identity))
-        .map(openlogi_core::device_order::PhysicalDeviceKey::into_string);
+        .map(PhysicalDeviceKey::into_string);
     let capabilities = device
         .capabilities
         .unwrap_or_else(|| Capabilities::presumed_from_kind(device.kind));
@@ -293,15 +291,6 @@ pub(crate) fn scroll_resolution(high: bool) -> ScrollResolution {
     } else {
         ScrollResolution::Low
     }
-}
-
-/// Whether a failed read means the mouse simply lacks the feature, so the
-/// panel leaves that setting out rather than reporting a problem.
-pub(crate) fn lacks_feature(error: &WriteError) -> bool {
-    matches!(
-        error,
-        WriteError::FeatureUnsupported { .. } | WriteError::EmptyDpiList
-    )
 }
 
 #[cfg(test)]

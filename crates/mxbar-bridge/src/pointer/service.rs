@@ -1,15 +1,15 @@
 //! The pointer calls Swift makes. Each one blocks until the agent answers, so
 //! Swift calls them off the main thread.
 
-use openlogi_core::config::{Config, SmartShift};
+use openlogi_core::config::{Config, ConfigError, ScrollResolution, SmartShift};
 use openlogi_core::hid::{Dpi, PointerSpeed, ReportRate, WriteError};
 use openlogi_ipc::AgentClient;
 use tarpc::client::RpcError;
 use tarpc::context;
 
 use super::{
-    DeviceReads, HoldButton, PointerPanel, SmartShiftSetting, Target, lacks_feature, panel,
-    scroll_resolution, smartshift_status,
+    DeviceReads, HoldButton, PointerPanel, SmartShiftSetting, Target, panel, scroll_resolution,
+    smartshift_status,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock};
@@ -29,8 +29,8 @@ pub enum PointerError {
     Config { message: String },
 }
 
-impl From<openlogi_core::config::ConfigError> for PointerError {
-    fn from(error: openlogi_core::config::ConfigError) -> Self {
+impl From<ConfigError> for PointerError {
+    fn from(error: ConfigError) -> Self {
         Self::Config {
             message: error.to_string(),
         }
@@ -51,11 +51,7 @@ fn answer<T>(result: Result<Result<T, WriteError>, RpcError>) -> Result<T, Point
 /// A read for the panel: `None` when the mouse lacks the feature or didn't
 /// answer, so the panel leaves that setting out.
 fn optional<T>(result: Result<Result<T, WriteError>, RpcError>) -> Option<T> {
-    match result {
-        Ok(Ok(value)) => Some(value),
-        Ok(Err(error)) if lacks_feature(&error) => None,
-        Ok(Err(_)) | Err(_) => None,
-    }
+    result.ok()?.ok()
 }
 
 async fn read_device(client: &AgentClient, target: &Target) -> DeviceReads {
@@ -87,12 +83,8 @@ async fn read_device(client: &AgentClient, target: &Target) -> DeviceReads {
             None
         },
         high_resolution: if caps.hires_wheel {
-            optional(client.read_wheel(ctx(), route()).await).map(|wheel| {
-                matches!(
-                    wheel.resolution,
-                    openlogi_core::config::ScrollResolution::High
-                )
-            })
+            optional(client.read_wheel(ctx(), route()).await)
+                .map(|wheel| matches!(wheel.resolution, ScrollResolution::High))
         } else {
             None
         },
