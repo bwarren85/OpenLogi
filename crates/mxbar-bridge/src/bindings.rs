@@ -6,13 +6,16 @@
 //! so the agent dispatches exactly what the screen shows.
 //!
 //! Two MXBar rules live here, beside the catalog they filter: the Actions Ring
-//! is never offered or written, and the haptic panel's default is Mission
-//! Control instead of upstream's Actions Ring.
+//! is never offered or written, and three controls default to Options+'s
+//! setup rather than upstream's: the haptic panel opens Mission Control (not
+//! the Actions Ring), the gesture button does Options+'s "Window navigation",
+//! and the button behind the wheel switches the wheel mode (not DPI presets).
 
 mod service;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use openlogi_core::binding::{
@@ -265,31 +268,55 @@ pub(crate) fn shortcut(keys: &str) -> Option<ActionChoice> {
         .map(|combo| choice(&Action::CustomShortcut(combo)))
 }
 
-/// MXBar's default for `button`: upstream's, except the haptic panel, which
-/// opens Mission Control rather than the Actions Ring.
+/// The buttons whose MXBar default differs from upstream's. The agent
+/// falls back to upstream's for a button with nothing stored, so MXBar
+/// stores its own (see [`missing_defaults`]).
+const OWN_DEFAULTS: [ButtonId; 3] = [
+    ButtonId::HapticPanel,
+    ButtonId::GestureButton,
+    ButtonId::DpiToggle,
+];
+
+/// MXBar's default for `button`: Options+'s setup where it differs from
+/// upstream's, otherwise upstream's.
 pub(crate) fn default_for(button: ButtonId) -> Binding {
     match button {
         ButtonId::HapticPanel => Binding::Single(Action::MissionControl),
+        // Options+'s "Window navigation" preset.
+        ButtonId::GestureButton => Binding::Gesture(BTreeMap::from([
+            (GestureDirection::Left, Action::PreviousDesktop),
+            (GestureDirection::Right, Action::NextDesktop),
+            (GestureDirection::Up, Action::MissionControl),
+            (GestureDirection::Down, Action::AppExpose),
+            (GestureDirection::Click, Action::MissionControl),
+        ])),
+        // The agent always diverts this button, so its firmware wheel-mode
+        // switch only happens when the binding asks for it.
+        ButtonId::DpiToggle => Binding::Single(Action::ToggleSmartShift),
         other => default_binding_for(other),
     }
 }
 
-/// Whether `key` has never stored a haptic panel binding, so the agent would
-/// fall back to upstream's Actions Ring until MXBar writes its own default.
-pub(crate) fn needs_haptic_default(config: &Config, key: &str, mouse: MouseId) -> bool {
-    MouseControl::all_on(mouse).contains(&MouseControl::HapticPanel)
-        && !config
-            .stored_bindings(key)
-            .contains_key(&ButtonId::HapticPanel)
+/// The buttons on `mouse` that `key` has never stored a binding for and
+/// whose MXBar default differs from upstream's, so the agent would run
+/// upstream's until MXBar writes its own.
+pub(crate) fn missing_defaults(config: &Config, key: &str, mouse: MouseId) -> Vec<ButtonId> {
+    let stored = config.stored_bindings(key);
+    let on_mouse: Vec<ButtonId> = MouseControl::all_on(mouse)
+        .iter()
+        .flat_map(|control| control.buttons())
+        .collect();
+    OWN_DEFAULTS
+        .into_iter()
+        .filter(|button| on_mouse.contains(button) && !stored.contains_key(button))
+        .collect()
 }
 
-/// Write MXBar's haptic panel default.
-pub(crate) fn write_haptic_default(config: &mut Config, key: &str) {
-    config.set_binding(
-        key,
-        ButtonId::HapticPanel,
-        default_for(ButtonId::HapticPanel),
-    );
+/// Write MXBar's default for each of `buttons`.
+pub(crate) fn write_defaults(config: &mut Config, key: &str, buttons: &[ButtonId]) {
+    for &button in buttons {
+        config.set_binding(key, button, default_for(button));
+    }
 }
 
 /// The mapping screen's view of `mouse`, for all apps or for `app`.

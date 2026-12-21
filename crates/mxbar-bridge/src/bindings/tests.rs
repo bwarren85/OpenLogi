@@ -50,20 +50,70 @@ fn the_actions_ring_is_never_offered_or_accepted() {
 }
 
 #[test]
-fn the_haptic_panel_defaults_to_mission_control_and_is_written_once() {
+fn options_plus_defaults_are_written_once_for_the_controls_each_mouse_has() {
     let mut config = Config::default();
-    assert!(needs_haptic_default(&config, KEY, MouseId::Master));
-    assert!(!needs_haptic_default(&config, KEY, MouseId::Anywhere));
-    write_haptic_default(&mut config, KEY);
-    assert!(!needs_haptic_default(&config, KEY, MouseId::Master));
     assert_eq!(
-        config.stored_bindings(KEY).get(&ButtonId::HapticPanel),
+        missing_defaults(&config, KEY, MouseId::Master),
+        [
+            ButtonId::HapticPanel,
+            ButtonId::GestureButton,
+            ButtonId::DpiToggle
+        ]
+    );
+    assert_eq!(
+        missing_defaults(&config, KEY, MouseId::Anywhere),
+        [ButtonId::DpiToggle]
+    );
+    let missing = missing_defaults(&config, KEY, MouseId::Master);
+    write_defaults(&mut config, KEY, &missing);
+    assert!(missing_defaults(&config, KEY, MouseId::Master).is_empty());
+    let stored = config.stored_bindings(KEY);
+    assert_eq!(
+        stored.get(&ButtonId::HapticPanel),
         Some(&Binding::Single(Action::MissionControl))
+    );
+    assert_eq!(
+        stored.get(&ButtonId::DpiToggle),
+        Some(&Binding::Single(Action::ToggleSmartShift))
+    );
+    let Some(Binding::Gesture(gestures)) = stored.get(&ButtonId::GestureButton) else {
+        panic!("the gesture button should be in gesture mode");
+    };
+    assert_eq!(
+        gestures.get(&GestureDirection::Left),
+        Some(&Action::PreviousDesktop)
+    );
+    assert_eq!(
+        gestures.get(&GestureDirection::Right),
+        Some(&Action::NextDesktop)
+    );
+    assert_eq!(
+        gestures.get(&GestureDirection::Up),
+        Some(&Action::MissionControl)
+    );
+    assert_eq!(
+        gestures.get(&GestureDirection::Down),
+        Some(&Action::AppExpose)
+    );
+    assert_eq!(
+        gestures.get(&GestureDirection::Click),
+        Some(&Action::MissionControl)
     );
     let master = panel(&config, KEY, MouseId::Master, None);
     let haptic = state(&master, MouseControl::HapticPanel);
     assert_eq!(single(&haptic.binding), "Mission Control");
     assert!(haptic.is_default);
+}
+
+#[test]
+fn a_control_the_user_already_set_keeps_its_binding() {
+    let mut config = Config::default();
+    config.set_binding(
+        KEY,
+        ButtonId::DpiToggle,
+        Binding::Single(Action::CycleDpiPresets),
+    );
+    assert!(!missing_defaults(&config, KEY, MouseId::Master).contains(&ButtonId::DpiToggle));
 }
 
 #[test]
@@ -213,7 +263,7 @@ fn gesture_directions_edit_in_place() {
 #[test]
 fn the_haptic_panel_can_take_gestures_and_give_them_back() {
     let mut config = Config::default();
-    write_haptic_default(&mut config, KEY);
+    write_defaults(&mut config, KEY, &[ButtonId::HapticPanel]);
     set_gesture_mode(&mut config, KEY, MouseControl::HapticPanel, true).unwrap();
     set_action(
         &mut config,
