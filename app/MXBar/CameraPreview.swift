@@ -37,6 +37,9 @@ final class CameraPreview {
     /// Another app was using the camera when the preview started, so its
     /// format was left alone.
     private(set) var keptOtherAppsFormat = false
+    /// Whether the preview may change the camera's format. A request while
+    /// another app is using the camera is refused when it's made.
+    var canChooseMode: Bool { !keptOtherAppsFormat }
 
     var mirrored: Bool {
         didSet { UserDefaults.standard.set(mirrored, forKey: Keys.mirrored) }
@@ -52,6 +55,7 @@ final class CameraPreview {
     /// The device whose configuration lock the running session holds. Only
     /// touched on `sessionQueue`.
     @ObservationIgnored nonisolated(unsafe) private var lockedDevice: AVCaptureDevice?
+
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var uniqueID: String?
     @ObservationIgnored private var preferred: PreviewMode?
@@ -91,9 +95,10 @@ final class CameraPreview {
         preferred = mode
     }
 
-    /// Switch to `mode` now. Ignored while another app is using the camera.
+    /// Switch to `mode` now. The preview restarts, and the mode is only set
+    /// if no other app turns out to be using the camera.
     func choose(_ mode: PreviewMode) {
-        guard !keptOtherAppsFormat, mode != activeMode else { return }
+        guard canChooseMode, mode != activeMode else { return }
         preferred = mode
         restartIfShowing()
     }
@@ -182,7 +187,9 @@ final class CameraPreview {
             return Outcome(failure: .failed(error.localizedDescription))
         }
         var outcome = Outcome(modes: PreviewFormats.offered(by: device))
-        let otherAppHasIt = device.isInUseByAnotherApplication
+        // Asked before this session starts, so any use is another app's.
+        // (`isInUseByAnotherApplication` stays false while FaceTime streams.)
+        let otherAppHasIt = CameraActivity.isInUseElsewhere(uniqueID: uniqueID)
         outcome.keptOtherAppsFormat = otherAppHasIt
 
         session.beginConfiguration()
@@ -200,6 +207,7 @@ final class CameraPreview {
         session.startRunning()
         // Held until the preview stops; see the type's documentation.
         if locked { lockedDevice = device }
+
         outcome.active = PreviewFormats.active(on: device)
         return outcome
     }
