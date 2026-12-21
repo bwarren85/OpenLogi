@@ -1,107 +1,114 @@
 import SwiftUI
 
-/// The MX Brio's page: live preview, profiles, and the camera's controls
-/// grouped as Framing, Exposure, Colour and Focus.
+/// The MX Brio's page: the live preview leads, with profiles and field of view
+/// beside it for the minute before a call, then exposure, colour and focus.
 struct CameraPanelView: View {
     @Environment(CameraModel.self) private var camera
 
-    /// Below this width the two columns stack into one.
-    private static let twoColumnWidth: CGFloat = 860
+    /// Below this page width the columns stack into one.
+    private static let wideWidth: CGFloat = 820
+
+    @State private var width: CGFloat = 0
 
     var body: some View {
-        GeometryReader { geometry in
-            if geometry.size.width >= Self.twoColumnWidth {
-                HStack(alignment: .top, spacing: 0) {
-                    Form { lookColumn }
-                    Form { adjustColumn }
+        DevicePage {
+            DeviceHeader(id: .brio, isPresent: true, status: "Connected over USB")
+            if let problem = camera.problem {
+                ProblemBanner(message: problem, dismiss: camera.dismissProblem)
+            }
+            if width >= Self.wideWidth {
+                HStack(alignment: .top, spacing: 16) {
+                    PreviewCard()
+                    VStack(spacing: 16) { quickColumn }
+                        .frame(width: 320)
+                }
+                if let panel = camera.panel {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 16) {
+                            ExposureCard(panel: panel)
+                            FocusCard(panel: panel)
+                        }
+                        ColourCard(panel: panel)
+                    }
                 }
             } else {
-                Form {
-                    lookColumn
-                    adjustColumn
+                PreviewCard()
+                quickColumn
+                if let panel = camera.panel {
+                    ExposureCard(panel: panel)
+                    ColourCard(panel: panel)
+                    FocusCard(panel: panel)
                 }
             }
         }
-        .formStyle(.grouped)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
-    /// What the camera sees and how it's framed.
-    @ViewBuilder private var lookColumn: some View {
-        if let problem = camera.problem {
-            ProblemRow(message: problem, dismiss: camera.dismissProblem)
-        }
-        PreviewSection()
+    /// What to set before a call: the profile and the framing.
+    @ViewBuilder private var quickColumn: some View {
         if let panel = camera.panel {
-            ProfileSection(panel: panel)
-            FramingSection(panel: panel)
-        }
-    }
-
-    /// The picture's exposure, colour and focus.
-    @ViewBuilder private var adjustColumn: some View {
-        if let panel = camera.panel {
-            ExposureSection(panel: panel)
-            ColourSection(panel: panel)
-            FocusSection(panel: panel)
+            ProfileCard(panel: panel)
+            FramingCard(panel: panel)
         } else {
-            Section {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Reading the camera…").foregroundStyle(.secondary)
-                }
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the camera…").foregroundStyle(.secondary)
             }
-        }
-    }
-}
-
-struct ProblemRow: View {
-    let message: String
-    let dismiss: () -> Void
-
-    var body: some View {
-        Section {
-            HStack(alignment: .firstTextBaseline) {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-                Spacer()
-                Button("Dismiss", action: dismiss)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: 14)
         }
     }
 }
 
 // MARK: Preview
 
-private struct PreviewSection: View {
+private struct PreviewCard: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
     @Environment(FloatingPreview.self) private var floating
 
     var body: some View {
         @Bindable var preview = preview
-        Section {
+        VStack(alignment: .leading, spacing: 10) {
             LivePreview()
                 .aspectRatio(aspectRatio, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 6))
-                .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
-            Picker("Resolution", selection: sizeSelection) {
-                ForEach(sizes, id: \.self) { size in
-                    Text(size.label).tag(Optional(size))
+                .clipShape(.rect(cornerRadius: 8, style: .continuous))
+            HStack(spacing: 8) {
+                Picker("Resolution", selection: sizeSelection) {
+                    ForEach(sizes, id: \.self) { size in
+                        Text(size.label).tag(Optional(size))
+                    }
                 }
-            }
-            .disabled(preview.modes.isEmpty)
-            Picker("Frame rate", selection: rateSelection) {
-                ForEach(rates, id: \.self) { fps in
-                    Text("\(fps) fps").tag(Optional(fps))
+                .labelsHidden()
+                .fixedSize()
+                .help("Resolution")
+                Picker("Frame rate", selection: rateSelection) {
+                    ForEach(rates, id: \.self) { fps in
+                        Text("\(fps) fps").tag(Optional(fps))
+                    }
                 }
+                .labelsHidden()
+                .fixedSize()
+                .help("Frame rate")
+                Spacer(minLength: 8)
+                Toggle(isOn: $preview.mirrored) {
+                    Label("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                }
+                .help("Mirror the preview")
+                Toggle(isOn: $preview.showsGrid) {
+                    Label("Grid", systemImage: "grid")
+                }
+                .help("Show a framing grid")
+                Button {
+                    floating.toggle()
+                } label: {
+                    Label(floating.isShown ? "Hide Floating Preview" : "Pop Out", systemImage: floating.isShown ? "pip.exit" : "pip.enter")
+                }
+                .help(floating.isShown ? "Hide the floating preview" : "Show the preview in a floating window")
             }
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
             .disabled(preview.modes.isEmpty)
-            LabeledContent("Floating preview") {
-                Button(floating.isShown ? "Hide" : "Pop Out") { floating.toggle() }
-            }
-            Toggle("Mirror preview", isOn: $preview.mirrored)
-            Toggle("Show framing grid", isOn: $preview.showsGrid)
-        } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if preview.keptOtherAppsFormat {
                     Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
@@ -117,7 +124,10 @@ private struct PreviewSection: View {
             }
             .font(.callout)
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 10)
     }
 
     private var aspectRatio: CGFloat {
@@ -180,7 +190,7 @@ private struct PreviewSection: View {
 
 // MARK: Profiles
 
-private struct ProfileSection: View {
+private struct ProfileCard: View {
     @Environment(CameraModel.self) private var camera
     let panel: CameraPanel
 
@@ -199,17 +209,21 @@ private struct ProfileSection: View {
     }
 
     var body: some View {
-        Section {
-            Picker("Profile", selection: selection) {
+        SettingsCard(title: "Profile", systemImage: "person.crop.square",
+                     note: "Changes made while a saved profile is selected are saved to it. The camera gets the selected profile back whenever it reconnects.") {
+            FlowLayout(spacing: 6) {
                 if panel.activeProfile == nil {
-                    Text("Custom").tag(String?.none)
+                    Chip(title: "Custom", isSelected: true) {}
+                        .allowsHitTesting(false)
                 }
                 ForEach(panel.profiles, id: \.id) { profile in
-                    Text(profile.displayName).tag(Optional(profile.id))
+                    Chip(title: profile.displayName, isSelected: panel.activeProfile == profile.id) {
+                        camera.applyProfile(profile.id)
+                    }
                 }
             }
-            HStack {
-                Button("Save as New Profile…") {
+            HStack(spacing: 8) {
+                Button("Save as New…") {
                     draftName = ""
                     naming = .new
                 }
@@ -220,12 +234,8 @@ private struct ProfileSection: View {
                     }
                     Button("Delete", role: .destructive) { camera.deleteProfile(active) }
                 }
-                Spacer()
             }
-        } footer: {
-            Text("Changes made while a saved profile is selected are saved to it. The camera gets the selected profile back whenever it reconnects.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            .controlSize(.small)
         }
         .alert(naming.map(title(for:)) ?? "", isPresented: isNaming, presenting: naming) { mode in
             TextField("Name", text: $draftName)
@@ -239,14 +249,6 @@ private struct ProfileSection: View {
         guard let active = panel.activeProfile,
               panel.profiles.contains(where: { $0.id == active && !$0.builtin }) else { return nil }
         return active
-    }
-
-    private var selection: Binding<String?> {
-        Binding {
-            panel.activeProfile
-        } set: { id in
-            if let id { camera.applyProfile(id) }
-        }
     }
 
     private var isNaming: Binding<Bool> {
@@ -270,19 +272,23 @@ private struct ProfileSection: View {
 
 // MARK: Control groups
 
-private struct FramingSection: View {
+private struct FramingCard: View {
     @Environment(CameraModel.self) private var camera
     let panel: CameraPanel
 
     var body: some View {
-        Section("Framing") {
-            Picker("Field of view", selection: fov) {
-                ForEach([Fov.wide, .medium, .narrow], id: \.self) { fov in
-                    Text(fov.label).tag(Optional(fov))
+        SettingsCard(title: "Framing", systemImage: "viewfinder") {
+            SettingRow(title: "Field of view") {
+                Picker("Field of view", selection: fov) {
+                    ForEach([Fov.wide, .medium, .narrow], id: \.self) { fov in
+                        Text(fov.label).tag(Optional(fov))
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .disabled(panel.fov == nil)
             }
-            .pickerStyle(.segmented)
-            .disabled(panel.fov == nil)
             ControlRow(panel: panel, control: .zoom)
             ControlRow(panel: panel, control: .pan)
             ControlRow(panel: panel, control: .tilt)
@@ -294,13 +300,12 @@ private struct FramingSection: View {
     }
 }
 
-private struct ExposureSection: View {
+private struct ExposureCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        Section("Exposure") {
-            AutoRow(panel: panel, auto: .exposure)
-            ControlRow(panel: panel, control: .exposure, gatedBy: .exposure)
+        SettingsCard(title: "Exposure", systemImage: "sun.max") {
+            ControlRow(panel: panel, control: .exposure, auto: .exposure)
             ControlRow(panel: panel, control: .gain)
             ControlRow(panel: panel, control: .lowLightCompensation)
             ControlRow(panel: panel, control: .powerLineFrequency)
@@ -308,13 +313,12 @@ private struct ExposureSection: View {
     }
 }
 
-private struct ColourSection: View {
+private struct ColourCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        Section("Colour") {
-            AutoRow(panel: panel, auto: .whiteBalance)
-            ControlRow(panel: panel, control: .whiteBalance, gatedBy: .whiteBalance)
+        SettingsCard(title: "Colour", systemImage: "paintpalette") {
+            ControlRow(panel: panel, control: .whiteBalance, auto: .whiteBalance)
             ControlRow(panel: panel, control: .tint)
             ControlRow(panel: panel, control: .brightness)
             ControlRow(panel: panel, control: .contrast)
@@ -324,64 +328,45 @@ private struct ColourSection: View {
     }
 }
 
-private struct FocusSection: View {
+private struct FocusCard: View {
     let panel: CameraPanel
 
     var body: some View {
-        Section("Focus") {
-            AutoRow(panel: panel, auto: .focus)
-            ControlRow(panel: panel, control: .focus, gatedBy: .focus)
+        SettingsCard(title: "Focus", systemImage: "scope") {
+            ControlRow(panel: panel, control: .focus, auto: .focus)
         }
     }
 }
 
 // MARK: Rows
 
-/// An automatic mode's switch, if the camera has that mode.
-private struct AutoRow: View {
+/// One control, drawn to suit it: a switch for on/off controls, a menu for
+/// anti-flicker, otherwise a slider with its automatic mode beside it. Hidden
+/// when the camera lacks it.
+private struct ControlRow: View {
     @Environment(CameraModel.self) private var camera
     let panel: CameraPanel
-    let auto: Auto
-
-    var body: some View {
-        if let info = panel.autos.first(where: { $0.auto == auto }) {
-            Toggle(auto.label, isOn: Binding {
-                info.on
-            } set: { camera.setAuto(auto, on: $0) })
-        }
-    }
-}
-
-/// One control, drawn to suit it: a switch for on/off controls, a menu for
-/// anti-flicker, otherwise a slider. Hidden when the camera lacks it.
-private struct ControlRow: View {
-    let panel: CameraPanel
     let control: Control
-    var gatedBy: Auto?
+    var auto: Auto?
 
     var body: some View {
+        let autoInfo = auto.flatMap { auto in panel.autos.first { $0.auto == auto } }
         if let info = panel.controls.first(where: { $0.control == control }), info.max > info.min {
-            let automatic = gatedBy.flatMap { auto in panel.autos.first { $0.auto == auto }?.on } ?? false
             switch control {
             case .lowLightCompensation where info.min == 0 && info.max == 1:
-                ControlSwitchRow(info: info)
+                SwitchRow(title: control.label, isOn: Binding {
+                    info.current != 0
+                } set: { camera.commit(control, $0 ? 1 : 0) })
             case .powerLineFrequency:
                 ChoiceRow(info: info)
             default:
-                SliderRow(info: info, automatic: automatic)
+                SliderRow(info: info, auto: autoInfo)
             }
+        } else if let autoInfo {
+            SwitchRow(title: autoInfo.auto.label, isOn: Binding {
+                autoInfo.on
+            } set: { camera.setAuto(autoInfo.auto, on: $0) })
         }
-    }
-}
-
-private struct ControlSwitchRow: View {
-    @Environment(CameraModel.self) private var camera
-    let info: ControlInfo
-
-    var body: some View {
-        Toggle(info.control.label, isOn: Binding {
-            info.current != 0
-        } set: { camera.commit(info.control, $0 ? 1 : 0) })
     }
 }
 
@@ -390,12 +375,16 @@ private struct ChoiceRow: View {
     let info: ControlInfo
 
     var body: some View {
-        Picker(info.control.label, selection: Binding {
-            info.current
-        } set: { camera.commit(info.control, $0) }) {
-            ForEach(values, id: \.self) { value in
-                Text(Control.antiFlickerLabel(value)).tag(value)
+        SettingRow(title: info.control.label) {
+            Picker(info.control.label, selection: Binding {
+                info.current
+            } set: { camera.commit(info.control, $0) }) {
+                ForEach(values, id: \.self) { value in
+                    Text(Control.antiFlickerLabel(value)).tag(value)
+                }
             }
+            .labelsHidden()
+            .fixedSize()
         }
     }
 
@@ -405,11 +394,12 @@ private struct ChoiceRow: View {
 }
 
 /// A slider that sets the camera live while dragged and saves when let go.
+/// With an automatic mode, an Auto button sits beside the value and the
+/// slider rests while it's on.
 private struct SliderRow: View {
     @Environment(CameraModel.self) private var camera
     let info: ControlInfo
-    /// The control's automatic mode is on, so it can't be set by hand.
-    let automatic: Bool
+    let auto: AutoInfo?
 
     /// The value under the thumb while dragging, and until the camera's
     /// answer to the release arrives.
@@ -418,33 +408,53 @@ private struct SliderRow: View {
 
     var body: some View {
         let value = held ?? Double(info.current)
-        LabeledContent {
-            HStack(spacing: 10) {
-                Slider(value: Binding {
-                    value
-                } set: { newValue in
-                    held = newValue
-                    camera.drag(info.control, to: Int32(newValue.rounded()))
-                }, in: Double(info.min)...Double(info.max), step: info.control.step) { isEditing in
-                    editing = isEditing
-                    if !isEditing, let held {
-                        camera.commit(info.control, Int32(held.rounded()))
-                    }
+        let automatic = auto?.on == true
+        let range = Double(info.min)...Double(info.max)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(info.control.label)
+                Spacer(minLength: 8)
+                if !automatic {
+                    Text(info.control.format(Int32(value.rounded()), in: info))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .labelsHidden()
-                Text(automatic ? "Auto" : info.control.format(Int32(value.rounded()), in: info))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 64, alignment: .trailing)
+                if let auto {
+                    Toggle("Auto", isOn: Binding {
+                        auto.on
+                    } set: { camera.setAuto(auto.auto, on: $0) })
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .help(auto.auto.label)
+                }
             }
-        } label: {
-            Text(info.control.label)
+            // No `step:` here: it draws a tick for every step. Snap instead.
+            Slider(value: Binding {
+                value
+            } set: { newValue in
+                let snapped = snap(newValue, in: range)
+                held = snapped
+                camera.drag(info.control, to: Int32(snapped.rounded()))
+            }, in: range) { isEditing in
+                editing = isEditing
+                if !isEditing, let held {
+                    camera.commit(info.control, Int32(held.rounded()))
+                }
+            }
+            .labelsHidden()
+            .disabled(automatic)
+            .accessibilityLabel(info.control.label)
+            .accessibilityValue(info.control.format(Int32(value.rounded()), in: info))
         }
-        .disabled(automatic)
         .onChange(of: camera.isWorking) { _, working in
             if !working, !editing { held = nil }
         }
-        .accessibilityValue(info.control.format(Int32(value.rounded()), in: info))
+    }
+
+    private func snap(_ raw: Double, in range: ClosedRange<Double>) -> Double {
+        let step = info.control.step
+        let steps = ((raw - range.lowerBound) / step).rounded()
+        return min(range.upperBound, range.lowerBound + steps * step)
     }
 }
 
