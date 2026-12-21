@@ -136,9 +136,7 @@ impl Bridge {
 
 impl Bridge {
     fn tasks(&self) -> MutexGuard<'_, Vec<JoinHandle<()>>> {
-        // The guarded list holds only task handles, which a panic can't leave
-        // half-updated.
-        self.tasks.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.tasks)
     }
 
     fn brio(&self) -> Option<Camera> {
@@ -146,8 +144,9 @@ impl Bridge {
     }
 }
 
-/// Lock a slot that is only ever replaced whole, so a panic can't leave it
-/// half-written.
+/// Lock a mutex, ignoring poisoning. For data a panic can't leave
+/// half-updated: a slot only ever replaced whole, a list of task handles, or
+/// no data at all.
 fn lock<T>(slot: &Mutex<T>) -> MutexGuard<'_, T> {
     slot.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -224,20 +223,22 @@ async fn watch_brio(listener: Arc<dyn BridgeListener>, slot: Arc<Mutex<Option<Ca
         if let Ok(cameras) = tokio::task::spawn_blocking(camera::cameras).await {
             let found = devices::brio_camera(&cameras).cloned();
             lock(&slot).clone_from(&found);
-            let retry = last.as_ref().is_some_and(Option::is_some);
+            let brio = found.as_ref().map(devices::brio);
+            // Swift already has this Brio, so a write now is the retry of a
+            // failed one, and the panel Swift read is out of date.
+            let announced = last.as_ref() == Some(&brio);
             if watch.scanned(found.as_ref().map(|c| c.unique_id.as_str()))
-                && let Some(brio) = found.clone()
+                && let Some(found) = found
             {
-                let applied = tokio::task::spawn_blocking(move || camera::reapply(&brio))
+                let applied = tokio::task::spawn_blocking(move || camera::reapply(&found))
                     .await
                     .unwrap_or(false);
                 watch.applied(applied);
-                if applied && retry && last.as_ref() == Some(&found.as_ref().map(devices::brio)) {
+                if applied && announced {
                     listener.on_camera_reapplied();
                 }
             }
-            let brio = found.as_ref().map(devices::brio);
-            if last.as_ref() != Some(&brio) {
+            if !announced {
                 listener.on_brio(brio.clone());
                 last = Some(brio);
             }

@@ -3,7 +3,7 @@
 //! blocks, so callers run them off the async runtime and off Swift's main
 //! actor.
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 use openlogi_camera::{Camera, CameraState, ControlError};
 
@@ -15,8 +15,7 @@ static CAMERA: Mutex<()> = Mutex::new(());
 
 /// Hold the camera for a sequence of requests.
 pub(super) fn hold() -> MutexGuard<'static, ()> {
-    // Guards no data, so a panic elsewhere leaves nothing inconsistent.
-    CAMERA.lock().unwrap_or_else(PoisonError::into_inner)
+    crate::lock(&CAMERA)
 }
 
 /// The connected Logitech cameras.

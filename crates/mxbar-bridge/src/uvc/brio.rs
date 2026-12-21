@@ -126,7 +126,7 @@ impl Brio {
         let sent = self.device.control_request(
             REQUEST_GET,
             request as u8,
-            u16::from(selector) << 8,
+            w_value(selector),
             self.index(entity),
             &mut buffer,
         );
@@ -153,7 +153,7 @@ impl Brio {
         let sent = self.device.control_request(
             REQUEST_SET,
             Request::SetCur as u8,
-            u16::from(selector) << 8,
+            w_value(selector),
             self.index(entity),
             &mut payload,
         );
@@ -292,10 +292,19 @@ impl Brio {
         Ok(Some(reading))
     }
 
-    /// `wIndex` for a request to `entity`: entity id high, interface low.
     fn index(&self, entity: u8) -> u16 {
-        (u16::from(entity) << 8) | u16::from(self.topology.interface)
+        w_index(entity, self.topology.interface)
     }
+}
+
+/// `wValue` for a request to control `selector`: the selector in the high byte.
+fn w_value(selector: u8) -> u16 {
+    u16::from(selector) << 8
+}
+
+/// `wIndex` for a request to `entity`: entity id high, interface low.
+fn w_index(entity: u8, interface: u8) -> u16 {
+    (u16::from(entity) << 8) | u16::from(interface)
 }
 
 /// The MX Brio's field-of-view setting, found in Phase 2a: one byte on
@@ -334,7 +343,7 @@ impl FieldOfView {
         }
         Ok(Self {
             device,
-            index: (u16::from(FOV_UNIT) << 8) | u16::from(topology.interface),
+            index: w_index(FOV_UNIT, topology.interface),
         })
     }
 
@@ -348,7 +357,7 @@ impl FieldOfView {
         match self.device.control_request(
             REQUEST_GET,
             Request::GetCur as u8,
-            u16::from(FOV_SELECTOR) << 8,
+            w_value(FOV_SELECTOR),
             self.index,
             &mut value,
         ) {
@@ -368,7 +377,7 @@ impl FieldOfView {
         match self.device.control_request(
             REQUEST_SET,
             Request::SetCur as u8,
-            u16::from(FOV_SELECTOR) << 8,
+            w_value(FOV_SELECTOR),
             self.index,
             &mut data,
         ) {
