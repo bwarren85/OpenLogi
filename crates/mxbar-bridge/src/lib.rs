@@ -8,13 +8,16 @@
 mod camera;
 mod config;
 mod devices;
+mod pointer;
 pub mod uvc;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use openlogi_camera::Camera;
+use openlogi_core::device::DeviceInventory;
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use openlogi_ipc::{AgentClient, ClientKind};
 use tokio::runtime::Runtime;
@@ -24,7 +27,11 @@ pub use camera::{
     Auto, AutoInfo, CameraError, CameraPanel, Control, ControlInfo, Fov, PreviewMode, Profile,
     SlowLink,
 };
-pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, PowerState, Transport};
+pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, MouseId, PowerState, Transport};
+pub use pointer::{
+    DpiSetting, ForceSetting, HoldButton, PointerError, PointerPanel, ReportRateSetting,
+    ScrollSetting, SmartShiftSetting, WheelHoldSetting,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -75,6 +82,11 @@ pub struct Bridge {
     saver: config::Saver,
     /// The connected Brio, as the latest camera scan found it.
     brio: Arc<Mutex<Option<Camera>>>,
+    /// The agent's latest inventory, for finding the mice.
+    inventory: Arc<Mutex<Vec<DeviceInventory>>>,
+    /// Each mouse's on-mouse settings as last read this session, shown while
+    /// it's asleep.
+    pointer_reads: Mutex<HashMap<MouseId, pointer::DeviceReads>>,
 }
 
 /// Failure to set the bridge up.
@@ -110,6 +122,8 @@ impl Bridge {
             tasks: Mutex::new(Vec::new()),
             saver,
             brio: Arc::new(Mutex::new(None)),
+            inventory: Arc::new(Mutex::new(Vec::new())),
+            pointer_reads: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -117,9 +131,11 @@ impl Bridge {
     /// Starting again replaces the previous listener.
     pub fn start(&self, listener: Arc<dyn BridgeListener>) {
         self.stop();
-        let agent = self
-            .runtime
-            .spawn(observe_agent(listener.clone(), self.saver.link.clone()));
+        let agent = self.runtime.spawn(observe_agent(
+            listener.clone(),
+            self.saver.link.clone(),
+            Arc::clone(&self.inventory),
+        ));
         let camera = self
             .runtime
             .spawn(watch_brio(listener, Arc::clone(&self.brio)));
@@ -167,7 +183,11 @@ fn reconnect_backoff() -> ExponentialBackoff {
 }
 
 /// Connect, observe until the connection drops, and repeat, forever.
-async fn observe_agent(listener: Arc<dyn BridgeListener>, link: config::AgentLink) {
+async fn observe_agent(
+    listener: Arc<dyn BridgeListener>,
+    link: config::AgentLink,
+    inventory: Arc<Mutex<Vec<DeviceInventory>>>,
+) {
     let mut backoff = reconnect_backoff();
     loop {
         listener.on_connection(ConnectionState::Connecting);
@@ -176,8 +196,9 @@ async fn observe_agent(listener: Arc<dyn BridgeListener>, link: config::AgentLin
                 backoff = reconnect_backoff();
                 listener.on_connection(ConnectionState::Connected);
                 link.connected(client.clone());
-                report_mice(client, listener.as_ref()).await;
+                report_mice(client, listener.as_ref(), &inventory).await;
                 link.disconnected();
+                lock(&inventory).clear();
             }
             Err(error) => listener.on_connection(connection_state(&error)),
         }
@@ -187,13 +208,18 @@ async fn observe_agent(listener: Arc<dyn BridgeListener>, link: config::AgentLin
 }
 
 /// Report the mice whenever they change, until the connection drops.
-async fn report_mice(client: AgentClient, listener: &dyn BridgeListener) {
+async fn report_mice(
+    client: AgentClient,
+    listener: &dyn BridgeListener,
+    inventory: &Mutex<Vec<DeviceInventory>>,
+) {
     let mut observer = Observer::state(client);
     let mut last: Option<Mice> = None;
     // `next` errs once the connection is gone.
     while let Ok(answer) = observer.next().await {
         let Some(observation) = answer else { continue };
         let mice = devices::mice(&observation.snapshot.inventory);
+        lock(inventory).clone_from(&observation.snapshot.inventory);
         if last.as_ref() != Some(&mice) {
             listener.on_mice(mice.clone());
             last = Some(mice);

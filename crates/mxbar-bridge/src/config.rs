@@ -38,7 +38,7 @@ impl AgentLink {
         *self.slot() = None;
     }
 
-    fn client(&self) -> Option<AgentClient> {
+    pub(crate) fn client(&self) -> Option<AgentClient> {
         self.slot().clone()
     }
 
@@ -78,6 +78,31 @@ impl Saver {
                     .reload_saved_config_with_verdict(context::current(), saved)
                     .await;
             });
+        }
+        Ok(config)
+    }
+
+    /// [`Self::edit`], but wait until the agent has reloaded the saved
+    /// config, so what it applies from it can be read back. Called from
+    /// outside the runtime.
+    ///
+    /// # Errors
+    /// The config couldn't be loaded or saved.
+    pub(crate) fn edit_and_wait(
+        &self,
+        change: impl Fn(&mut Config),
+    ) -> Result<Config, ConfigError> {
+        let (config, revision) = save(change)?;
+        if let Some(client) = self.link.client() {
+            let saved = SavedConfig {
+                revision,
+                chosen: Vec::new(),
+            };
+            // As in `edit`, the verdict isn't needed: the reload has happened
+            // once the agent answers.
+            let _ = self
+                .runtime
+                .block_on(client.reload_saved_config_with_verdict(context::current(), saved));
         }
         Ok(config)
     }
