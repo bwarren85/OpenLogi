@@ -593,8 +593,8 @@ private struct ControlRow: View {
     var setBy: Auto?
 
     var body: some View {
-        let autoInfo = auto.flatMap { auto in panel.autos.first { $0.auto == auto } }
-        let setByInfo = setBy.flatMap { auto in panel.autos.first { $0.auto == auto } }
+        let autoInfo = state(of: auto)
+        let setByInfo = state(of: setBy)
         if let info = panel.controls.first(where: { $0.control == control }), info.max > info.min {
             switch control {
             case .lowLightCompensation where info.min == 0 && info.max == 1:
@@ -611,6 +611,11 @@ private struct ControlRow: View {
                 autoInfo.on
             } set: { camera.setAuto(autoInfo.auto, on: $0) }, isWorking: camera.isWorking)
         }
+    }
+
+    /// What the camera reports for `auto`, if it has that mode.
+    private func state(of auto: Auto?) -> AutoInfo? {
+        auto.flatMap { auto in panel.autos.first { $0.auto == auto } }
     }
 }
 

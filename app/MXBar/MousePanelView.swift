@@ -284,9 +284,9 @@ private struct ScrollingCard: View {
         }
     }
 
-    /// A 0–100 slider with normal speed in the middle, labelled as a
-    /// multiple of normal.
-    private func speedSlider(title: String, position: Float, normal: Float = 50, // normal speed sits in the middle
+    /// A 0–100 slider labelled as a multiple of normal speed. Normal sits at
+    /// `normal` (the middle unless given), where Reset puts it back.
+    private func speedSlider(title: String, position: Float, normal: Float = 50,
                              multiplier: @escaping (Float) -> Float = speedMultiplier,
                              commit: @escaping (Float) -> Void) -> some View {
         SettingSlider(

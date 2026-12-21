@@ -298,8 +298,8 @@ impl Bridge {
         })
     }
 
-    /// How fast this mouse's thumb wheel scrolls, as a speed slider position
-    /// (1× at 50).
+    /// How fast this mouse's thumb wheel scrolls, as a thumb wheel slider
+    /// position (the mouse's own speed at 100).
     ///
     /// # Errors
     /// See [`PointerError`].
