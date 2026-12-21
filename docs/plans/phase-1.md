@@ -38,3 +38,28 @@
 
 ## Open questions
 - Is bundle ID `com.bwarren85.mxbar` and the MXBar name final?
+
+## Status at the review checkpoint (21 Dec 2026)
+
+### Done
+- Phase 0: fork, remotes, toolchain, baseline `cargo check`; CLAUDE.md toolchain note corrected.
+- Bridge (`crates/mxbar-bridge`, UniFFI 0.33): `Bridge.start/stop`, `BridgeListener` with `onConnection`, `onMice`, `onBrio`. Reconnects with backoff (250 ms → 10 s). 8 unit tests (mapping, scope filter, duplicates, offline wpid match, connection-state mapping).
+- `scripts/build-bridge.sh`: arm64 + x86_64 lipo, `uniffi-bindgen-swift` headers/modulemap/Swift, XCFramework into `app/Frameworks/` (gitignored). Runs as the Xcode pre-build phase.
+- `app/MXBar.xcodeproj`: synchronized `MXBar/` folder, Swift 6, macOS 26, bundle ID `com.bwarren85.mxbar`, no sandbox (needs the agent socket and IOKit).
+- Menu bar menu and main window with the three-device sidebar; Impeccable polish pass (offline dimming, recovery copy, tabular digits).
+- `scripts/run-mock-agent.sh`: mock agent with both mice, merged from upstream's fixtures.
+
+### Verified against the mock agent
+Both mice appear with transport and battery. Console `battery`/`offline`/`online` changes show live. `disconnect` reconnects on its own. Stopping the agent shows the banner and clears the stale mouse state; starting it again reconnects. The real MX Brio showed as connected through `openlogi-camera`.
+
+### Deviations from the plan
+- Brio is matched by name (`brio` in the camera name), not product ID. Upstream has no MX Brio PID constant, and the camera list is already filtered to Logitech.
+- Agent socket chosen by scheme, not configuration: **MXBar** (installed agent) and **MXBar (mock agent)** (`OPENLOGI_PROFILE=dev`).
+- No automated mock-agent test. The mock is a binary, not a library, so the smoke test is manual with `scripts/run-mock-agent.sh`.
+- Swift needs `SWIFT_INCLUDE_PATHS = $(BUILT_PRODUCTS_DIR)/include` and a plain (not `framework`) modulemap to import the static-library XCFramework.
+
+### Blocked on you
+1. **Protocol skew with the installed agent.** OpenLogi 0.9.0 (installed) speaks protocol 45; the fork tracks upstream master (v0.9.1-beta.144 + later), which speaks 46. MXBar correctly reports "agent is older". Options: (a) install upstream's v0.9.1-beta.144 release, which speaks 46 (recommended; nothing in the IPC crate changed since), or (b) pin the fork to v0.9.0 and give up 215 upstream commits.
+2. **Signing.** Open `app/MXBar.xcodeproj` → MXBar target → Signing & Capabilities → Team: your Personal Team. CLI builds so far are unsigned.
+3. **Hardware Done-when.** With the OpenLogi GUI quit: both mice's battery and Brio presence live, including a KVM switch, a Brio unplug and a mouse sleeping.
+4. Confirm the bundle ID `com.bwarren85.mxbar` and the MXBar name.
