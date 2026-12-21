@@ -286,25 +286,30 @@ struct DeviceHeader: View {
     var isLive = false
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             picture
-            VStack(alignment: .leading, spacing: 3) {
-                Text(id.displayName)
-                    .font(.title2.weight(.semibold))
-                HStack(spacing: 6) {
-                    StatusDot(isPresent: isPresent, isLive: isLive)
-                    Text(status)
-                    if let transport {
-                        TransportBadge(transport: transport, size: 13)
-                    }
-                }
-                .foregroundStyle(.secondary)
-            }
+            // The name fills the render's height, as Options+ heads a device.
+            Text(id.displayName)
+                .font(.system(size: 40, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Spacer(minLength: 12)
-            if let battery {
-                BatteryMeter(battery: battery, width: 34)
-                    .font(.title3)
+            // The status area: state, connection and battery together.
+            HStack(spacing: 8) {
+                StatusDot(isPresent: isPresent, isLive: isLive)
+                Text(status)
+                    .foregroundStyle(.secondary)
+                if let transport {
+                    TransportBadge(transport: transport, size: 15)
+                        .foregroundStyle(.secondary)
+                }
+                if let battery {
+                    BatteryMeter(battery: battery, width: 34)
+                        .padding(.leading, 8)
+                }
             }
+            .font(.title3)
+            .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
