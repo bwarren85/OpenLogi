@@ -18,12 +18,22 @@ struct MXBarApp: App {
                 .environment(floating)
         }
         .defaultSize(width: 1100, height: 760)
+        .commands {
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(DeviceID.allCases.enumerated()), id: \.element) { index, id in
+                    Button(id.displayName) { model.selection = id }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                }
+                Divider()
+            }
+        }
 
         MenuBarExtra("MXBar", systemImage: "computermouse") {
             MenuBarContent()
                 .environment(model)
                 .environment(floating)
         }
+        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
