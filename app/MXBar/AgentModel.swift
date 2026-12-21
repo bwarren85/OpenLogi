@@ -36,6 +36,8 @@ final class AgentModel {
     let camera: CameraModel?
     /// The Brio's live preview, shared by every view that shows it.
     let preview = CameraPreview()
+    /// Each mouse's pointer settings; empty only if the bridge couldn't start.
+    let pointers: [DeviceID: PointerModel]
 
     private static let noMice = Mice(master: nil, anywhere: nil)
 
@@ -46,12 +48,17 @@ final class AgentModel {
             let bridge = try Bridge()
             let camera = CameraModel(bridge: bridge)
             self.camera = camera
+            pointers = [
+                .master: PointerModel(bridge: bridge, mouse: .master),
+                .anywhere: PointerModel(bridge: bridge, mouse: .anywhere),
+            ]
             self.bridge = bridge
             let preview = preview
             camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
             bridge.start(listener: BridgeEvents(model: self))
         } catch {
             camera = nil
+            pointers = [:]
             connection = .failed(message: error.localizedDescription)
         }
     }
@@ -73,9 +80,13 @@ final class AgentModel {
         connection = state
         // What the agent last reported says nothing once it's gone; the next
         // connection's first snapshot repopulates the mice.
-        if state != .connected { mice = Self.noMice }
+        if state != .connected { apply(Self.noMice) }
     }
-    fileprivate func apply(_ mice: Mice) { self.mice = mice }
+    fileprivate func apply(_ mice: Mice) {
+        self.mice = mice
+        pointers[.master]?.seen(mice.master)
+        pointers[.anywhere]?.seen(mice.anywhere)
+    }
     fileprivate func apply(_ brio: Brio?) {
         self.brio = .some(brio)
         preview.setCamera(brio?.uniqueId)
