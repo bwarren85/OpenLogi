@@ -45,6 +45,8 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 
 ## Staying in sync with upstream
 
+`scripts/check-upstream.sh` reports how far behind the fork is. A local SessionStart hook (`.claude/settings.json`, not committed) runs it whenever Claude Code opens here. It only reports; sync only when the user asks:
+
 1. `git fetch upstream`, then rebase the fork's commits onto `upstream/master`.
 2. Rebuild the bridge. Compile errors here are the expected cost of upstream type changes; fix them in the bridge only.
 3. Run the bridge tests and a smoke test against the mock agent.
