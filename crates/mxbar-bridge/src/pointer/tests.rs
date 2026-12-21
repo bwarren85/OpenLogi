@@ -200,16 +200,23 @@ fn every_sensitivity_survives_the_slider_round_trip() {
 fn positions_off_the_slider_clamp_to_its_ends() {
     assert_eq!(scroll_sensitivity(-10.0), VerticalScrollSensitivity::MIN);
     assert_eq!(scroll_sensitivity(250.0), VerticalScrollSensitivity::MAX);
-    assert_eq!(
-        thumb_wheel_sensitivity(50.0),
-        ThumbwheelSensitivity::DEFAULT
-    );
+    assert!((thumb_wheel_speed(-10.0) - crate::thumb_wheel::SLOWEST).abs() < 1e-6);
+    assert!((thumb_wheel_speed(250.0) - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn the_thumb_wheel_slider_ends_at_the_mouses_own_speed() {
+    for position in [0.0, 25.0, 50.0, 100.0] {
+        let back = thumb_wheel_position(thumb_wheel_speed(position));
+        assert!((back - position).abs() < 1e-3, "position {position}");
+    }
+    assert!((thumb_wheel_multiplier(100.0) - 1.0).abs() < 1e-6);
 }
 
 #[test]
 fn only_a_mouse_with_a_thumb_wheel_reports_its_speed() {
     let mut config = Config::default();
-    config.set_device_thumbwheel_sensitivity(KEY, Some(thumb_wheel_sensitivity(75.0)));
+    crate::thumb_wheel::set_speed(&mut config, KEY, thumb_wheel_speed(75.0));
     let with = panel(
         &target(
             Capabilities {

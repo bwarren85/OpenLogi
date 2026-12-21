@@ -9,9 +9,11 @@
 //! and reads them back mirrored, so the screen always says what the wheel
 //! does. Every thumb wheel read and write goes through here.
 //!
-//! One case needs a nudge: a reversed wheel at 1× would be stored as the
-//! default actions, which hands the wheel back to the mouse. The speed is then
-//! stored one step above 1× so the agent keeps the wheel, and reported as 1×.
+//! The agent also scrolls much more slowly than the mouse: tried on the MX
+//! Master 4, its top speed is what feels like the mouse's own. So speeds are
+//! fractions of native, with 1× stored as the agent's maximum whenever the
+//! agent has the wheel. That also keeps a reversed wheel at 1× with the agent,
+//! since the maximum isn't the agent's default.
 
 use std::collections::BTreeMap;
 
@@ -70,11 +72,20 @@ fn mirror(action: &Action) -> Action {
     }
 }
 
+/// The agent's speed that matches the mouse's own scrolling: its maximum.
+/// Measured by feel on the MX Master 4.
+const AGENT_AT_NATIVE: f32 = 100.0;
+
+/// The slowest speed offered, as a fraction of native.
+pub(crate) const SLOWEST: f32 = 0.1;
+
 /// The thumb wheel as the screen shows it: what each profile's wheel does
 /// and the speed the user chose.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Wheel {
-    pub speed: ThumbwheelSensitivity,
+    /// How fast it scrolls, as a fraction of the mouse's own speed:
+    /// [`SLOWEST`] to 1.
+    pub speed: f32,
     pub all_apps: Pair,
     /// Apps with their own thumb wheel actions.
     pub apps: BTreeMap<String, Pair>,
@@ -87,19 +98,35 @@ impl Wheel {
             .unwrap_or(&self.all_apps)
     }
 
-    /// A reversed sideways scroll somewhere, which the agent only runs while
-    /// it has the wheel.
+    /// Anything but normal sideways scrolling at full speed, which only the
+    /// agent can do.
     fn needs_agent(&self) -> bool {
-        std::iter::once(&self.all_apps)
-            .chain(self.apps.values())
-            .any(|pair| *pair == Pair::reversed())
+        self.speed < 1.0
+            || std::iter::once(&self.all_apps)
+                .chain(self.apps.values())
+                .any(|pair| *pair != Pair::normal())
     }
 }
 
-/// The speed stored to keep the agent on the wheel at 1×.
-fn nudged() -> ThumbwheelSensitivity {
-    let normal = f32::from(ThumbwheelSensitivity::DEFAULT.into_inner());
-    ThumbwheelSensitivity::from_rounded(normal + 1.0)
+/// The agent's setting for `speed`. Never its default, which would hand the
+/// wheel back to the mouse.
+fn agent_sensitivity(speed: f32) -> ThumbwheelSensitivity {
+    let sensitivity =
+        ThumbwheelSensitivity::from_rounded(speed.clamp(SLOWEST, 1.0) * AGENT_AT_NATIVE);
+    if sensitivity == ThumbwheelSensitivity::DEFAULT {
+        ThumbwheelSensitivity::from_rounded(f32::from(sensitivity.into_inner()) + 1.0)
+    } else {
+        sensitivity
+    }
+}
+
+/// The speed the agent's `sensitivity` gives, as a fraction of native.
+fn speed_of(sensitivity: ThumbwheelSensitivity) -> f32 {
+    if sensitivity == ThumbwheelSensitivity::DEFAULT {
+        1.0
+    } else {
+        f32::from(sensitivity.into_inner()) / AGENT_AT_NATIVE
+    }
 }
 
 /// The thumb wheel on `key` as it should show.
@@ -144,23 +171,19 @@ pub(crate) fn read(config: &Config, key: &str) -> Wheel {
             Some((app.to_owned(), shown(effective)))
         })
         .collect();
-    let mut wheel = Wheel {
-        speed: stored,
+    Wheel {
+        speed: speed_of(stored),
         all_apps: shown(all_apps_stored),
         apps,
-    };
-    if stored == nudged() && wheel.needs_agent() {
-        wheel.speed = ThumbwheelSensitivity::DEFAULT;
     }
-    wheel
 }
 
 /// Store `wheel` so the agent does what it shows.
 pub(crate) fn write(config: &mut Config, key: &str, wheel: &Wheel) {
-    let speed = if wheel.speed == ThumbwheelSensitivity::DEFAULT && wheel.needs_agent() {
-        nudged()
+    let speed = if wheel.needs_agent() {
+        agent_sensitivity(wheel.speed)
     } else {
-        wheel.speed
+        ThumbwheelSensitivity::DEFAULT
     };
     config.set_device_thumbwheel_sensitivity(key, Some(speed));
     let agent_always = speed != ThumbwheelSensitivity::DEFAULT;
@@ -257,8 +280,8 @@ pub(crate) fn reset(config: &mut Config, key: &str, app: Option<&str>) {
     });
 }
 
-/// Set the speed the user chose.
-pub(crate) fn set_speed(config: &mut Config, key: &str, speed: ThumbwheelSensitivity) {
+/// Set the speed the user chose, as a fraction of native.
+pub(crate) fn set_speed(config: &mut Config, key: &str, speed: f32) {
     edit(config, key, |wheel| wheel.speed = speed);
 }
 

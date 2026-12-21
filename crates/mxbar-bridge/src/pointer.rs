@@ -17,7 +17,7 @@ mod service;
 use openlogi_core::binding::ButtonId;
 use openlogi_core::config::{
     Config, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution,
-    ThumbwheelSensitivity, VerticalScrollSensitivity,
+    VerticalScrollSensitivity,
 };
 use openlogi_core::device::{Capabilities, DeviceInventory};
 use openlogi_core::device_order::{DeviceIdentity, DeviceStableId, PhysicalDeviceKey};
@@ -27,6 +27,7 @@ use openlogi_core::hid::smartshift::{
 use openlogi_core::hid::{DeviceRoute, DpiInfo, ForceSensingInfo, PointerSpeed, ReportRateInfo};
 
 use crate::devices::{self, MouseId};
+use crate::thumb_wheel;
 
 pub use service::PointerError;
 
@@ -227,7 +228,7 @@ pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> Po
         },
         thumb_wheel_speed: caps
             .thumbwheel
-            .then(|| speed_position(crate::thumb_wheel::read(config, key).speed.into_inner())),
+            .then(|| thumb_wheel_position(crate::thumb_wheel::read(config, key).speed)),
         wheel_hold: (caps.virtual_thumbwheel && !caps.thumbwheel).then(|| WheelHoldSetting {
             back: config.is_wheel_hold(key, ButtonId::Back),
             forward: config.is_wheel_hold(key, ButtonId::Forward),
@@ -277,8 +278,24 @@ pub(crate) fn scroll_sensitivity(position: f32) -> VerticalScrollSensitivity {
     VerticalScrollSensitivity::from_rounded(speed_sensitivity(position))
 }
 
-pub(crate) fn thumb_wheel_sensitivity(position: f32) -> ThumbwheelSensitivity {
-    ThumbwheelSensitivity::from_rounded(speed_sensitivity(position))
+/// The thumb wheel slider runs from [`thumb_wheel::SLOWEST`] of the mouse's
+/// own speed at 0 to its own speed at 100: the agent can't go faster.
+pub(crate) fn thumb_wheel_speed(position: f32) -> f32 {
+    let slowest = thumb_wheel::SLOWEST;
+    slowest + position.clamp(0.0, 100.0) / 100.0 * (1.0 - slowest)
+}
+
+pub(crate) fn thumb_wheel_position(speed: f32) -> f32 {
+    let slowest = thumb_wheel::SLOWEST;
+    ((speed - slowest) / (1.0 - slowest) * 100.0).clamp(0.0, 100.0)
+}
+
+/// How many times the mouse's own speed a thumb wheel slider position
+/// scrolls at: 1 at the right end.
+#[uniffi::export]
+#[must_use]
+pub fn thumb_wheel_multiplier(position: f32) -> f32 {
+    thumb_wheel_speed(position)
 }
 
 /// How many times normal speed a speed slider position scrolls at, after

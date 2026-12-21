@@ -311,7 +311,7 @@ impl Bridge {
         // Through the thumb wheel's rules: the speed decides whether the
         // agent has the wheel, which decides how its actions are stored.
         self.write_config(mouse, true, move |config, key| {
-            crate::thumb_wheel::set_speed(config, key, super::thumb_wheel_sensitivity(position));
+            crate::thumb_wheel::set_speed(config, key, super::thumb_wheel_speed(position));
         })
     }
 

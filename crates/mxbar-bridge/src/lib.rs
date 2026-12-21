@@ -38,7 +38,7 @@ pub use camera::{
 pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, MouseId, PowerState, Transport};
 pub use pointer::{
     DpiSetting, ForceSetting, HoldButton, PointerError, PointerPanel, ReportRateSetting,
-    ScrollSetting, SmartShiftSetting, WheelHoldSetting, speed_multiplier,
+    ScrollSetting, SmartShiftSetting, WheelHoldSetting, speed_multiplier, thumb_wheel_multiplier,
 };
 
 uniffi::setup_scaffolding!();
