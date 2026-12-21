@@ -1,0 +1,175 @@
+# MXBar: build plan
+
+Working title. Rename before Phase 1 if you want something else (the name goes into the bundle ID).
+
+A native SwiftUI macOS app for three Logitech devices, sitting on top of the unchanged OpenLogi agent (github.com/AprilNEA/OpenLogi, MIT/Apache-2.0, forked at v0.9.0, December 2026).
+
+## Devices (the only ones supported)
+
+| Device | Connection | Notes |
+|---|---|---|
+| MX Master 4 for Mac | Logi Bolt receiver on the Alienware AW3926QW KVM hub | Haptic panel is remapped (Mission Control / desktops). Easy-Switch button unused. |
+| MX Anywhere 3S | Bluetooth (sometimes via a USB Bluetooth dongle) | Away-from-home mouse. Paired in macOS Bluetooth settings, so no pairing UI. Bolt would also work through the agent with no extra code, but isn't a target. |
+| MX Brio | USB (assumed on the KVM hub too) | Every KVM switch disconnects and reconnects it. |
+
+## Non-goals
+
+- Windows and Linux
+- Keyboards, Litra lights, headsets, Caps Lock OSD
+- Unifying receivers, the receiver picker, Logitech Flow
+- Easy-Switch UI
+- The Actions Ring overlay (don't bundle the `openlogi-overlay` binary at all)
+- Show Mode and HDR controls in the UI (HDR is only ever forced **off**, see Phase 2)
+- A virtual camera / forced output resolution for other apps
+- Upstream's generic device-asset sync and generic hotspot geometry
+
+## Architecture
+
+```
+┌─────────────────────────┐   UniFFI (Swift bindings)   ┌───────────────────────────────┐
+│  MXBar.app (SwiftUI)    │ ──────────────────────────► │ mxbar-bridge (Rust staticlib) │
+│  menu bar + main window │                             │  links openlogi-ipc client,   │
+│  floating preview panel │                             │  openlogi-core config types,  │
+│  AVFoundation preview   │                             │  openlogi-camera (UVC)        │
+│  Vision auto-framing    │                             └──────────────┬────────────────┘
+└─────────────────────────┘                                            │ tarpc/bincode, local socket
+                                                                       ▼
+                                                      ┌──────────────────────────────────┐
+                                                      │ openlogi-agent (unchanged)       │
+                                                      │ HID++ over Bolt/BT, input hook,  │
+                                                      │ remaps, per-app profiles         │
+                                                      └──────────────────────────────────┘
+```
+
+Key facts from reading the upstream code:
+
+- The agent owns all HID++ I/O, the input hook, remap execution and per-app profile switching. The GPUI desktop app (`crates/openlogi-desktop`) is a pure IPC client. MXBar replaces only that process.
+- The IPC is tarpc over bincode, positional and strictly versioned (`PROTOCOL_VERSION` 46 at fork time, bumped every release). Swift never speaks it directly; the bridge compiles against the same crates, so wire changes upstream are absorbed by rebuilding.
+- The bridge connects with `openlogi_ipc::client::connect_as(ClientKind::Gui)`. `Gui` is the only kind that arms a dormant agent.
+- The camera is **not** in the agent. The desktop app links `openlogi-camera` in-process (AVFoundation capture + IOKit UVC controls). MXBar does the same through the bridge for controls, and does the preview natively in Swift.
+- Config is one TOML file. Edits go through `openlogi-core` types (including `camera_profiles` / `camera_controls` per device), then `reload_saved_config_with_verdict` over IPC.
+- The agent's own menu bar item lives in the agent (`status_item.rs`). Turn it off with the `show_in_menu_bar = false` app setting so MXBar's icon is the only one.
+- When the overlay binary isn't packaged, the agent logs "overlay disabled" and carries on.
+- Upstream ships `openlogi-agent-mock`, a scripted agent on the dev socket, for UI work without hardware.
+
+## Phase 0: setup
+
+1. Fork AprilNEA/OpenLogi on GitHub (web UI), clone it to `~/Developer/MXBar`, add the original as the `upstream` remote.
+2. Install Xcode from the App Store. Rust comes from rustup; `rust-toolchain.toml` pins the version (1.99). Claude Code can set this up inside the project.
+3. Install the official OpenLogi release once, so the agent is installed and has its Input Monitoring and Accessibility grants. MXBar talks to this agent until Phase 5 bundles its own.
+4. **Keep Logi Options+ installed until Phase 2's snapshot work is done.** It's the reference for finding the HDR and FOV commands. Only one app can own the Bolt receiver, so quit the OpenLogi agent whenever Options+ is running, and the reverse.
+
+## Phase 1: bridge + skeleton
+
+- New crate `crates/mxbar-bridge`: `crate-type = ["staticlib"]`, UniFFI proc-macros. The only upstream edit is adding it to `members` in the root `Cargo.toml`.
+- Bridge surface v1: connect / connection state, inventory (device list, battery, connection type), observe loop pushed to Swift as callbacks.
+- Build script that produces the static library + generated Swift and an XCFramework the Xcode project links.
+- `app/MXBar.xcodeproj`: SwiftUI, deployment target macOS 26, `MenuBarExtra` + main window with a sidebar listing the three devices.
+- Works against the mock agent and the real installed agent.
+
+**Done when:** MXBar shows both mice's battery and the Brio's presence, live, with the official OpenLogi GUI quit.
+
+## Phase 2: MX Brio
+
+### 2a: vendor-control snapshot tool (do this first, with Options+ still installed)
+
+- Small CLI in the bridge crate: list the Brio's UVC extension units from its descriptors, `GET_CUR` every selector, save a snapshot, diff two snapshots.
+- Method: snapshot → change one setting in Options+ → snapshot → diff. Repeat 2–3 times per setting to confirm.
+- Targets: **HDR on/off** and **FOV 65° / 78° / 90°**.
+- Write findings to `docs/brio-xu.md` (unit GUID, selector, length, values).
+- Before uninstalling Options+, test whether HDR-off survives a KVM switch (Options+: HDR off → quit → switch KVM away and back → check the image in Photo Booth). Record the result.
+- If selectors can't be read back, fall back to a USB capture from a Windows machine. Don't block the phase on it.
+
+### 2b: camera panel
+
+- Standard UVC controls via `openlogi-camera`: zoom, pan, tilt, focus (+auto), exposure (+auto), white balance (+auto), brightness, contrast, saturation, sharpness, gain, backlight compensation, tint, anti-flicker, low-light compensation.
+- **FOV presets** 90° / 78° / 65°: the real vendor command if 2a found it, otherwise three zoom presets. Same UI either way.
+- **HDR forced off** on every connect/reconnect if 2a found the command. No HDR toggle in the UI.
+- **Preview resolution + frame rate picker** from the modes the camera reports (upstream has this), clearly labelled as preview-only. Keep upstream's slow-USB-link warning (the Brio is on a monitor hub).
+- Layout: large preview on top; controls grouped **Framing / Exposure / Colour / Focus** (same grouping as Options+).
+- Profiles: upstream's Default / Streaming / Video call plus custom snapshots, stored via `openlogi-core` camera profiles.
+- **Re-apply the active profile on reconnect.** MXBar watches for the Brio reappearing (KVM switch, replug) and writes the profile straight away. Upstream only re-applies when its camera panel opens.
+
+### 2c: floating preview panel
+
+- An `NSPanel` (not a menu bar popover), opened from the menu bar and closed only by you.
+- Shows on all desktops and over full-screen apps (desktops are switched constantly with the haptic panel).
+- Remembers position and size; resizes at a locked aspect ratio; optional corner snapping.
+- Doesn't change the camera's format if another app already has the camera.
+- Excluded from screen sharing (test on the current macOS; newer capture paths may ignore it).
+- Mirror and framing-grid toggles (preview only).
+- Global keyboard shortcut to toggle it, so a mouse button can trigger it through the agent's custom-shortcut action.
+
+**Done when:** the Brio is fully controllable without Options+, settings survive KVM switches, and the pop-out preview behaves as above.
+
+## Phase 3: pointer settings (both mice)
+
+- DPI (presets + slider), pointer speed, report rate if offered
+- SmartShift wheel mode + sensitivity (+ force on the MX Master 4)
+- Scroll direction, wheel resolution, smooth scrolling
+- MX Master 4 haptic panel press force
+- MX Anywhere 3S: hold Back/Forward + wheel for horizontal scroll (it has no thumb wheel)
+
+**Done when:** every setting round-trips (write → agent confirms → UI shows the read-back value).
+
+## Phase 4: remapping + per-app profiles
+
+- Hard-coded SwiftUI layouts, one per mouse (no generic geometry):
+  - MX Master 4: left, right, middle, back, forward, thumb wheel, gesture button, haptic panel, button behind the wheel
+  - MX Anywhere 3S: left, right, middle, back, forward, button behind the wheel
+- Shared action inspector: tap and hold actions, gestures where the control supports them, custom shortcuts.
+- Per-app profiles per device.
+- MXBar's default for the haptic panel is **Mission Control** (plus Previous/Next Desktop gestures if they match the current Options+ setup; confirm first). Never write upstream's default (`ShowActionsRing`).
+- Remove "Actions Ring" from the action picker.
+- Menu bar menu: both mice's batteries, camera profile switcher, preview toggle, auto-framing toggle.
+
+**Done when:** the current Options+ mapping is reproduced on both mice, and switching apps switches profiles.
+
+## Phase 5: packaging
+
+- Embed `openlogi-agent` (built from the fork) as a helper with its own bundle identity, launched the way upstream does it, so its Input Monitoring / Accessibility grants persist across rebuilds. Copy upstream's `xtask` bundling logic for the helper and plist tables; leave Sparkle out.
+- Don't bundle `openlogi-overlay`.
+- Login item so MXBar and the agent start at login, visible in the menu bar.
+- Sign the app and the agent helper with Xcode's free **Personal Team** certificate (Xcode → Settings → Accounts, sign in with your Apple ID). Not ad-hoc: an ad-hoc signature changes on every build, which makes macOS forget the Input Monitoring and Accessibility grants each time.
+- Install the built app to `/Applications`; uninstall the official OpenLogi.
+
+**Done when:** MXBar and its agent start at login on your own Macs, and rebuilding and reinstalling doesn't ask for permissions again.
+
+## Phase 6: auto-framing (Center Stage with adjustable head position)
+
+- Background capture at low resolution and a few fps while any app is using the camera (CoreMediaIO "running somewhere" detection).
+- Vision face (and optionally upper-body) detection → target crop → smoothed writes to UVC zoom/pan/tilt through the bridge. The camera itself reframes, so Zoom/Meet/Teams see it.
+- **"Use this framing"**: sit normally, adjust until the preview looks right, press the button; MXBar stores face position and size relative to the frame as the target and holds it as you move.
+- Sliders for fine-tuning: headroom, tightness, horizontal offset, responsiveness, dead zone. **Lock framing** button.
+- Framing guide overlay in the preview while adjusting. Settings saved per camera profile.
+- FOV preset = how tight; auto-framing = keeping you there. Auto-framing needs a little zoom to have room to pan.
+- Limit: it can only crop what the lens sees. Aim the camera so you're roughly centred at 90°.
+
+**Done when:** it holds the chosen framing smoothly through normal movement in a real call, and never puts your head where you didn't put it.
+
+## Optional / backlog
+
+- Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
+- Bolt pairing sheet for one receiver: pair (with the button-click authentication), unpair, list slots and clear stale pairings. The agent already supports all of it.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Brio vendor selectors not readable back (2a) | Windows USB capture. FOV falls back to zoom presets; HDR-off may persist on the camera anyway. |
+| Upstream churn (pre-1.0, protocol bumps every release, `openlogi-core` types change) | Never edit upstream crates. Rebase on upstream regularly; bridge fixes are the only expected conflicts. |
+| TCC permissions reset on every rebuild | Phase 5 helper identity + consistent signing. Until then, use the officially installed agent. |
+| Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. macOS 26 target keeps the option open; add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
+| Preview or auto-framing capture changes the format another app gets | Never set the device format while another client holds the camera. |
+
+## Decisions log (21 Dec 2026)
+
+- SwiftUI app over the unchanged OpenLogi agent, via a UniFFI Rust bridge. `openlogi api` (JSON CLI) is too thin.
+- Device scope: MX Master 4 for Mac (Bolt), MX Anywhere 3S, MX Brio. No other devices.
+- Drop Easy-Switch, Flow, Unifying, the receiver picker, the Actions Ring overlay, Show Mode, and the HDR toggle.
+- Upstream GPUI GUI is dropped entirely by Phase 5.
+- HDR is forced off on reconnect if the command is found.
+- FOV presets: vendor command, with zoom presets as the fallback.
+- Preview resolution picker kept (preview-only, like other webcam tools).
+- Auto-framing built in-house with Vision, with user-set head position.
+- No Apple Developer Program for now: sign with the free Personal Team certificate. Notarisation moves to the backlog until a work Mac needs it.
