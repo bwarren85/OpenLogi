@@ -70,7 +70,7 @@ private struct DeviceRow: View {
             switch model.brio {
             case .none: return "Checking…"
             case .some(.none): return "Not connected"
-            case .some(.some): return model.brioProfileName
+            case .some(.some): return model.brioStatus
             }
         }
     }

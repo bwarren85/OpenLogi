@@ -38,6 +38,8 @@ final class AgentModel {
     let camera: CameraModel?
     /// The Brio's live preview, shared by every view that shows it.
     let preview = CameraPreview()
+    /// Whether the Brio is streaming, to MXBar or another app.
+    let cameraLive = CameraLive()
     /// Each mouse's pointer settings; empty only if the bridge couldn't start.
     let pointers: [DeviceID: PointerModel]
 
@@ -92,6 +94,7 @@ final class AgentModel {
     fileprivate func apply(_ brio: Brio?) {
         self.brio = .some(brio)
         preview.setCamera(brio?.uniqueId)
+        cameraLive.watch(brio?.uniqueId)
         // The bridge has already written the saved settings to a Brio that
         // just appeared, so the panel reads what the camera has now.
         if brio != nil { camera?.refresh() } else { camera?.clear() }
