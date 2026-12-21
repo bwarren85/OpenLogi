@@ -4,35 +4,160 @@
   "title": "Design System: MXBar",
   "extensions": {
     "colorMeta": {
-      "accent": { "role": "primary", "displayName": "System Accent", "canonical": "Color.accentColor (follows the macOS accent setting)", "tonalRamp": ["#002a57", "#003f80", "#0056ad", "#006fdb", "#0a84ff", "#4aa3ff", "#8cc4ff", "#cfe6ff"] },
-      "state-good": { "role": "secondary", "displayName": "Charged Green", "canonical": "Color.green", "tonalRamp": ["#0b3a18", "#115524", "#187231", "#20903e", "#30d158", "#62dc80", "#97e8aa", "#cdf4d6"] },
-      "state-low": { "role": "secondary", "displayName": "Running-Low Amber", "canonical": "Color.orange", "tonalRamp": ["#4a2c00", "#6b4000", "#8f5600", "#b56d00", "#ff9f0a", "#ffb747", "#ffd08a", "#ffe9c9"] },
-      "state-critical": { "role": "secondary", "displayName": "Nearly-Empty Red", "canonical": "Color.red", "tonalRamp": ["#4d0f0b", "#721812", "#99221a", "#c22d23", "#ff453a", "#ff7269", "#ffa29c", "#ffd4d1"] },
-      "state-problem": { "role": "secondary", "displayName": "Warning Yellow", "canonical": "Color.yellow", "tonalRamp": ["#4a3e00", "#6b5a00", "#8f7800", "#b89a00", "#ffd60a", "#ffe047", "#ffeb8a", "#fff6c9"] },
-      "card-fill": { "role": "neutral", "displayName": "Card Fill", "canonical": "FillShapeStyle.quaternary" },
-      "quiet-fill": { "role": "neutral", "displayName": "Quiet Fill", "canonical": "FillShapeStyle.tertiary" },
-      "label": { "role": "neutral", "displayName": "Label", "canonical": "HierarchicalShapeStyle.primary" },
-      "label-secondary": { "role": "neutral", "displayName": "Secondary Label", "canonical": "HierarchicalShapeStyle.secondary" }
+      "accent": {
+        "role": "primary",
+        "displayName": "System Accent",
+        "canonical": "Color.accentColor (follows the macOS accent setting)",
+        "tonalRamp": [
+          "#002a57",
+          "#003f80",
+          "#0056ad",
+          "#006fdb",
+          "#0a84ff",
+          "#4aa3ff",
+          "#8cc4ff",
+          "#cfe6ff"
+        ]
+      },
+      "state-good": {
+        "role": "secondary",
+        "displayName": "Charged Green",
+        "canonical": "Color.green",
+        "tonalRamp": [
+          "#0b3a18",
+          "#115524",
+          "#187231",
+          "#20903e",
+          "#30d158",
+          "#62dc80",
+          "#97e8aa",
+          "#cdf4d6"
+        ]
+      },
+      "state-low": {
+        "role": "secondary",
+        "displayName": "Running-Low Amber",
+        "canonical": "Color.orange",
+        "tonalRamp": [
+          "#4a2c00",
+          "#6b4000",
+          "#8f5600",
+          "#b56d00",
+          "#ff9f0a",
+          "#ffb747",
+          "#ffd08a",
+          "#ffe9c9"
+        ]
+      },
+      "state-critical": {
+        "role": "secondary",
+        "displayName": "Nearly-Empty Red",
+        "canonical": "Color.red",
+        "tonalRamp": [
+          "#4d0f0b",
+          "#721812",
+          "#99221a",
+          "#c22d23",
+          "#ff453a",
+          "#ff7269",
+          "#ffa29c",
+          "#ffd4d1"
+        ]
+      },
+      "state-problem": {
+        "role": "secondary",
+        "displayName": "Warning Yellow",
+        "canonical": "Color.yellow",
+        "tonalRamp": [
+          "#4a3e00",
+          "#6b5a00",
+          "#8f7800",
+          "#b89a00",
+          "#ffd60a",
+          "#ffe047",
+          "#ffeb8a",
+          "#fff6c9"
+        ]
+      },
+      "card-fill": {
+        "role": "neutral",
+        "displayName": "Card Fill",
+        "canonical": "FillShapeStyle.quaternary"
+      },
+      "quiet-fill": {
+        "role": "neutral",
+        "displayName": "Quiet Fill",
+        "canonical": "FillShapeStyle.tertiary"
+      },
+      "label": {
+        "role": "neutral",
+        "displayName": "Label",
+        "canonical": "HierarchicalShapeStyle.primary"
+      },
+      "label-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Label",
+        "canonical": "HierarchicalShapeStyle.secondary"
+      }
     },
     "typographyMeta": {
-      "header-name": { "displayName": "Header name (.title2 semibold)", "purpose": "Device name in a page header." },
-      "header-value": { "displayName": "Header value (.title3, monospaced digits)", "purpose": "Battery percentage in a page header." },
-      "card-title": { "displayName": "Card title (.headline)", "purpose": "Settings and notice card titles." },
-      "body": { "displayName": "Body (.body)", "purpose": "Row names, device names in the menu panel, values." },
-      "note": { "displayName": "Note (.callout)", "purpose": "Card notes, preview note, menu battery percentage; secondary." },
-      "caption": { "displayName": "Caption (.caption)", "purpose": "Line under a device name in the menu panel and sidebar; secondary." }
+      "header-name": {
+        "displayName": "Header name (.title2 semibold)",
+        "purpose": "Device name in a page header."
+      },
+      "header-value": {
+        "displayName": "Header value (.title3, monospaced digits)",
+        "purpose": "Battery percentage in a page header."
+      },
+      "card-title": {
+        "displayName": "Card title (.headline)",
+        "purpose": "Settings and notice card titles."
+      },
+      "body": {
+        "displayName": "Body (.body)",
+        "purpose": "Row names, device names in the menu panel, values."
+      },
+      "note": {
+        "displayName": "Note (.callout)",
+        "purpose": "Card notes, preview note, menu battery percentage; secondary."
+      },
+      "caption": {
+        "displayName": "Caption (.caption)",
+        "purpose": "Line under a device name in the menu panel and sidebar; secondary."
+      }
     },
     "shadows": [
-      { "name": "bolt-legibility", "value": "0 0.5px 1px rgba(0,0,0,0.35)", "purpose": "Only under the charging bolt inside the battery bar. Cards never cast shadows." }
+      {
+        "name": "bolt-legibility",
+        "value": "0 0.5px 1px rgba(0,0,0,0.35)",
+        "purpose": "Only under the charging bolt inside the battery bar. Cards never cast shadows."
+      }
     ],
     "motion": [
-      { "name": "hover-reveal", "value": "easeOut 0.15s, opacity", "purpose": "Floating preview hover controls." },
-      { "name": "hint-fade", "value": "easeOut 0.2s, opacity", "purpose": "Transient hints over the camera preview." }
+      {
+        "name": "hover-reveal",
+        "value": "easeOut 0.15s, opacity",
+        "purpose": "Floating preview hover controls."
+      },
+      {
+        "name": "hint-fade",
+        "value": "easeOut 0.2s, opacity",
+        "purpose": "Transient hints over the camera preview."
+      }
     ],
     "breakpoints": [
-      { "name": "menu-panel", "value": "340px fixed" },
-      { "name": "two-column", "value": "820px page width: mouse pages go two columns; camera page puts a 380px controls column beside the pinned preview" },
-      { "name": "page-max", "value": "1040px readable column" }
+      {
+        "name": "menu-panel",
+        "value": "340px fixed"
+      },
+      {
+        "name": "two-column",
+        "value": "820px page width: mouse pages go two columns; camera page puts a 380px controls column beside the pinned preview"
+      },
+      {
+        "name": "page-max",
+        "value": "1040px readable column"
+      }
     ]
   },
   "components": [
@@ -64,8 +189,8 @@
       "kind": "card",
       "refersTo": "settings-card",
       "description": "Content-sized group: accent symbol and headline title, hairline-split rows, optional secondary note. No border, no shadow.",
-      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3\"/></svg>Exposure</h3><div class=\"ds-row\"><span>Low-light compensation</span><span class=\"ds-switch\"></span></div><div class=\"ds-row\"><span>Gain</span><span class=\"ds-val\">0%</span></div><p class=\"ds-note\">Changes are saved to the selected profile.</p></section>",
-      "css": ".ds-card { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; font: 13px -apple-system, system-ui; color: rgba(255,255,255,0.85); max-width: 380px; } .ds-card-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 0 0 8px; } .ds-card-title svg { color: #0a84ff; width: 20px; } .ds-row { display: flex; justify-content: space-between; align-items: center; min-height: 22px; padding: 6px 0; } .ds-row + .ds-row { border-top: 0.5px solid rgba(255,255,255,0.1); } .ds-val { color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; } .ds-switch { width: 26px; height: 15px; border-radius: 999px; background: rgba(255,255,255,0.15); } .ds-note { font-size: 12px; color: rgba(255,255,255,0.55); margin: 8px 0 0; }"
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">Exposure</h3><div class=\"ds-row\"><span>Low-light compensation</span><span class=\"ds-switch\"></span></div><div class=\"ds-row\"><span>Gain</span><span class=\"ds-val\">0%</span></div><p class=\"ds-note\">Changes are saved to the selected profile.</p></section>",
+      "css": ".ds-card { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; font: 13px -apple-system, system-ui; color: rgba(255,255,255,0.85); max-width: 380px; } .ds-card-title { font-size: 13px; font-weight: 600; margin: 0 0 8px; } .ds-row { display: flex; justify-content: space-between; align-items: center; min-height: 22px; padding: 6px 0; } .ds-row + .ds-row { border-top: 0.5px solid rgba(255,255,255,0.1); } .ds-val { color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; } .ds-switch { width: 26px; height: 15px; border-radius: 999px; background: rgba(255,255,255,0.15); } .ds-note { font-size: 12px; color: rgba(255,255,255,0.55); margin: 8px 0 0; }"
     },
     {
       "name": "Menu Mouse Row",
@@ -94,12 +219,36 @@
       "Numerals are monospaced so changing values don't shift."
     ],
     "rules": [
-      { "name": "The State-Only Rule", "body": "Colour other than the accent appears only to report state: battery level, connected, problem. Nothing is coloured to decorate.", "section": "colors" },
-      { "name": "The Accent-for-Choice Rule", "body": "The accent marks what is selected or adjustable (chip, segment, switch, slider, a present tile). It never marks a status.", "section": "colors" },
-      { "name": "The Steady Numbers Rule", "body": "Every live number (battery, DPI, slider values, zoom, shortcut labels) uses `.monospacedDigit()`.", "section": "typography" },
-      { "name": "The Connected-Only Rule", "body": "The menu bar panel lists only devices that are connected right now. Absent devices are explained in the main window, not the panel.", "section": "layout" },
-      { "name": "The Pinned Preview Rule", "body": "On the camera page the preview never scrolls away; controls scroll beside or beneath it so every change is seen as it's made.", "section": "layout" },
-      { "name": "The No-Lift Rule", "body": "Cards never cast shadows or carry borders; depth comes only from system materials on transient overlays.", "section": "elevation" }
+      {
+        "name": "The State-Only Rule",
+        "body": "Colour other than the accent appears only to report state: battery level, connected, problem. Nothing is coloured to decorate.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accent-for-Choice Rule",
+        "body": "The accent marks what is selected or adjustable (chip, segment, switch, slider, a present tile). It never marks a status.",
+        "section": "colors"
+      },
+      {
+        "name": "The Steady Numbers Rule",
+        "body": "Every live number (battery, DPI, slider values, zoom, shortcut labels) uses `.monospacedDigit()`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Connected-Only Rule",
+        "body": "The menu bar panel lists only devices that are connected right now. Absent devices are explained in the main window, not the panel.",
+        "section": "layout"
+      },
+      {
+        "name": "The Pinned Preview Rule",
+        "body": "On the camera page the preview never scrolls away; controls scroll beside or beneath it so every change is seen as it's made.",
+        "section": "layout"
+      },
+      {
+        "name": "The No-Lift Rule",
+        "body": "Cards never cast shadows or carry borders; depth comes only from system materials on transient overlays.",
+        "section": "elevation"
+      }
     ],
     "dos": [
       "**Do** lead every device surface with its tile, name, connection and battery.",
