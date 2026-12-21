@@ -46,19 +46,30 @@ struct MousePanelView: View {
         .navigationTitle(id.displayName)
     }
 
+    /// Scrolling goes with the wheel when the haptic panel's card already
+    /// fills the first column (MX Master 4), so the columns come out even.
+    private func scrollingBesideWheel(_ panel: PointerPanel) -> Bool {
+        panel.force != nil
+    }
+
     /// How the pointer moves, and the haptic panel.
     @ViewBuilder private func mouseColumn(_ panel: PointerPanel) -> some View {
         PointerCard(panel: panel)
         if let force = panel.force {
             HapticCard(force: force, online: panel.online)
         }
-        ScrollingCard(panel: panel)
+        if !scrollingBesideWheel(panel) {
+            ScrollingCard(panel: panel)
+        }
     }
 
     /// The scroll wheel.
     @ViewBuilder private func wheelColumn(_ panel: PointerPanel) -> some View {
         if let smartshift = panel.smartshift {
             WheelCard(setting: smartshift, online: panel.online)
+        }
+        if scrollingBesideWheel(panel) {
+            ScrollingCard(panel: panel)
         }
         if let hold = panel.wheelHold {
             HorizontalScrollCard(hold: hold)
