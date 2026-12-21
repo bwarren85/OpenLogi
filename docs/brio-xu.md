@@ -24,9 +24,27 @@ VideoControl interface 0. Standard entities: camera terminal (unit 1), processin
 - `bmControls` is incomplete (unit 2) and reading undeclared selectors is where most hangs were, so snapshots read values only for declared selectors.
 - Two back-to-back baselines are identical: no control drifts on its own while idle.
 
-## HDR and FOV
+## HDR
 
-Not found yet: needs the Logi Options+ snapshot → change → snapshot → diff passes.
+**HDR is the standard UVC backlight compensation control**: processing unit (unit 3), `PU_BACKLIGHT_COMPENSATION_CONTROL` (selector 1), 2 bytes little-endian. `1` = HDR on, `0` = HDR off.
+
+- Found from four Options+ toggles (off → on → off → on → off): it was the only control that followed every toggle. Exposure time halving with HDR on (`CT_EXPOSURE_TIME_ABSOLUTE` 312 ↔ 156) is the effect, not the switch.
+- Confirmed by writing it with `brio-xu set 3 1 0100` / `0000` with Options+ untouched: the picture changed. Options+'s UI didn't follow (it doesn't re-read the camera).
+- No vendor command is needed: `openlogi-camera` already exposes backlight compensation, so forcing HDR off is a standard control write.
+- Open question: the first HDR-on in a session also set byte 1 of unit 11 selector 9 (`010004007f1a` → `010104007f1a`) and byte 0 of unit 21 selector 1 (read-only); neither changed on later toggles. Not needed for HDR.
+
+## Field of view
+
+**FOV is unit 10 (`49e40215-f434-47fe-b158-0e885023e51b`) selector 5**, 1 byte: `0` = 90°, `1` = 78°, `2` = 65°.
+
+- Found from Options+ 90 → 78 → 65 → 90: the only control that followed every change. Standard zoom (`CT_ZOOM_ABSOLUTE`) stayed at 100 throughout, so the presets are not zoom.
+- Confirmed with `brio-xu set 10 5 01` with Options+ untouched: the picture changed to 78°, and the value held (the Options+ background agent didn't revert it).
+- Before Options+ first ran in this session the camera was at `2` (65°): the setting is stored in the camera.
+- Other changes seen once and not repeated: unit 22 selector 1 bytes 4–5 went `0x0228` → `0x025a` on the first 90 → 78 change only.
+
+## What Options+ writes when it opens
+
+Opening Options+ applied its saved settings: auto exposure mode, white balance temperature, pan/tilt reset, and vendor values including unit 21 selector 1 (`0500d002` = 1280×720, its preview format) and unit 10 selector 5 (FOV, 65° → 90°).
 
 ## HDR persistence across a KVM switch
 
