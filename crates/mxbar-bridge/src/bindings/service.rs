@@ -6,8 +6,7 @@ use openlogi_core::config::{Config, ConfigError};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
-    needs_haptic_default, panel, reset, set_action, set_gesture_mode, shortcut,
-    write_haptic_default,
+    missing_defaults, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock, pointer};
@@ -62,8 +61,9 @@ impl Bridge {
     }
 
     /// `mouse`'s controls, in all apps (`app` is `None`) or in one app's
-    /// profile. The first read of an MX Master 4 writes MXBar's haptic panel
-    /// default, so the agent never falls back to the Actions Ring.
+    /// profile. The first read writes MXBar's defaults for any control that
+    /// has none stored, so the agent never falls back to upstream's (such as
+    /// the Actions Ring).
     ///
     /// # Errors
     /// See [`BindingError`].
@@ -74,10 +74,11 @@ impl Bridge {
     ) -> Result<BindingsPanel, BindingError> {
         let mut config = config::read()?;
         let key = self.binding_key(mouse, &config)?;
-        if needs_haptic_default(&config, &key, mouse) {
+        let missing = missing_defaults(&config, &key, mouse);
+        if !missing.is_empty() {
             config = self
                 .saver
-                .edit_and_wait(|config| write_haptic_default(config, &key))?;
+                .edit_and_wait(|config| write_defaults(config, &key, &missing))?;
         }
         Ok(panel(&config, &key, mouse, app))
     }
