@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T00:00:00Z",
+  "title": "Design System: MXBar",
+  "extensions": {
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "System Accent", "canonical": "Color.accentColor (follows the macOS accent setting)", "tonalRamp": ["#002a57", "#003f80", "#0056ad", "#006fdb", "#0a84ff", "#4aa3ff", "#8cc4ff", "#cfe6ff"] },
+      "state-good": { "role": "secondary", "displayName": "Charged Green", "canonical": "Color.green", "tonalRamp": ["#0b3a18", "#115524", "#187231", "#20903e", "#30d158", "#62dc80", "#97e8aa", "#cdf4d6"] },
+      "state-low": { "role": "secondary", "displayName": "Running-Low Amber", "canonical": "Color.orange", "tonalRamp": ["#4a2c00", "#6b4000", "#8f5600", "#b56d00", "#ff9f0a", "#ffb747", "#ffd08a", "#ffe9c9"] },
+      "state-critical": { "role": "secondary", "displayName": "Nearly-Empty Red", "canonical": "Color.red", "tonalRamp": ["#4d0f0b", "#721812", "#99221a", "#c22d23", "#ff453a", "#ff7269", "#ffa29c", "#ffd4d1"] },
+      "state-problem": { "role": "secondary", "displayName": "Warning Yellow", "canonical": "Color.yellow", "tonalRamp": ["#4a3e00", "#6b5a00", "#8f7800", "#b89a00", "#ffd60a", "#ffe047", "#ffeb8a", "#fff6c9"] },
+      "card-fill": { "role": "neutral", "displayName": "Card Fill", "canonical": "FillShapeStyle.quaternary" },
+      "quiet-fill": { "role": "neutral", "displayName": "Quiet Fill", "canonical": "FillShapeStyle.tertiary" },
+      "label": { "role": "neutral", "displayName": "Label", "canonical": "HierarchicalShapeStyle.primary" },
+      "label-secondary": { "role": "neutral", "displayName": "Secondary Label", "canonical": "HierarchicalShapeStyle.secondary" }
+    },
+    "typographyMeta": {
+      "header-name": { "displayName": "Header name (.title2 semibold)", "purpose": "Device name in a page header." },
+      "header-value": { "displayName": "Header value (.title3, monospaced digits)", "purpose": "Battery percentage in a page header." },
+      "card-title": { "displayName": "Card title (.headline)", "purpose": "Settings and notice card titles." },
+      "body": { "displayName": "Body (.body)", "purpose": "Row names, device names in the menu panel, values." },
+      "note": { "displayName": "Note (.callout)", "purpose": "Card notes, preview note, menu battery percentage; secondary." },
+      "caption": { "displayName": "Caption (.caption)", "purpose": "Line under a device name in the menu panel and sidebar; secondary." }
+    },
+    "shadows": [
+      { "name": "bolt-legibility", "value": "0 0.5px 1px rgba(0,0,0,0.35)", "purpose": "Only under the charging bolt inside the battery bar. Cards never cast shadows." }
+    ],
+    "motion": [
+      { "name": "hover-reveal", "value": "easeOut 0.15s, opacity", "purpose": "Floating preview hover controls." },
+      { "name": "hint-fade", "value": "easeOut 0.2s, opacity", "purpose": "Transient hints over the camera preview." }
+    ],
+    "breakpoints": [
+      { "name": "menu-panel", "value": "340px fixed" },
+      { "name": "two-column", "value": "820px page width: mouse pages go two columns; camera page puts a 380px controls column beside the pinned preview" },
+      { "name": "page-max", "value": "1040px readable column" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Device Tile",
+      "kind": "custom",
+      "refersTo": "device-tile-present",
+      "description": "The one ornament: the device's symbol on a continuous rounded square, accent gradient when present, quiet fill when absent.",
+      "html": "<div class=\"ds-tiles\"><span class=\"ds-tile\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"6\"/><line x1=\"12\" y1=\"6\" x2=\"12\" y2=\"10\"/></svg></span><span class=\"ds-tile ds-tile-absent\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"6\"/><line x1=\"12\" y1=\"6\" x2=\"12\" y2=\"10\"/></svg></span></div>",
+      "css": ".ds-tiles { display: flex; gap: 10px; } .ds-tile { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(#3d9bff, #0a84ff); } .ds-tile-absent { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.55); }"
+    },
+    {
+      "name": "Battery Meter",
+      "kind": "custom",
+      "description": "Monospaced percentage then a capsule bar coloured by level: green 30% and over, amber under 30%, red under 15%.",
+      "html": "<div class=\"ds-batt\"><span>65%</span><span class=\"ds-batt-bar\"><span class=\"ds-batt-fill\" style=\"width:65%\"></span></span></div><div class=\"ds-batt\"><span>12%</span><span class=\"ds-batt-bar\"><span class=\"ds-batt-fill ds-batt-red\" style=\"width:15%\"></span></span></div>",
+      "css": ".ds-batt { display: flex; align-items: center; gap: 6px; font: 12px -apple-system, system-ui; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.55); margin-bottom: 6px; } .ds-batt-bar { width: 26px; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; display: inline-block; } .ds-batt-fill { display: block; height: 100%; min-width: 4px; border-radius: 999px; background: #30d158; } .ds-batt-red { background: #ff453a; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Capsule choice for camera profiles and DPI presets; accent fill when selected.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\">Custom</button><button class=\"ds-chip\">Default</button><button class=\"ds-chip\">Video call</button></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ds-chip { font: 13px -apple-system, system-ui; padding: 4px 10px; border: none; border-radius: 999px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); cursor: pointer; } .ds-chip:hover { background: rgba(255,255,255,0.12); } .ds-chip:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; } .ds-chip-on, .ds-chip-on:hover { background: #0a84ff; color: #fff; }"
+    },
+    {
+      "name": "Settings Card",
+      "kind": "card",
+      "refersTo": "settings-card",
+      "description": "Content-sized group: accent symbol and headline title, hairline-split rows, optional secondary note. No border, no shadow.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3\"/></svg>Exposure</h3><div class=\"ds-row\"><span>Low-light compensation</span><span class=\"ds-switch\"></span></div><div class=\"ds-row\"><span>Gain</span><span class=\"ds-val\">0%</span></div><p class=\"ds-note\">Changes are saved to the selected profile.</p></section>",
+      "css": ".ds-card { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; font: 13px -apple-system, system-ui; color: rgba(255,255,255,0.85); max-width: 380px; } .ds-card-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 0 0 8px; } .ds-card-title svg { color: #0a84ff; width: 20px; } .ds-row { display: flex; justify-content: space-between; align-items: center; min-height: 22px; padding: 6px 0; } .ds-row + .ds-row { border-top: 0.5px solid rgba(255,255,255,0.1); } .ds-val { color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; } .ds-switch { width: 26px; height: 15px; border-radius: 999px; background: rgba(255,255,255,0.15); } .ds-note { font-size: 12px; color: rgba(255,255,255,0.55); margin: 8px 0 0; }"
+    },
+    {
+      "name": "Menu Mouse Row",
+      "kind": "nav",
+      "refersTo": "menu-row-hover",
+      "description": "One connected mouse in the 340pt menu panel: tile, name, caption transport, battery; card-fill highlight on hover opens its page.",
+      "html": "<button class=\"ds-mrow\"><span class=\"ds-mtile\"></span><span class=\"ds-mtext\"><span>MX Master 4</span><small>Logi Bolt</small></span><span class=\"ds-mbatt\">65%</span></button>",
+      "css": ".ds-mrow { display: flex; align-items: center; gap: 10px; width: 320px; padding: 5px 6px; border: none; border-radius: 8px; background: transparent; color: rgba(255,255,255,0.85); font: 13px -apple-system, system-ui; text-align: left; cursor: pointer; } .ds-mrow:hover { background: rgba(255,255,255,0.05); } .ds-mrow:focus-visible { outline: 2px solid #0a84ff; } .ds-mtile { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(#3d9bff, #0a84ff); flex: none; } .ds-mtext { display: flex; flex-direction: column; flex: 1; } .ds-mtext small { font-size: 10px; color: rgba(255,255,255,0.55); } .ds-mbatt { font-size: 12px; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Problem Banner",
+      "kind": "custom",
+      "description": "A yellow triangle, the message, and a small Dismiss button, in a card.",
+      "html": "<div class=\"ds-prob\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"#ffd60a\"><path d=\"M12 2 1 21h22L12 2zm-1 7h2v6h-2V9zm0 8h2v2h-2v-2z\"/></svg><span>The mouse didn't accept the new DPI.</span><button>Dismiss</button></div>",
+      "css": ".ds-prob { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; font: 13px -apple-system, system-ui; color: rgba(255,255,255,0.85); max-width: 460px; } .ds-prob span { flex: 1; } .ds-prob button { font: 11px -apple-system, system-ui; padding: 2px 8px; border: none; border-radius: 5px; background: rgba(255,255,255,0.14); color: inherit; } .ds-prob button:hover { background: rgba(255,255,255,0.2); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Device's Own Page",
+    "overview": "MXBar looks like an app Apple might have shipped for these three devices. Everything is system material, SF Pro and native controls (switches, sliders, segmented pickers, pop-up menus); the identity comes from structure, not from ornament. Every surface leads with the device: a rounded tile with its symbol, its name, how it's connected and how charged it is. Settings follow in cards sized to their content, never the stock full-width grouped Form.\n\nDensity is calm and Mac-sized: 13 pt body, 16 pt between cards, 24 pt page margins. The menu bar panel is a fixed 340 pt column that shows only what is connected right now. Colour is withheld almost everywhere, so when it appears (a green battery, an amber one, a yellow warning) it means something.\n\nThe rendered values below are the dark appearance. Light appearance and the user's chosen accent come for free from the semantic SwiftUI styles; the semantic style is normative, the hex is its dark rendering.",
+    "keyCharacteristics": [
+      "System materials, SF Pro and native controls only.",
+      "The device tile is the one ornament.",
+      "Content-sized cards on a quaternary fill: no borders, no shadows.",
+      "Colour carries state; the system accent carries controls and selection.",
+      "Numerals are monospaced so changing values don't shift."
+    ],
+    "rules": [
+      { "name": "The State-Only Rule", "body": "Colour other than the accent appears only to report state: battery level, connected, problem. Nothing is coloured to decorate.", "section": "colors" },
+      { "name": "The Accent-for-Choice Rule", "body": "The accent marks what is selected or adjustable (chip, segment, switch, slider, a present tile). It never marks a status.", "section": "colors" },
+      { "name": "The Steady Numbers Rule", "body": "Every live number (battery, DPI, slider values, zoom, shortcut labels) uses `.monospacedDigit()`.", "section": "typography" },
+      { "name": "The Connected-Only Rule", "body": "The menu bar panel lists only devices that are connected right now. Absent devices are explained in the main window, not the panel.", "section": "layout" },
+      { "name": "The Pinned Preview Rule", "body": "On the camera page the preview never scrolls away; controls scroll beside or beneath it so every change is seen as it's made.", "section": "layout" },
+      { "name": "The No-Lift Rule", "body": "Cards never cast shadows or carry borders; depth comes only from system materials on transient overlays.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** lead every device surface with its tile, name, connection and battery.",
+      "**Do** put settings in content-sized cards (12 pt continuous corners, quaternary fill) with hairline rows.",
+      "**Do** keep colour to state: green, amber (<30%), red (<15%) for battery; yellow for problems; the accent for selection and controls.",
+      "**Do** use SwiftUI text styles and `.monospacedDigit()` on every changing number.",
+      "**Do** show asleep, disconnected and agent-not-running as plain, honest states with a next step.",
+      "**Do** keep the camera preview pinned while controls scroll.",
+      "**Do** keep motion short and functional (0.15 to 0.2 s ease-out fades for hover controls and hints)."
+    ],
+    "donts": [
+      "**Don't** use Logitech product images, renders or photos of the devices. Devices are drawn with SF Symbols, or later with MXBar's own line drawings.",
+      "**Don't** list disconnected devices in the menu bar panel.",
+      "**Don't** put borders or shadows on cards, or use a full-width grouped Form for device settings (the small Settings window is the one place a grouped Form belongs).",
+      "**Don't** colour anything for decoration, or use a state colour for a control.",
+      "**Don't** add custom fonts or fixed text sizes."
+    ]
+  }
+}
