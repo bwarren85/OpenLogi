@@ -639,7 +639,8 @@ private struct ChoiceRow: View {
 
 /// A slider that sets the camera live while dragged and saves when let go.
 /// With an automatic mode, an Auto button sits beside the value and the
-/// slider rests while it's on.
+/// slider rests while it's on, showing what the camera had chosen when the
+/// panel was last read (it isn't polled: every read seizes the camera).
 private struct ControlSlider: View {
     @Environment(CameraModel.self) private var camera
     let info: ControlInfo
@@ -653,7 +654,6 @@ private struct ControlSlider: View {
                   range: Double(info.min)...Double(info.max),
                   step: info.control.step,
                   isWorking: camera.isWorking,
-                  showsValue: !automatic,
                   isAdjustable: !automatic,
                   format: { info.control.format(Int32($0.rounded()), in: info) },
                   drag: { camera.drag(info.control, to: Int32($0.rounded())) },
