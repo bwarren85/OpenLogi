@@ -20,14 +20,19 @@ struct FormattingTests {
     @Test(arguments: [ConnectionState.connecting, .connected, .agentNotRunning, .agentOutdated, .appOutdated])
     func connectionMessagesNameMXBarAgent(state: ConnectionState) {
         #expect(state.summary.contains("MXBar Agent"))
-        #expect(!(state.summary + (state.recovery ?? "")).contains("OpenLogi"))
+        #expect(!(state.summary + (state.recovery(agentIsRegistered: true) ?? "")).contains("OpenLogi"))
+    }
+
+    @Test func anUnregisteredAgentIsntPromisedARestart() {
+        #expect(ConnectionState.agentNotRunning.recovery(agentIsRegistered: false) == nil)
+        #expect(ConnectionState.agentOutdated.recovery(agentIsRegistered: false) != nil)
     }
 
     @Test func onlyProblemsSuggestWhatToDo() {
-        #expect(ConnectionState.connected.recovery == nil)
-        #expect(ConnectionState.connecting.recovery == nil)
+        #expect(ConnectionState.connected.recovery(agentIsRegistered: true) == nil)
+        #expect(ConnectionState.connecting.recovery(agentIsRegistered: true) == nil)
         for state in [ConnectionState.agentNotRunning, .agentOutdated, .appOutdated, .failed(message: "x")] {
-            #expect(state.recovery != nil)
+            #expect(state.recovery(agentIsRegistered: true) != nil)
             #expect(!state.isConnected)
         }
         #expect(ConnectionState.failed(message: "Socket closed").summary == "Socket closed")
