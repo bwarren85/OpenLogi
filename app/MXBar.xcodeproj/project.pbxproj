@@ -101,9 +101,11 @@
 				KeyLightReport.swift,
 				KeyLightThrottle.swift,
 				LoginItems.swift,
+				PanelMouse.swift,
 				PanelRetry.swift,
 				PermissionNotice.swift,
 				ProblemState.swift,
+				SliderSteps.swift,
 				SunSchedule.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;

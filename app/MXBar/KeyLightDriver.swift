@@ -31,12 +31,12 @@ enum KeyLightFailure: Error, Equatable {
     case open(IOReturn)
     case send(IOReturn)
 
-    /// What to tell the user.
+    /// What to tell the user. The error codes are in the log.
     var message: String {
         switch self {
         case .open(kIOReturnNotPermitted): "macOS didn't let MXBar use the light's dongle."
-        case .open(let code): "Couldn't open the light's dongle (\(Self.hex(code)))."
-        case .send(let code): "The light's dongle didn't take the change (\(Self.hex(code)))."
+        case .open: "MXBar couldn't open the light's dongle."
+        case .send: "The light's dongle didn't take the change."
         }
     }
 

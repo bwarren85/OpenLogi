@@ -60,7 +60,7 @@ struct MXBarApp: App {
         }
 
         MenuBarExtra {
-            MenuBarContent()
+            MenuPanel()
                 .environment(model)
                 .environment(floating)
                 .environment(loginItems)
