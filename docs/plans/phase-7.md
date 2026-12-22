@@ -354,10 +354,10 @@ Defect: `SliderRow.held` is cleared only in `.onChange(of: isWorking)` (`DesignK
 **Files:**
 - Modify: `app/MXBar/DesignKit.swift`, `app/MXBar/MousePanelView.swift`
 
-- [ ] **Step 1:** in `SliderRow`, add `.onChange(of: value) { if !editing { held = nil } }` beside the existing `onChange`.
-- [ ] **Step 2:** where `AppScrollCard(app:model:)` is created in `MousePanelView.settings`, add `.id(app)`.
+- [x] **Step 1:** in `SliderRow`, add `.onChange(of: value) { if !editing { held = nil } }` beside the existing `onChange`.
+- [x] **Step 2:** where `AppScrollCard(app:model:)` is created in `MousePanelView.settings`, add `.id(app)`.
 - [ ] **Step 3: verify** with the mock agent: give two apps a custom speed, drag one, switch the profile picker to the other; the slider shows the second app's own value. Also drag a camera or pointer slider and confirm it doesn't jump back mid-drag.
-- [ ] **Step 4: commit** `fix(app): show each app's own scroll speed after a drag`.
+- [x] **Step 4: commit** `fix(app): show each app's own scroll speed after a drag`.
 
 ### Task 13: refuse a camera profile rename onto an existing name
 
