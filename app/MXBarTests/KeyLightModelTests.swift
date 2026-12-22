@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+
+/// Remembers what was sent, and which way.
+@MainActor
+private final class FakeLight: KeyLightSending {
+    enum Sent: Equatable {
+        case ordered([KeyLightCommand])
+        case dragged(KeyLightCommand)
+        case now([KeyLightCommand])
+    }
+
+    var isDonglePresent = true
+    var failure: KeyLightFailure?
+    var channel = KeyLightChannel.all
+    var onDongleChange: ((Bool) -> Void)?
+    var sent: [Sent] = []
+
+    func send(_ commands: [KeyLightCommand]) { sent.append(.ordered(commands)) }
+    func sendNow(_ commands: [KeyLightCommand]) { sent.append(.now(commands)) }
+    func drag(_ command: KeyLightCommand) { sent.append(.dragged(command)) }
+}
+
+@MainActor
+final class KeyLightModelTests {
+    private let suite = "mxbar-tests-\(UUID().uuidString)"
+    private let store: UserDefaults
+    private let driver = FakeLight()
+    /// Noon, by the clock the fixed times use.
+    private var time: Date
+
+    init() throws {
+        store = try #require(UserDefaults(suiteName: suite))
+        time = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 5, hour: 12)))
+    }
+
+    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+    private func model(grace: Duration = .seconds(60), interval: Duration = .seconds(60)) -> KeyLightModel {
+        KeyLightModel(driver: driver, store: store, now: { [unowned self] in time },
+                      gracePeriod: grace, scheduleInterval: interval)
+    }
+
+    private func wait(for done: () -> Bool) async throws {
+        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func theCameraLightsItAndItGoesDarkAfterTheGracePeriod() async throws {
+        let model = model(grace: .milliseconds(20))
+        model.cameraChanged(isStreaming: true)
+        model.cameraChanged(isStreaming: false)
+        #expect(model.isOn)
+        try await wait { !model.isOn }
+        #expect(driver.sent == [.ordered([.temperature(5600), .brightness(50)]), .ordered([.brightness(0)])])
+    }
+
+    @Test func aHandoverStopsTheGraceTimer() async throws {
+        let model = model(grace: .milliseconds(20))
+        model.cameraChanged(isStreaming: true)
+        model.cameraChanged(isStreaming: false)
+        model.cameraChanged(isStreaming: true)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(model.isOn)
+        #expect(driver.sent.count == 1)
+    }
+
+    @Test func theTemperatureFollowsTheClockWhileTheLightIsOn() async throws {
+        let model = model(interval: .milliseconds(10))
+        model.setOn(true)
+        #expect(model.kelvin == 5600)
+        time += 6.5 * 3600 // 18:30, halfway down
+        try await wait { model.kelvin == 4400 }
+        #expect(driver.sent.last == .ordered([.temperature(4400)]))
+        #expect(driver.sent.count == 2)
+    }
+
+    @Test func whileOffItShowsWhatSwitchingOnWouldSend() {
+        let model = model()
+        #expect(model.kelvin == 5600)
+        time += 12 * 3600
+        #expect(model.kelvin == 3200)
+        model.commitTemperature(5000)
+        #expect(model.kelvin == 5000)
+        #expect(driver.sent.isEmpty)
+    }
+
+    @Test func slidersAreThrottledUntilLetGo() {
+        let model = model()
+        model.dragBrightness(30)
+        model.dragBrightness(31)
+        model.commitBrightness(32)
+        model.dragTemperature(5000)
+        model.commitTemperature(5100)
+        #expect(driver.sent == [
+            .ordered([.temperature(5600), .brightness(30)]), .dragged(.brightness(31)), .ordered([.brightness(32)]),
+            .dragged(.temperature(5000)), .ordered([.temperature(5100)]),
+        ])
+    }
+
+    @Test func changingTheScheduleSendsOnlyWhenItMatters() {
+        let model = model()
+        model.setDayKelvin(6000)
+        #expect(driver.sent.isEmpty)
+        model.setOn(true)
+        model.setEveningKelvin(3000)
+        #expect(driver.sent.count == 1)
+        model.setDayKelvin(5000)
+        #expect(driver.sent.last == .ordered([.temperature(5000)]))
+    }
+
+    @Test func suspendingSendsAtOnce() {
+        let model = model()
+        model.suspend()
+        #expect(driver.sent.isEmpty)
+        model.cameraChanged(isStreaming: true)
+        model.suspend()
+        #expect(driver.sent.last == .now([.brightness(0)]))
+        #expect(!model.isOn)
+    }
+
+    @Test func aReturningDongleIsSentTheLightsState() {
+        let model = model()
+        driver.onDongleChange?(true)
+        #expect(driver.sent.isEmpty)
+        model.setOn(true)
+        driver.onDongleChange?(false)
+        driver.onDongleChange?(true)
+        #expect(driver.sent == Array(repeating: .ordered([.temperature(5600), .brightness(50)]), count: 2))
+    }
+
+    @Test func settingsSurviveARelaunch() throws {
+        let place = SunSchedule.Location(latitude: 51.5, longitude: -0.1)
+        let channel = try #require(KeyLightChannel(rawValue: 3))
+        let first = model()
+        first.commitBrightness(70)
+        first.setAutomation(false)
+        first.setDayKelvin(6000)
+        first.setEveningKelvin(3000)
+        first.setLocation(place)
+        first.setChannel(channel)
+        driver.channel = .all
+
+        let next = model()
+        #expect(next.isOn)
+        #expect(next.brightness == 70)
+        #expect(!next.isAutomationOn)
+        #expect(next.schedule == SunSchedule(day: 6000, evening: 3000, location: place))
+        #expect(next.channel == channel)
+        #expect(driver.channel == channel)
+    }
+}

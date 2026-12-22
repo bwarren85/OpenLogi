@@ -8,6 +8,7 @@ struct MXBarApp: App {
     @State private var model: AgentModel
     @State private var floating: FloatingPreview
     @State private var loginItems: LoginItems
+    @State private var keyLight: KeyLightModel
     /// Held here so it lives as long as MXBar.
     @State private var agentRestart: AgentRestart
 
@@ -23,6 +24,14 @@ struct MXBarApp: App {
         let restart = AgentRestart(loginItems: loginItems)
         model.onConnectionState = { restart.connectionChanged($0) }
         _agentRestart = State(initialValue: restart)
+        let driver = KeyLightDriver()
+        let keyLight = KeyLightModel(driver: driver)
+        model.cameraLive.onStreamingChanged = { keyLight.cameraChanged(isStreaming: $0) }
+        _keyLight = State(initialValue: keyLight)
+        appDelegate.onSuspend = { keyLight.suspend() }
+        #if DEBUG
+        KeyLightCheck.runIfAsked(with: driver)
+        #endif
     }
 
     var body: some Scene {
@@ -55,6 +64,7 @@ struct MXBarApp: App {
                 .environment(model)
                 .environment(floating)
                 .environment(loginItems)
+                .environment(keyLight)
         } label: {
             Image(nsImage: MenuBarIcon.image)
         }
@@ -64,6 +74,7 @@ struct MXBarApp: App {
             SettingsView()
                 .environment(floating)
                 .environment(loginItems)
+                .environment(keyLight)
         }
     }
 }

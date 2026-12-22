@@ -96,6 +96,8 @@
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
 				KeyLightAutomation.swift,
+				KeyLightDriver.swift,
+				KeyLightModel.swift,
 				KeyLightReport.swift,
 				KeyLightThrottle.swift,
 				LoginItems.swift,
