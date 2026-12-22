@@ -299,8 +299,10 @@ fn defaultable_mice(inventory: &[DeviceInventory], config: &Config) -> Vec<(Mous
         .into_iter()
         .filter_map(|mouse| {
             let target = pointer::target(inventory, mouse, config)?;
-            let ready = target.takes_defaults();
-            Some((mouse, target.key.filter(|_| ready)?))
+            if !target.takes_defaults() {
+                return None;
+            }
+            Some((mouse, target.key?))
         })
         .collect()
 }
