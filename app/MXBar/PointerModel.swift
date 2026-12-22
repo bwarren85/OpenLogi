@@ -15,7 +15,8 @@ final class PointerModel {
     /// `nil` until the first read finishes.
     private(set) var panel: PointerPanel?
     /// The last failure, shown until the next change succeeds or is dismissed.
-    private(set) var problem: String?
+    var problem: String? { problemState.message }
+    private var problemState = ProblemState()
     /// A read or write is in progress.
     private(set) var isWorking = false
 
@@ -50,7 +51,7 @@ final class PointerModel {
         run(isWrite: false) { try $0.pointerPanel(mouse: $1) }
     }
 
-    func dismissProblem() { problem = nil }
+    func dismissProblem() { problemState.dismiss() }
 
     func setDpi(_ dpi: UInt16) {
         run { try $0.setDpi(mouse: $1, dpi: dpi) }
@@ -122,9 +123,10 @@ final class PointerModel {
         switch result {
         case .success(let panel):
             self.panel = panel
-            problem = nil
+            problemState.succeeded(isWrite: isWrite)
         case .failure(let error):
-            problem = (error as? PointerError)?.message ?? error.localizedDescription
+            let message = (error as? PointerError)?.message ?? error.localizedDescription
+            problemState.failed(message, isWrite: isWrite)
             // A write that failed may still have changed something, and a
             // value the mouse changed is shown by reading it again.
             if isWrite, calls == 0 { refresh() }
@@ -140,13 +142,14 @@ extension PointerModel: ScrollDriver {
     func applyScroll(_ app: AppScroll, over normal: NormalScroll) async throws {
         do {
             panel = try await background { try $0.applyAppScroll(mouse: $1, app: app, normal: normal) }
-            problem = nil
+            // Nothing the user asked for, so it leaves a failed change showing.
+            problemState.succeeded(isWrite: false)
         } catch let error as PointerError {
             // A mouse that's away or asleep is retried when it returns; the
             // user only needs to know about the rest.
             switch error {
             case .Asleep, .NotFound, .NotConnected: break
-            case .Device, .Config: problem = error.message
+            case .Device, .Config: problemState.failed(error.message, isWrite: true)
             }
             throw error
         }
