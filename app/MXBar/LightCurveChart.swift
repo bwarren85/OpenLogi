@@ -53,6 +53,7 @@ struct LightCurveChart: View {
     private func plot(_ samples: Samples) -> some View {
         let area = CurveShape(samples: samples, isClosed: true)
         let tint = samples.tint
+        let points = curve.placed(sun)
         return ZStack(alignment: .topLeading) {
             Group {
                 gridlines(.primary.opacity(0.1))
@@ -79,11 +80,11 @@ struct LightCurveChart: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            ForEach(curve.placed(sun), id: \.point.id) { placed in
+            ForEach(points, id: \.point.id) { placed in
                 handle(placed)
             }
-            if let selected, let placed = curve.placed(sun).first(where: { $0.point.id == selected }) {
-                values(of: placed)
+            if let selected, let placed = points.first(where: { $0.point.id == selected }) {
+                values(of: placed, among: points, samples)
             }
         }
         .coordinateSpace(.named(Self.space))
@@ -217,21 +218,23 @@ struct LightCurveChart: View {
         if next != curve { adjust(next) }
     }
 
-    /// The selected point's values, beside it on the outside of the day's
-    /// curve, or above it where there's no room.
-    private func values(of placed: LightCurve.Placed) -> some View {
-        let middle = CGPoint(x: x(placed.minute), y: y(Double(placed.point.brightness)))
-        let halfWidth: CGFloat = 54, end = width + Self.gutter
-        let side = middle.x > width / 2 ? middle.x + 64 : middle.x - 64
-        let hasRoom = side - halfWidth >= 0 && side + halfWidth <= end
-        let place = hasRoom ? CGPoint(x: side, y: middle.y)
-            : CGPoint(x: min(end - halfWidth, max(halfWidth, middle.x)), y: middle.y - 25)
-        return Text(verbatim: "\(placed.point.brightness)% · \(placed.point.kelvin) K")
+    /// The selected point's values, off the other points and the line where
+    /// there's room.
+    private func values(of selected: LightCurve.Placed, among points: [LightCurve.Placed], _ samples: Samples) -> some View {
+        func middle(_ placed: LightCurve.Placed) -> CGPoint {
+            CGPoint(x: x(placed.minute), y: y(Double(placed.point.brightness)))
+        }
+        let line = samples.levels.enumerated().map { index, level in
+            CGPoint(x: x(Double(index) * Samples.step), y: y(level.brightness))
+        }
+        let center = ChartTagPlacement(plot: CGSize(width: width, height: Self.height))
+            .center(for: middle(selected), others: points.filter { $0 != selected }.map(middle), line: line)
+        return Text(verbatim: "\(selected.point.brightness)% · \(selected.point.kelvin) K")
             .font(.callout)
             .monospacedDigit()
             .fixedSize()
             .chartTag()
-            .position(x: place.x, y: min(Self.height - 11, max(11, place.y)))
+            .position(center)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
