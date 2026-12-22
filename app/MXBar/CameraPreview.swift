@@ -158,10 +158,9 @@ final class CameraPreview {
         let preferred = preferred
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            var outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
-            outcome.generation = generation
-            DispatchQueue.main.async { [outcome] in
-                MainActor.assumeIsolated { self.started(outcome) }
+            let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.started(outcome, generation: generation) }
             }
         }
     }
@@ -187,8 +186,6 @@ final class CameraPreview {
     }
 
     private struct Outcome: Sendable {
-        /// The start this is the result of.
-        var generation = 0
         var failure: Status?
         var modes: [PreviewMode] = []
         var active: PreviewMode?
@@ -196,9 +193,10 @@ final class CameraPreview {
         var keptOtherAppsFormat = false
     }
 
-    private func started(_ outcome: Outcome) {
+    /// Take the result of the start numbered `generation`.
+    private func started(_ outcome: Outcome, generation: Int) {
         // A stop or restart since this start was queued wins.
-        guard outcome.generation == generation, viewers > 0 else { return }
+        guard generation == self.generation, viewers > 0 else { return }
         modes = outcome.modes
         activeMode = outcome.active
         sharesCamera = outcome.sharesCamera
