@@ -163,6 +163,16 @@ extension AgentModel {
     }
 }
 
+extension AgentModel {
+    /// What the menu bar icon says. A light without its dongle isn't counted:
+    /// nothing has been sent to it.
+    func menuBarMark(light: KeyLightModel) -> MenuBarMark {
+        MenuBarMark(isCameraLive: cameraLive.isStreaming,
+                    isLightOn: light.isOn && light.isDonglePresent,
+                    isMouseLow: PanelMouse.connected(mouse).contains(where: \.battery.isNearlyEmpty))
+    }
+}
+
 /// Receives the bridge's callbacks on its background threads and replays them
 /// on the main queue, in the order they arrived.
 private final class BridgeEvents: BridgeListener {

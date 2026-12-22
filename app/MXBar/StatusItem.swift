@@ -13,6 +13,7 @@ import SwiftUI
 /// so the live preview always lets go of the camera.
 @MainActor
 final class StatusItem: NSObject {
+    private let mark: @MainActor @Sendable () -> MenuBarMark
     private let perform: (StatusMenuEntry) -> Void
     private var makeContent: () -> NSView = { NSView() }
     private var item: NSStatusItem?
@@ -21,15 +22,21 @@ final class StatusItem: NSObject {
     /// Clicks in other apps, watched while the panel is open.
     private var clickMonitor: Any?
     private var observations: [NSKeyValueObservation] = []
+    private var following: Task<Void, Never>?
+    /// What the icon shows, and for which menu bar.
+    private var drawn: (mark: MenuBarMark, onDark: Bool)?
     /// When the panel or the menu last closed, in seconds since startup.
     private var closedAt: TimeInterval = 0
     /// The last mouse event acted on, by its time.
     private var handledEvent: TimeInterval?
 
-    /// `content` is given what to call when one of the menu's entries is
-    /// chosen in the panel.
-    init<Content: View>(perform: @escaping (StatusMenuEntry) -> Void,
+    /// `mark` is what the icon shows, read again whenever something it read
+    /// changes. `content` is given what to call when one of the menu's entries
+    /// is chosen in the panel.
+    init<Content: View>(mark: @escaping @MainActor @Sendable () -> MenuBarMark,
+                        perform: @escaping (StatusMenuEntry) -> Void,
                         @ViewBuilder content: @escaping (@escaping (StatusMenuEntry) -> Void) -> Content) {
+        self.mark = mark
         self.perform = perform
         super.init()
         makeContent = { [unowned self] in
@@ -51,8 +58,7 @@ final class StatusItem: NSObject {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
         item.isVisible = true
         if let button = item.button {
-            button.image = MenuBarIcon.image
-            button.setAccessibilityLabel("MXBar")
+            draw(mark())
             button.target = self
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -65,6 +71,35 @@ final class StatusItem: NSObject {
             item.button?.sendAction(on: .rightMouseUp)
         }
         closeWhenInterrupted(item)
+        followState(item)
+    }
+
+    // MARK: Icon
+
+    /// Draw the icon again when what it shows changes, or the menu bar turns
+    /// light or dark over a new wallpaper.
+    private func followState(_ item: NSStatusItem) {
+        following = Task { [weak self, mark] in
+            for await mark in Observations(mark) { self?.draw(mark) }
+        }
+        if let button = item.button {
+            observations.append(button.observe(\.effectiveAppearance) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, let drawn = self.drawn else { return }
+                    self.draw(drawn.mark)
+                }
+            })
+        }
+    }
+
+    private func draw(_ mark: MenuBarMark) {
+        guard let button = item?.button else { return }
+        let onDark = MenuBarIcon.isDark(button.effectiveAppearance)
+        // Setting the image can report the appearance again.
+        guard drawn?.mark != mark || drawn?.onDark != onDark else { return }
+        drawn = (mark, onDark)
+        button.image = MenuBarIcon.image(mark, onDark: onDark)
+        button.setAccessibilityLabel(mark.label)
     }
 
     // MARK: Clicks

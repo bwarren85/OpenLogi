@@ -354,8 +354,3 @@ private struct MouseBattery: View {
         .accessibilityValue(isLow ? "\(mouse.battery.label), low" : mouse.battery.label)
     }
 }
-
-private extension Battery {
-    /// Where the meter turns red. A charging mouse isn't about to die.
-    var isNearlyEmpty: Bool { fraction < 0.15 && power != .charging }
-}

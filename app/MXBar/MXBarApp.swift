@@ -34,7 +34,7 @@ struct MXBarApp: App {
         _keyLight = State(initialValue: keyLight)
         let windows = AppWindows()
         _windows = State(initialValue: windows)
-        let statusItem = StatusItem(perform: windows.perform) { choose in
+        let statusItem = StatusItem(mark: { model.menuBarMark(light: keyLight) }, perform: windows.perform) { choose in
             MenuPanel(choose: choose)
                 .environment(model)
                 .environment(floating)
