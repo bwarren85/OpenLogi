@@ -11,13 +11,17 @@ struct MXBarApp: App {
     @State private var keyLight: KeyLightModel
     /// Held here so it lives as long as MXBar.
     @State private var agentRestart: AgentRestart
+    @State private var windows: AppWindows
+    /// The menu bar icon and its panel. Held here like `agentRestart`.
+    @State private var statusItem: StatusItem
 
     init() {
         // Before `loginItems.setUp()` starts the agent: creating the bridge
         // turns off the agent's own menu bar item, even on a new config.
         let model = AgentModel()
         _model = State(initialValue: model)
-        _floating = State(initialValue: FloatingPreview(preview: model.preview))
+        let floating = FloatingPreview(preview: model.preview)
+        _floating = State(initialValue: floating)
         let loginItems = LoginItems()
         loginItems.setUp()
         _loginItems = State(initialValue: loginItems)
@@ -28,6 +32,17 @@ struct MXBarApp: App {
         let keyLight = KeyLightModel(driver: driver)
         model.cameraLive.onStreamingChanged = { keyLight.cameraChanged(isStreaming: $0) }
         _keyLight = State(initialValue: keyLight)
+        let windows = AppWindows()
+        _windows = State(initialValue: windows)
+        let statusItem = StatusItem(perform: windows.perform) { choose in
+            MenuPanel(choose: choose)
+                .environment(model)
+                .environment(floating)
+                .environment(loginItems)
+                .environment(keyLight)
+        }
+        _statusItem = State(initialValue: statusItem)
+        appDelegate.onLaunch = statusItem.install
         appDelegate.onSuspend = { keyLight.suspend() }
         // The camera may have streamed all through sleep, with no new start.
         appDelegate.onWake = { keyLight.cameraChanged(isStreaming: model.cameraLive.isStreaming) }
@@ -49,6 +64,7 @@ struct MXBarApp: App {
         .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
         .commands {
+            WindowActions(windows: windows)
             CommandGroup(before: .sidebar) {
                 Button("All Devices") { model.selection = nil }
                     .keyboardShortcut("0", modifiers: .command)
@@ -60,17 +76,6 @@ struct MXBarApp: App {
                 Divider()
             }
         }
-
-        MenuBarExtra {
-            MenuPanel()
-                .environment(model)
-                .environment(floating)
-                .environment(loginItems)
-                .environment(keyLight)
-        } label: {
-            Image(nsImage: MenuBarIcon.image)
-        }
-        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()

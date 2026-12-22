@@ -4,13 +4,12 @@ import SwiftUI
 /// mouse that's running out. Reads the app's models and hands plain values to
 /// `MenuPanelLayout`.
 struct MenuPanel: View {
+    /// Closes the panel and does what the entry says.
+    let choose: (StatusMenuEntry) -> Void
     @Environment(AgentModel.self) private var model
     @Environment(FloatingPreview.self) private var floating
     @Environment(LoginItems.self) private var loginItems
     @Environment(KeyLightModel.self) private var light
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         MenuPanelLayout(
@@ -24,25 +23,12 @@ struct MenuPanel: View {
             showProblem: {
                 // The home page has the whole story and the buttons.
                 model.selection = nil
-                openMainWindow()
+                choose(.openMXBar)
             },
-            openMainWindow: openMainWindow,
-            openSettings: {
-                dismiss()
-                openSettings()
-                NSApplication.shared.activate()
-            },
-            video: {
-                WhileOnScreen { LivePreview() }
-            })
+            choose: choose,
+            video: { LivePreview() })
             .environment(model.preview)
             .onAppear { loginItems.refresh() }
-    }
-
-    private func openMainWindow() {
-        dismiss()
-        openWindow(id: MXBarApp.mainWindowID)
-        NSApplication.shared.activate()
     }
 }
 
@@ -116,8 +102,7 @@ struct MenuPanelLayout<Video: View>: View {
     let warning: String?
     let mice: [PanelMouse]
     let showProblem: () -> Void
-    let openMainWindow: () -> Void
-    let openSettings: () -> Void
+    let choose: (StatusMenuEntry) -> Void
     @ViewBuilder let video: Video
 
     var body: some View {
@@ -127,21 +112,11 @@ struct MenuPanelLayout<Video: View>: View {
             if let warning {
                 WarningLine(message: warning, action: showProblem)
             }
-            if !mice.isEmpty {
+            HStack(spacing: 12) {
                 MouseBatteries(mice: mice)
-                    .padding(.horizontal, Design.cardPadding)
+                MoreMenu(choose: choose)
             }
-            Divider()
-                .padding(.horizontal, Design.cardPadding)
-            HStack(spacing: 14) {
-                Button("Open MXBar", action: openMainWindow)
-                Button("Settings…", action: openSettings)
-                Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-            }
-            .buttonStyle(.borderless)
             .padding(.horizontal, Design.cardPadding)
-            .padding(.bottom, 2)
         }
         .padding(10)
         .frame(width: 360)
@@ -286,6 +261,37 @@ private struct WarningLine: View {
     }
 }
 
+/// The icon's right-click menu again, for whoever wouldn't think to right
+/// click, or can't.
+private struct MoreMenu: View {
+    let choose: (StatusMenuEntry) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(StatusMenuEntry.allCases, id: \.self) { entry in
+                if entry.startsGroup { Divider() }
+                Button(entry.title) { choose(entry) }
+                    .keyboardShortcut(entry.commandKey.map { KeyboardShortcut(KeyEquivalent($0)) })
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 20)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        // No border either way, but the borderless style draws the dots in its
+        // own, louder colour.
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        // Lines the dots up with the edge of the rows above.
+        .padding(.trailing, -5)
+        .help("Open MXBar, Settings and Quit")
+        .accessibilityLabel("More")
+    }
+}
+
 /// The connected mice's batteries: quiet until one is nearly empty.
 private struct MouseBatteries: View {
     let mice: [PanelMouse]
@@ -321,7 +327,13 @@ private struct MouseBattery: View {
                 Text(isNamed ? "Low" : "Battery low")
                     .fontWeight(.semibold)
             }
-            BatteryMeter(battery: mouse.battery)
+            if isLow, isNamed {
+                // Two mice and the More button leave no room for a bar here.
+                Text(mouse.battery.charge)
+                    .monospacedDigit()
+            } else {
+                BatteryMeter(battery: mouse.battery)
+            }
         }
         .font(.callout)
         // The second style is the percentage's, too faint on red as it is.

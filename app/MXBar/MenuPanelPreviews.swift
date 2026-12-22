@@ -30,6 +30,10 @@ import SwiftUI
     PreviewPanel(light: .preview(), mice: [.preview(.master, 12)])
 }
 
+#Preview("D Low battery, both mice", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 14)])
+}
+
 #Preview("E Brio not connected", traits: .sizeThatFitsLayout) {
     PreviewPanel(camera: .notConnected, light: .preview(), mice: [.preview(.master, 62)])
 }
@@ -51,6 +55,10 @@ import SwiftUI
 
 #Preview("I Agent problem", traits: .sizeThatFitsLayout) {
     PreviewPanel(light: .preview(), warning: "MXBar Agent isn't running")
+}
+
+#Preview("M No mouse", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview())
 }
 
 #Preview("J Send failure", traits: .sizeThatFitsLayout) {
@@ -97,7 +105,7 @@ private struct PreviewPanel: View {
             camera: camera,
             popOut: PopOut(isShown: false, shortcut: KeyCombo.defaultFloatingPreview.label, toggle: {}),
             light: light, warning: warning, mice: mice,
-            showProblem: {}, openMainWindow: {}, openSettings: {},
+            showProblem: {}, choose: { _ in },
             video: {
                 if camera == .message { LivePreview() } else { VideoStandIn() }
             })
