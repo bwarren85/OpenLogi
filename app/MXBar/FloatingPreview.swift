@@ -20,6 +20,8 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
 
     /// The global shortcut that shows and hides the panel.
     private(set) var shortcut: KeyCombo?
+    /// Why the shortcut doesn't work, when macOS refused it.
+    private(set) var shortcutProblem: String?
 
     @ObservationIgnored private let preview: CameraPreview
     @ObservationIgnored private var panel: NSPanel?
@@ -70,7 +72,7 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
     /// Use `combo` as the shortcut, or none.
     func setShortcut(_ combo: KeyCombo?, save: Bool = true) {
         shortcut = combo
-        hotKey.register(combo)
+        register(combo)
         guard save else { return }
         if let combo, let data = try? JSONEncoder().encode(combo) {
             UserDefaults.standard.set(data, forKey: Keys.shortcut)
@@ -81,7 +83,15 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
 
     /// Stop the shortcut firing, while a new one is being recorded.
     func suspendShortcut() { hotKey.register(nil) }
-    func resumeShortcut() { hotKey.register(shortcut) }
+    func resumeShortcut() { register(shortcut) }
+
+    private func register(_ combo: KeyCombo?) {
+        if hotKey.register(combo) {
+            shortcutProblem = nil
+        } else if let combo {
+            shortcutProblem = "Another app already uses \(combo.label). Choose a different shortcut."
+        }
+    }
 
     /// Keep the panel's shape to the stream's.
     func updateAspectRatio(_ mode: PreviewMode?) {

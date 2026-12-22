@@ -469,9 +469,9 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `fix(app): reach the floating preview's controls from VoiceOver`.
 
 **c. A shortcut another app already owns.** `setShortcut` ignores `hotKey.register`'s result (`FloatingPreview.swift:71`).
-- [ ] Add `private(set) var shortcutProblem: String?` to `FloatingPreview`, set in `setShortcut` and `resumeShortcut` when `register` returns false to `Another app already uses \(combo.label). Choose a different shortcut.`, and cleared otherwise.
-- [ ] Show it in `SettingsView` under the recorder, in the secondary callout style.
-- [ ] Commit `fix(app): say when the preview shortcut is taken`.
+- [x] Add `private(set) var shortcutProblem: String?` to `FloatingPreview`, set in `setShortcut` and `resumeShortcut` when `register` returns false to `Another app already uses \(combo.label). Choose a different shortcut.`, and cleared otherwise.
+- [x] Show it in `SettingsView` under the recorder, in the secondary callout style.
+- [x] Commit `fix(app): say when the preview shortcut is taken`.
 
 **d. The panel's remembered size.** `sizeBeforeDrag` is set on every move but cleared only inside the snap (`FloatingPreview.swift:106-108, 175-176`).
 - [ ] In `windowDidMove`, change the guard to `guard snapsToCorners else { sizeBeforeDrag = nil; return }`.

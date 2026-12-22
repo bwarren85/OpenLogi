@@ -35,6 +35,11 @@ struct SettingsView: View {
                 LabeledContent("Show or hide") {
                     ShortcutRecorder()
                 }
+                if let problem = floating.shortcutProblem {
+                    Text(problem)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("Snap to screen corners", isOn: $floating.snapsToCorners)
             } header: {
                 Text("Floating preview")
