@@ -497,6 +497,241 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     }
 }
 
+// MARK: Light
+
+/// The colour of light at a temperature, from the light's warmest to its
+/// coolest, with a deeper amber than life so it reads as a fill.
+enum LightTint {
+    private static let stops: [(kelvin: Double, red: Double, green: Double, blue: Double)] = [
+        (2900, 255, 132, 28), (3400, 255, 160, 62), (4200, 255, 200, 128),
+        (5000, 255, 234, 204), (5600, 246, 248, 255), (7000, 150, 192, 255),
+    ]
+
+    static func color(kelvin: Double) -> Color {
+        let upper = max(1, stops.firstIndex { $0.kelvin >= kelvin } ?? stops.count - 1)
+        let from = stops[upper - 1], to = stops[upper]
+        let share = min(1, max(0, (kelvin - from.kelvin) / (to.kelvin - from.kelvin)))
+        func mix(_ from: Double, _ to: Double) -> Double { (from + (to - from) * share) / 255 }
+        return Color(.sRGB, red: mix(from.red, to.red), green: mix(from.green, to.green), blue: mix(from.blue, to.blue))
+    }
+
+    /// Warm to cool across the light's whole range.
+    static let gradient: LinearGradient = {
+        let range = KeyLightCommand.temperatureRange.asDoubles
+        let span = range.upperBound - range.lowerBound
+        return LinearGradient(
+            stops: stops.map { .init(color: color(kelvin: $0.kelvin), location: ($0.kelvin - range.lowerBound) / span) },
+            startPoint: .leading, endPoint: .trailing)
+    }()
+}
+
+extension ClosedRange<Int> {
+    /// For a slider, which works in `Double`.
+    var asDoubles: ClosedRange<Double> { Double(lowerBound)...Double(upperBound) }
+}
+
+/// The thick slider for the key light: brightness as a white fill, or
+/// temperature as a knob on the colours it can take. It has the system
+/// slider's behaviour: drag from anywhere on it, arrow keys, VoiceOver.
+///
+/// `drag` gets each value while it's dragged and `commit` the last one.
+/// `adjust` gets each step made without a drag, to set and save at once.
+struct CapsuleSlider: View {
+    enum Look {
+        case brightness, temperature
+    }
+
+    let title: String
+    let look: Look
+    let value: Double
+    let range: ClosedRange<Double>
+    var step: Double = 1
+    /// The value as VoiceOver reads it.
+    let spokenValue: String
+    /// Grey while the light is off.
+    var isLit = true
+    let drag: (Double) -> Void
+    let adjust: (Double) -> Void
+    let commit: (Double) -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var isFocused: Bool
+    @State private var width: CGFloat = 0
+    /// How far from the knob's middle it was picked up, while it's dragged.
+    @State private var grip: CGFloat?
+    /// The drag has changed the value. A click on the knob alone doesn't, so
+    /// it doesn't take over from Auto.
+    @State private var hasMoved = false
+
+    private static let height: CGFloat = 26
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            switch look {
+            case .brightness: brightness
+            case .temperature: temperature
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
+        .overlay {
+            if isFocused {
+                Capsule()
+                    .stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                    .padding(-2.5)
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.5)
+        .contentShape(.capsule)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .gesture(dragging)
+        // As the system's slider: Tab reaches it with keyboard navigation on.
+        .focusable(isEnabled, interactions: .activate)
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .onKeyPress(keys: [.leftArrow, .downArrow, .rightArrow, .upArrow], phases: [.down, .repeat]) { press in
+            move(by: press.key == .rightArrow || press.key == .upArrow ? step : -step)
+            return .handled
+        }
+        .accessibilityElement()
+        .accessibilityLabel(title)
+        .accessibilityValue(spokenValue)
+        .accessibilityAdjustableAction { direction in
+            // About a twentieth of the range, so it doesn't take a hundred.
+            let stride = steps.snap(range.lowerBound + (range.upperBound - range.lowerBound) / 20) - range.lowerBound
+            switch direction {
+            case .increment: move(by: stride)
+            case .decrement: move(by: -stride)
+            @unknown default: break
+            }
+        }
+    }
+
+    private var steps: SliderSteps { SliderSteps(range: range, step: step) }
+
+    private func move(by amount: Double) {
+        let next = steps.snap(value + amount)
+        if next != value { adjust(next) }
+    }
+
+    // MARK: Dragging
+
+    private var travel: CGFloat { max(1, width - Self.height) }
+    /// The knob's middle, measured from the leading end of its travel.
+    private var knob: CGFloat {
+        let share = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+        return travel * min(1, max(0, share))
+    }
+
+    private var dragging: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+                let start = drag.startLocation.x - Self.height / 2
+                if drag.translation == .zero {
+                    // A drag that was interrupted never ended.
+                    self.grip = nil
+                    hasMoved = false
+                }
+                // Picked up by the knob it stays under the pointer; anywhere
+                // else it comes to the pointer.
+                let grip = grip ?? (abs(start - knob) <= Self.height / 2 ? start - knob : 0)
+                self.grip = grip
+                let next = value(at: drag.location.x - Self.height / 2 - grip)
+                guard next != value else { return }
+                hasMoved = true
+                self.drag(next)
+            }
+            .onEnded { drag in
+                if hasMoved { commit(value(at: drag.location.x - Self.height / 2 - (grip ?? 0))) }
+                grip = nil
+                hasMoved = false
+            }
+    }
+
+    private func value(at position: CGFloat) -> Double {
+        steps.snap(range.lowerBound + (range.upperBound - range.lowerBound) * position / travel)
+    }
+
+    // MARK: Drawing
+
+    @ViewBuilder private var brightness: some View {
+        Capsule().fill(.fill.secondary)
+        // White on a light card needs an edge.
+        let needsEdge = isLit && scheme == .light
+        Capsule()
+            .fill(isLit ? Color.white.opacity(0.95) : scheme == .dark ? .white.opacity(0.35) : .gray.opacity(0.45))
+            .padding(needsEdge ? 0.5 : 0)
+            .background(.black.opacity(needsEdge ? 0.2 : 0), in: .capsule)
+            .frame(width: Self.height + knob)
+            .overlay(alignment: .leading) {
+                glyph("sun.max.fill").frame(width: Self.height, height: Self.height)
+            }
+    }
+
+    @ViewBuilder private var temperature: some View {
+        Capsule().fill(LightTint.gradient).opacity(isLit ? 1 : 0.28)
+        Circle()
+            .fill(.white.opacity(isLit ? 1 : 0.6))
+            .padding(2)
+            .shadow(color: .black.opacity(0.35), radius: 1.5, y: 0.5)
+            .overlay { glyph("thermometer.medium") }
+            .frame(width: Self.height, height: Self.height)
+            .offset(x: knob)
+    }
+
+    private func glyph(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.black.opacity(isLit ? 0.62 : 0.7))
+    }
+}
+
+/// A capsule slider under its name and value.
+struct CapsuleSliderRow<BeforeValue: View>: View {
+    /// As shown beside the name, such as "Auto · 42%".
+    let value: String
+    let slider: CapsuleSlider
+    @ViewBuilder let beforeValue: BeforeValue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(slider.title)
+                Spacer(minLength: 8)
+                beforeValue
+                Text(value)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            slider
+        }
+    }
+}
+
+extension CapsuleSlider {
+    /// The key light's brightness, 1 to 100%.
+    static func brightness(_ percent: Int, isLit: Bool = true, spokenPrefix: String = "",
+                           drag: @escaping (Int) -> Void, adjust: @escaping (Int) -> Void,
+                           commit: @escaping (Int) -> Void) -> CapsuleSlider {
+        CapsuleSlider(title: "Brightness", look: .brightness, value: Double(percent),
+                      range: KeyLightAutomation.brightnessRange.asDoubles,
+                      spokenValue: "\(spokenPrefix)\(percent) percent", isLit: isLit,
+                      drag: { drag(Int($0)) }, adjust: { adjust(Int($0)) }, commit: { commit(Int($0)) })
+    }
+
+    /// The key light's temperature, 2900 to 7000 K.
+    static func temperature(_ kelvin: Int, isLit: Bool = true, spokenPrefix: String = "",
+                            drag: @escaping (Int) -> Void, adjust: @escaping (Int) -> Void,
+                            commit: @escaping (Int) -> Void) -> CapsuleSlider {
+        CapsuleSlider(title: "Temperature", look: .temperature, value: Double(kelvin),
+                      range: KeyLightCommand.temperatureRange.asDoubles, step: Double(KeyLightCommand.temperatureStep),
+                      spokenValue: "\(spokenPrefix)\(kelvin) Kelvin", isLit: isLit,
+                      drag: { drag(Int($0)) }, adjust: { adjust(Int($0)) }, commit: { commit(Int($0)) })
+    }
+}
+
 /// A device page: header, then content, in a scrolling column of readable width.
 struct DevicePage<Content: View>: View {
     @ViewBuilder let content: Content

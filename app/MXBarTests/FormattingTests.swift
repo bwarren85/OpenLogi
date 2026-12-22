@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 struct FormattingTests {
@@ -36,5 +37,21 @@ struct FormattingTests {
             #expect(!state.isConnected)
         }
         #expect(ConnectionState.failed(message: "Socket closed").summary == "Socket closed")
+    }
+
+    @Test func aRoughTimeIsToTheNearestHalfHour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        func time(_ hour: Int, _ minute: Int, _ locale: String) throws -> String {
+            let date = try #require(calendar.date(from: DateComponents(
+                year: 2026, month: 12, day: 22, hour: hour, minute: minute)))
+            // Some locales put a narrow space before "pm".
+            return date.roughTime(calendar: calendar, locale: Locale(identifier: locale))
+                .replacing("\u{202F}", with: " ")
+        }
+        #expect(try time(14, 9, "en_AU") == "2 pm")
+        #expect(try time(14, 20, "en_AU") == "2:30 pm")
+        #expect(try time(23, 50, "en_AU") == "12 am")
+        #expect(try time(14, 9, "en_GB") == "14:00")
     }
 }

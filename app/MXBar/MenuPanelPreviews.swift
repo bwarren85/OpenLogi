@@ -21,6 +21,17 @@ import SwiftUI
     }, mice: [.preview(.master, 62)])
 }
 
+#Preview("B Offering to keep", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview { $0.commitBrightness(90) }, mice: [.preview(.master, 62)])
+}
+
+#Preview("B Kept", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview {
+        $0.commitBrightness(90)
+        $0.keep()
+    }, mice: [.preview(.master, 62)])
+}
+
 #Preview("C Light off", traits: .sizeThatFitsLayout) {
     PreviewPanel(light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
 }
@@ -141,14 +152,14 @@ private extension PanelMouse {
 }
 
 private extension KeyLightModel {
-    /// On in Auto half an hour before sunset, so the time of day gives 26%
-    /// and 4300 K.
+    /// On in Auto half an hour before sunset, so the curve is a quarter of
+    /// the way up. What's set by hand is offered at once.
     static func preview(hasDongle: Bool = true, failure: KeyLightFailure? = nil,
                         then change: (KeyLightModel) -> Void = { _ in }) -> KeyLightModel {
         let evening = Calendar.current.date(
             from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 32, second: 30)) ?? .now
         let light = KeyLightModel(driver: PreviewLight(isDonglePresent: hasDongle, failure: failure),
-                                  store: MemoryDefaults(), now: { evening })
+                                  store: MemoryDefaults(), now: { evening }, keepDelay: .zero)
         light.setOn(true)
         change(light)
         return light
