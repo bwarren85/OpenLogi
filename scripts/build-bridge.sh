@@ -7,6 +7,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+"$ROOT/scripts/check-toolchain.sh"
 
 # Xcode runs build phases with a minimal PATH and its own SDK settings.
 export PATH="$HOME/.cargo/bin:$PATH"

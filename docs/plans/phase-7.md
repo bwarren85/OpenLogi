@@ -54,18 +54,18 @@ Defects: `scripts/install.sh:28` writes its log to `target/` before that folder 
 - Create: `scripts/check-toolchain.sh`
 - Modify: `scripts/install.sh`, `scripts/test-app.sh`, `scripts/build-bridge.sh`, `scripts/build-agent.sh`
 
-- [ ] **Step 1: write `scripts/check-toolchain.sh`.** POSIX sh, `set -eu`, adds `$HOME/.cargo/bin` to `PATH`. It exits 0 silently when `cargo` and `rustup` are found and `rustup target list --installed` lists both `aarch64-apple-darwin` and `x86_64-apple-darwin`. Otherwise it prints one of these and exits 1:
+- [x] **Step 1: write `scripts/check-toolchain.sh`.** POSIX sh, `set -eu`, adds `$HOME/.cargo/bin` to `PATH`. It exits 0 silently when `cargo` and `rustup` are found and `rustup target list --installed` lists both `aarch64-apple-darwin` and `x86_64-apple-darwin`. Otherwise it prints one of these and exits 1:
   - `Rust isn't installed. Install it from https://rustup.rs, then run this again.`
   - `Rust is missing a build target. In Terminal, run: rustup target add <missing targets>` (name only the missing ones).
-- [ ] **Step 2: call it** as the first command after `cd "$ROOT"` in `build-bridge.sh` and `build-agent.sh`: `"$ROOT/scripts/check-toolchain.sh"`.
-- [ ] **Step 3: in `install.sh`,** add `mkdir -p "$ROOT/target"` before the `echo "Building MXBar…"` line. Before the first `build`, run the toolchain check, then run `scripts/build-bridge.sh` (output appended to `$LOG`) when either `app/Frameworks/MXBarBridge.xcframework` or `app/MXBar/Generated/mxbar_bridge.swift` is missing. On failure print the last 20 log lines and exit 1.
-- [ ] **Step 4: the same bridge pre-build in `test-app.sh`,** before its first `run`.
-- [ ] **Step 5: change `install.sh`'s success message** to two lines: `MXBar is installed and its agent is running.` and `If a mouse doesn't appear, MXBar's window says which permission MXBar Agent still needs.`
-- [ ] **Step 6: verify.**
+- [x] **Step 2: call it** as the first command after `cd "$ROOT"` in `build-bridge.sh` and `build-agent.sh`: `"$ROOT/scripts/check-toolchain.sh"`.
+- [x] **Step 3: in `install.sh`,** add `mkdir -p "$ROOT/target"` before the `echo "Building MXBar…"` line. Before the first `build`, run the toolchain check, then run `scripts/build-bridge.sh` (output appended to `$LOG`) when either `app/Frameworks/MXBarBridge.xcframework` or `app/MXBar/Generated/mxbar_bridge.swift` is missing. On failure print the last 20 log lines and exit 1.
+- [x] **Step 4: the same bridge pre-build in `test-app.sh`,** before its first `run`.
+- [x] **Step 5: change `install.sh`'s success message** to two lines: `MXBar is installed and its agent is running.` and `If a mouse doesn't appear, MXBar's window says which permission MXBar Agent still needs.`
+- [x] **Step 6: verify.**
   - `sh -n` on all five scripts.
   - With `PATH=/usr/bin:/bin HOME=/nonexistent scripts/check-toolchain.sh`: prints the "Rust isn't installed" line, exits 1.
   - `scripts/test-app.sh` from this checkout's current state (no `target/`, no `app/Frameworks`, no `app/MXBar/Generated`): ends with the "Test run with" line. If it fails, the fresh-clone build is still broken; fix that before going on.
-- [ ] **Step 7: commit** `build: make the install and test scripts work on a fresh clone`.
+- [x] **Step 7: commit** `build: make the install and test scripts work on a fresh clone`.
 
 ---
 

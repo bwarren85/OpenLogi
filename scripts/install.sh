@@ -28,7 +28,15 @@ build() {
         -configuration Release -derivedDataPath ../target/xcode build) > "$LOG" 2>&1
 }
 
+mkdir -p "$ROOT/target"
 echo "Building MXBar (log: $LOG)…"
+"$ROOT/scripts/check-toolchain.sh"
+# Xcode can't plan a build without the bridge's outputs, so a fresh clone has
+# to make them first.
+if [ ! -e "$ROOT/app/Frameworks/MXBarBridge.xcframework" ] ||
+    [ ! -e "$ROOT/app/MXBar/Generated/mxbar_bridge.swift" ]; then
+    "$ROOT/scripts/build-bridge.sh" >> "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+fi
 if ! build; then
     # A change to the bridge's API needs a second build: the first links
     # against the previous build's headers.
@@ -100,6 +108,7 @@ echo "Waiting for the agent…"
 for _ in $(seq 1 30); do
     if [ -S "$SOCKET" ] && answers "$SOCKET"; then
         echo "MXBar is installed and its agent is running."
+        echo "If a mouse doesn't appear, MXBar's window says which permission MXBar Agent still needs."
         exit 0
     fi
     sleep 1

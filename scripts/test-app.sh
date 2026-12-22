@@ -14,6 +14,17 @@ run() {
         -configuration Debug -derivedDataPath ../target/xcode test) > "$LOG" 2>&1
 }
 
+"$ROOT/scripts/check-toolchain.sh"
+# As in install.sh, a fresh clone needs the bridge's outputs before Xcode can
+# plan a build.
+if [ ! -e "$ROOT/app/Frameworks/MXBarBridge.xcframework" ] ||
+    [ ! -e "$ROOT/app/MXBar/Generated/mxbar_bridge.swift" ]; then
+    "$ROOT/scripts/build-bridge.sh" >> "$LOG" 2>&1 || {
+        tail -20 "$LOG"
+        exit 1
+    }
+fi
+
 # As in install.sh, a change to the bridge's API needs a second build.
 if ! run; then
     if ! grep -q "uniffi_mxbar_bridge_" "$LOG" || ! run; then
