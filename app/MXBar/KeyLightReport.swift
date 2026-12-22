@@ -22,8 +22,13 @@ enum KeyLightCommand: Equatable, Sendable {
         case .brightness(let percent):
             UInt8(percent.clamped(to: Self.brightnessRange))
         case .temperature(let kelvin):
-            UInt8((kelvin.clamped(to: Self.temperatureRange) + 50) / 100)
+            UInt8(Self.steppedKelvin(kelvin) / 100)
         }
+    }
+
+    /// The nearest temperature the light can show.
+    static func steppedKelvin(_ kelvin: Int) -> Int {
+        (kelvin.clamped(to: temperatureRange) + 50) / 100 * 100
     }
 }
 
