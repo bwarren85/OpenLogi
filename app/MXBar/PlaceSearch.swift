@@ -30,7 +30,10 @@ final class PlaceSearch {
     enum State: Equatable {
         /// Nothing typed yet.
         case idle
-        case searching
+        /// `showing` is what was found for an earlier text. It keeps its place
+        /// until the answer comes, but can't be picked.
+        case searching(showing: [PlaceSuggestion])
+        /// For the text as it is now.
         case found([PlaceSuggestion])
         case noMatches
         /// Apple Maps couldn't be reached.
@@ -42,6 +45,14 @@ final class PlaceSearch {
         didSet { if query != oldValue.trimmingCharacters(in: .whitespaces) { search() } }
     }
 
+    /// What to list, whether or not it can be picked.
+    var cities: [PlaceSuggestion] {
+        switch state {
+        case .searching(let cities), .found(let cities): cities
+        case .idle, .noMatches, .failed: []
+        }
+    }
+
     @ObservationIgnored private let source: any PlaceSearching
     private var query: String { text.trimmingCharacters(in: .whitespaces) }
 
@@ -50,10 +61,18 @@ final class PlaceSearch {
         source.onSuggestions = { [weak self] text, suggestions in self?.show(suggestions, for: text) }
     }
 
+    /// The city to pick at `index`: only ever one found for the text as it is.
+    func city(at index: Int) -> PlaceSuggestion? {
+        guard case .found(let cities) = state, cities.indices.contains(index) else { return nil }
+        return cities[index]
+    }
+
     /// The picked city, ready to save. `nil` when it couldn't be looked up,
-    /// which `state` then says.
+    /// which `state` then says, or when the text changed meanwhile.
     func locate(_ suggestion: PlaceSuggestion) async -> SunSchedule.Location? {
+        let picked = query
         let location = try? await source.location(of: suggestion)
+        guard query == picked else { return nil }
         if location == nil { state = .failed }
         return location
     }
@@ -63,8 +82,7 @@ final class PlaceSearch {
             state = .idle
             return
         }
-        // Results stay up while the next ones are on their way.
-        if case .found = state {} else { state = .searching }
+        state = .searching(showing: cities)
         source.suggest(for: query)
     }
 
@@ -94,7 +112,11 @@ final class MapPlaces: NSObject, PlaceSearching {
     }
 
     /// The completer waits for a pause in the typing by itself.
-    func suggest(for text: String) { completer.queryFragment = text }
+    func suggest(for text: String) {
+        // Given the text it already has, it wouldn't answer again.
+        if completer.queryFragment == text { completer.queryFragment = "" }
+        completer.queryFragment = text
+    }
 
     func location(of suggestion: PlaceSuggestion) async throws -> SunSchedule.Location? {
         guard let completion = completions[suggestion] else { return nil }

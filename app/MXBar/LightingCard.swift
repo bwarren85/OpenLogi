@@ -255,23 +255,25 @@ private struct CitySearch: View {
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .focused($isFieldFocused)
-                    .onSubmit { if cities.indices.contains(highlighted) { pick(cities[highlighted]) } }
+                    .onSubmit { if let city = search.city(at: highlighted) { pick(city) } }
                     .onKeyPress(.downArrow) { highlight(highlighted + 1) }
                     .onKeyPress(.upArrow) { highlight(highlighted - 1) }
-                if isLocating || search.state == .searching {
+                if isLocating || isSearching {
                     ProgressView().controlSize(.mini)
                 }
                 Button("Cancel", action: cancel)
                     .controlSize(.small)
             }
-            if !cities.isEmpty {
+            if !search.cities.isEmpty {
                 VStack(spacing: 2) {
-                    ForEach(Array(cities.enumerated()), id: \.element) { index, city in
-                        row(city, isHighlighted: index == highlighted)
+                    ForEach(Array(search.cities.enumerated()), id: \.element) { index, city in
+                        row(city, isHighlighted: !isSearching && index == highlighted)
                             .onHover { if $0 { highlighted = index } }
                     }
                 }
-                .disabled(isLocating)
+                .disabled(isLocating || isSearching)
+                // Found for what was typed before.
+                .opacity(isSearching ? 0.5 : 1)
             }
             Text(note)
                 .font(.callout)
@@ -290,8 +292,8 @@ private struct CitySearch: View {
         .onChange(of: search.state) { highlighted = 0 }
     }
 
-    private var cities: [PlaceSuggestion] {
-        if case .found(let cities) = search.state { cities } else { [] }
+    private var isSearching: Bool {
+        if case .searching = search.state { true } else { false }
     }
 
     private var note: String {
@@ -326,7 +328,7 @@ private struct CitySearch: View {
     }
 
     private func highlight(_ index: Int) -> KeyPress.Result {
-        guard cities.indices.contains(index) else { return .ignored }
+        guard search.city(at: index) != nil else { return .ignored }
         highlighted = index
         return .handled
     }
