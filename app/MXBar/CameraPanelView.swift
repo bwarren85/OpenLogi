@@ -2,10 +2,14 @@ import SwiftUI
 
 /// The MX Brio's page. The preview stays put while the controls scroll, so
 /// every change can be seen as it's made: side by side in a wide window,
-/// preview on top in a narrow one.
+/// preview on top in a narrow one. Without the camera, a notice stands in for
+/// the preview and only the light's settings are left.
 struct CameraPanelView: View {
-    @Environment(CameraModel.self) private var camera
+    @Environment(CameraModel.self) private var cameraModel: CameraModel?
     @Environment(AgentModel.self) private var model
+
+    /// `nil` while the Brio isn't connected.
+    private var camera: CameraModel? { model.page(of: .brio) == .camera ? cameraModel : nil }
 
     /// Below this page width the controls go under the preview.
     private static let wideWidth: CGFloat = 820
@@ -55,24 +59,37 @@ struct CameraPanelView: View {
     /// The part that doesn't scroll: header, any problem, and the preview.
     private func stage(maxPreviewHeight: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            DeviceHeader(id: .brio, isPresent: true,
-                         status: model.brioLiveLabel ?? "Connected over USB",
-                         isLive: model.brioLiveLabel != nil)
-            if let problem = camera.problem {
-                ProblemBanner(message: problem, dismiss: camera.dismissProblem)
+            if let camera {
+                DeviceHeader(id: .brio, isPresent: true,
+                             status: model.brioLiveLabel ?? "Connected over USB",
+                             isLive: model.brioLiveLabel != nil)
+                if let problem = camera.problem {
+                    ProblemBanner(message: problem, dismiss: camera.dismissProblem)
+                }
+                PreviewCard(maxPreviewHeight: maxPreviewHeight)
+            } else {
+                // Until the first scan finishes, it may well be connected.
+                let isChecking = model.brio == nil
+                DeviceHeader(id: .brio, isPresent: false, status: isChecking ? "Checking…" : "Not connected")
+                if !isChecking {
+                    NoticeCard(title: "The camera isn't connected",
+                               message: "Plug it in over USB to see its picture and controls. The light can be set up without it.",
+                               systemImage: DeviceID.brio.systemImage)
+                }
             }
-            PreviewCard(maxPreviewHeight: maxPreviewHeight)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The notice is short, so above the controls it takes only its height.
+        .frame(maxWidth: .infinity, maxHeight: camera == nil && maxPreviewHeight != nil ? nil : .infinity,
+               alignment: .topLeading)
     }
 
     /// Profile and framing first, for the minute before a call, then the light
     /// on the picture, and its exposure, colour and focus.
     @ViewBuilder private var controls: some View {
-        if let panel = camera.panel {
+        if let panel = camera?.panel {
             ProfileCard(panel: panel)
             FramingCard(panel: panel)
-        } else {
+        } else if camera != nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("Reading the camera…").foregroundStyle(.secondary)
@@ -82,7 +99,7 @@ struct CameraPanelView: View {
         }
         // Outside, so it doesn't wait for the camera.
         LightingCard()
-        if let panel = camera.panel {
+        if let panel = camera?.panel {
             ExposureCard(panel: panel)
             ColourCard(panel: panel)
             FocusCard(panel: panel)

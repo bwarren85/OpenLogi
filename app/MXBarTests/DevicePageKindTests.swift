@@ -1,0 +1,15 @@
+import Testing
+
+struct DevicePageKindTests {
+    @Test(arguments: [DeviceID.master, .anywhere])
+    func aMouseHasAPageOnlyWhileFound(id: DeviceID) {
+        #expect(DevicePageKind(id, isFound: true) == .mouse)
+        #expect(DevicePageKind(id, isFound: false) == nil)
+    }
+
+    /// The light on its picture is set up there, with or without the camera.
+    @Test func theBrioAlwaysHasOne() {
+        #expect(DevicePageKind(.brio, isFound: true) == .camera)
+        #expect(DevicePageKind(.brio, isFound: false) == .cameraAway)
+    }
+}

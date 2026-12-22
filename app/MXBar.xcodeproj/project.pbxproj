@@ -94,6 +94,7 @@
 				ChartTagPlacement.swift,
 				CornerSnap.swift,
 				DeviceID.swift,
+				DevicePageKind.swift,
 				Formatting.swift,
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
