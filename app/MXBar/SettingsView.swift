@@ -52,8 +52,8 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { loginItems.refresh() }
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        // Scrolls: the whole form is taller than a laptop's screen.
+        .frame(width: 460, height: 680)
     }
 }
 

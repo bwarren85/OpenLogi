@@ -87,6 +87,13 @@ import SwiftUI
     })
 }
 
+#Preview("N Settings, with the room sensor", traits: .sizeThatFitsLayout) {
+    PreviewSettings(light: .preview {
+        $0.setSensorShortcut("Room Lux")
+        $0.setUsesRoomSensor(true)
+    })
+}
+
 private struct PreviewSettings: View {
     let light: KeyLightModel
 
