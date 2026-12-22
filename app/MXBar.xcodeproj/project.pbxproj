@@ -93,6 +93,7 @@
 				Formatting.swift,
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
+				PermissionNotice.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;
 		};

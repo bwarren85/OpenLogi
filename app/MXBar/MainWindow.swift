@@ -55,6 +55,9 @@ private struct HomeView: View {
                     NoticeCard(title: model.connection.summary, message: recovery,
                                systemImage: "exclamationmark.triangle.fill", tint: .yellow)
                 }
+                if let notice = model.permissions?.notice {
+                    PermissionNoticeView(notice: notice)
+                }
             }
             // Where a device page's header sits, so it doesn't move.
             .padding([.horizontal, .top], 24)
@@ -228,6 +231,7 @@ extension AgentModel {
         case .master, .anywhere:
             guard let mouse = mouse(id) else {
                 guard connection.isConnected else { return "Waiting for MXBar Agent" }
+                guard permissions?.inputMonitoring != false else { return "Waiting for Input Monitoring" }
                 return id == .anywhere ? "Not found. Is it on and paired?" : "Not found. Check the Bolt receiver."
             }
             guard mouse.online else { return "Asleep" }

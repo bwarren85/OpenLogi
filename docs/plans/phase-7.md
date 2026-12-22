@@ -160,12 +160,12 @@ Exact copy and order (first match wins):
 | `deviceBlocked` | Another app is holding your mouse | Quit Logi Options+ if it's running. If that doesn't help, log out and back in. | none |
 | `!accessibility` | MXBar Agent needs Accessibility | Without it your buttons keep their default actions. Allow MXBar Agent in Privacy & Security > Accessibility. On macOS 27 it's under System & App Protection Override. | `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` |
 
-- [ ] **Step 1: failing tests** `PermissionNoticeTests`: nothing missing gives `nil`; Input Monitoring missing wins over Accessibility missing; `deviceBlocked` gives `.deviceBlocked` with a nil URL; Accessibility alone gives `.accessibility` and the title above.
-- [ ] **Step 2:** `scripts/test-app.sh` fails.
-- [ ] **Step 3: implement** the type and `AgentModel` changes.
-- [ ] **Step 4: show it.** A private `PermissionNoticeView` (title, message, an "Open Privacy & Security" button when there is a URL, and an "Ask Again" button for `.accessibility` calling `askForAccessibility()`), styled like `ApprovalNotice` in `MenuBarContent.swift`. Place it in `MenuBarContent` after `AgentNotice`, and in `HomeView` under the connection `NoticeCard`. In `AgentModel.status(of:)`, when a mouse is absent and `permissions?.inputMonitoring == false`, return `"Waiting for Input Monitoring"` instead of the "Not found…" lines.
+- [x] **Step 1: failing tests** `PermissionNoticeTests`: nothing missing gives `nil`; Input Monitoring missing wins over Accessibility missing; `deviceBlocked` gives `.deviceBlocked` with a nil URL; Accessibility alone gives `.accessibility` and the title above.
+- [x] **Step 2:** `scripts/test-app.sh` fails.
+- [x] **Step 3: implement** the type and `AgentModel` changes.
+- [x] **Step 4: show it.** A private `PermissionNoticeView` (title, message, an "Open Privacy & Security" button when there is a URL, and an "Ask Again" button for `.accessibility` calling `askForAccessibility()`), styled like `ApprovalNotice` in `MenuBarContent.swift`. Place it in `MenuBarContent` after `AgentNotice`, and in `HomeView` under the connection `NoticeCard`. In `AgentModel.status(of:)`, when a mouse is absent and `permissions?.inputMonitoring == false`, return `"Waiting for Input Monitoring"` instead of the "Not found…" lines.
 - [ ] **Step 5: verify.** Tests pass. With the mock agent running: no permission notice appears (Review focus 2). If the mock reports a permission as missing, do not special-case it in MXBar; report it.
-- [ ] **Step 6: commit** `feat(app): say which permission MXBar Agent is missing`.
+- [x] **Step 6: commit** `feat(app): say which permission MXBar Agent is missing`.
 
 ### Task 5: keep a failed agent registration visible
 

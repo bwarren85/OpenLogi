@@ -15,6 +15,9 @@ struct MenuBarContent: View {
             if !model.connection.isConnected {
                 AgentNotice(state: model.connection)
             }
+            if let notice = model.permissions?.notice {
+                PermissionNoticeView(notice: notice)
+            }
             if loginItems.agentNeedsApproval {
                 ApprovalNotice()
             }
@@ -107,6 +110,39 @@ private struct ApprovalNotice: View {
                     .foregroundStyle(.secondary)
                 Button("Open Login Items") { loginItems.openLoginItemsSettings() }
                     .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 10)
+    }
+}
+
+/// A permission MXBar Agent lacks, and what to do about it. The window's home
+/// page shows it too.
+struct PermissionNoticeView: View {
+    @Environment(AgentModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let notice: PermissionNotice
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(notice.title)
+                Text(notice.message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if let url = notice.settingsURL {
+                        Button("Open Privacy & Security") { openURL(url) }
+                    }
+                    if notice.kind == .accessibility {
+                        Button("Ask Again") { model.askForAccessibility() }
+                    }
+                }
+                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
