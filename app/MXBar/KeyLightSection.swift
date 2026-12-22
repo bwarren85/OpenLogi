@@ -70,8 +70,8 @@ private struct KeyLightSliders: View {
 /// it did and how to take it back.
 private struct KeepLine: View {
     let prompt: KeyLightModel.KeepPrompt
-    let keep: () -> Void
-    let undo: () -> Void
+    let keep: @MainActor () -> Void
+    let undo: @MainActor () -> Void
 
     var body: some View {
         HStack(spacing: 7) {
@@ -106,7 +106,7 @@ private struct KeepLine: View {
 private struct AutoButton: View {
     let subject: String
     private let hint = "Follows the time of day again"
-    let action: () -> Void
+    let action: @MainActor () -> Void
 
     var body: some View {
         Button("Auto", action: action)
