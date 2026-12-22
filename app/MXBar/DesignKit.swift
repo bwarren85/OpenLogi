@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// MXBar's shared visual pieces. The direction lives in
-/// `.impeccable/surfaces/mxbar-app.md`: system materials and SF Pro, device
-/// tiles as the only ornament, cards sized to their content, colour for state.
+/// MXBar's shared visual pieces. The direction lives in `DESIGN.md`: system
+/// materials and SF Pro, cards sized to their content, colour for state.
 enum Design {
     /// Corner radius of cards and chips' containers.
     static let cardRadius: CGFloat = 12
