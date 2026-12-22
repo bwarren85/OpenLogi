@@ -200,6 +200,9 @@ private struct FloatingPreviewContent: View {
     var body: some View {
         LivePreview(gravity: .resizeAspectFill)
             .ignoresSafeArea()
+            // The buttons exist only while hovering.
+            .accessibilityAction(named: "Mirror") { preview.mirrored.toggle() }
+            .accessibilityAction(named: "Grid") { preview.showsGrid.toggle() }
             .overlay(alignment: .bottomTrailing) {
                 if hovering {
                     controls
