@@ -177,10 +177,10 @@ Defect: in `LoginItems.setUp()` a failed `agent.register()` stores `problem`, th
 **Interfaces:**
 - Produces: `LoginItems.agentProblem: String?` (`private(set)`), set only by the agent's registration and cleared only when that succeeds or `agentStatus == .enabled` on `refresh()`. `problem` keeps covering the "Open MXBar at login" switch.
 
-- [ ] **Step 1:** change `attempt` to return the error text (`String?`, nil on success) and have each caller assign its own property.
-- [ ] **Step 2: show `agentProblem`** in the Settings footer ahead of `problem`, and as a notice in the menu bar panel and `HomeView`: title `MXBar Agent couldn't be set up`, message the error text, button "Open Login Items". `HomeView` needs `LoginItems` in its environment: add `.environment(loginItems)` to the main window in `MXBarApp.swift`.
-- [ ] **Step 3: verify** the app builds and the tests pass. There is no automated test, and a registration failure can't be forced safely on the installed app, so this one is checked by reading the code.
-- [ ] **Step 4: commit** `fix(app): keep a failed agent registration visible`.
+- [x] **Step 1:** change `attempt` to return the error text (`String?`, nil on success) and have each caller assign its own property.
+- [x] **Step 2: show `agentProblem`** in the Settings footer ahead of `problem`, and as a notice in the menu bar panel and `HomeView`: title `MXBar Agent couldn't be set up`, message the error text, button "Open Login Items". `HomeView` needs `LoginItems` in its environment: add `.environment(loginItems)` to the main window in `MXBarApp.swift`.
+- [x] **Step 3: verify** the app builds and the tests pass. There is no automated test, and a registration failure can't be forced safely on the installed app, so this one is checked by reading the code.
+- [x] **Step 4: commit** `fix(app): keep a failed agent registration visible`.
 
 ### Task 6: restart a stopped agent
 

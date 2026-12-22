@@ -18,8 +18,12 @@ final class LoginItems {
 
     private(set) var appStatus: SMAppService.Status = .notRegistered
     private(set) var agentStatus: SMAppService.Status = .notRegistered
-    /// Why the last change didn't take, in words for the Settings window.
+    /// Why the last change to "Open MXBar at login" didn't take, in words for
+    /// the Settings window.
     private(set) var problem: String?
+    /// Why the agent couldn't be registered. Stays until a registration
+    /// succeeds or macOS reports the agent enabled.
+    private(set) var agentProblem: String?
 
     private let agent = SMAppService.agent(plistName: LoginItems.agentPlist)
     private static let setUpKey = "LoginItemsSetUp"
@@ -39,11 +43,13 @@ final class LoginItems {
     func setUp() {
         guard isInstalled else { return }
         if [.notRegistered, .notFound].contains(agent.status) {
-            attempt { try agent.register() }
+            agentProblem = attempt { try agent.register() }
         }
-        if !UserDefaults.standard.bool(forKey: Self.setUpKey),
-           attempt({ try SMAppService.mainApp.register() }) {
-            UserDefaults.standard.set(true, forKey: Self.setUpKey)
+        if !UserDefaults.standard.bool(forKey: Self.setUpKey) {
+            problem = attempt { try SMAppService.mainApp.register() }
+            if problem == nil {
+                UserDefaults.standard.set(true, forKey: Self.setUpKey)
+            }
         }
         refresh()
     }
@@ -62,7 +68,7 @@ final class LoginItems {
 
     func setOpensAtLogin(_ on: Bool) {
         guard isInstalled else { return }
-        attempt {
+        problem = attempt {
             if on {
                 try SMAppService.mainApp.register()
             } else {
@@ -88,19 +94,16 @@ final class LoginItems {
     func refresh() {
         appStatus = SMAppService.mainApp.status
         agentStatus = agent.status
+        if agentStatus == .enabled { agentProblem = nil }
     }
 
-    /// Run `change`, keeping its error for the Settings window. Returns
-    /// whether it succeeded.
-    @discardableResult
-    private func attempt(_ change: () throws -> Void) -> Bool {
+    /// Run `change`. Returns why it failed, or `nil` if it succeeded.
+    private func attempt(_ change: () throws -> Void) -> String? {
         do {
             try change()
-            problem = nil
-            return true
+            return nil
         } catch {
-            problem = error.localizedDescription
-            return false
+            return error.localizedDescription
         }
     }
 }

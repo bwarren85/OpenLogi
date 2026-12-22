@@ -25,6 +25,7 @@ struct MXBarApp: App {
             MainWindow()
                 .environment(model)
                 .environment(floating)
+                .environment(loginItems)
         }
         .defaultSize(width: 1280, height: 820)
         // Opens at launch and when MXBar is opened again; the app delegate
