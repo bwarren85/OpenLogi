@@ -76,6 +76,7 @@ struct MousePanelView: View {
     @ViewBuilder private var settings: some View {
         if id == .master, let app = buttons.app, let appScroll = model.appScroll {
             AppScrollCard(app: app, model: appScroll)
+                .id(app)
         }
         if let panel = pointer.panel {
             cards(panel)

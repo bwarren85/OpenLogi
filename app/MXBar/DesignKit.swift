@@ -497,6 +497,9 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         .onChange(of: isWorking) { _, working in
             if !working, !editing { held = nil }
         }
+        .onChange(of: value) { _, _ in
+            if !editing { held = nil }
+        }
     }
 
     private func snap(_ raw: Double) -> Double {
