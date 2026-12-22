@@ -51,6 +51,7 @@ private struct ThroughTheDay: View {
     let date: Date
     @Binding var selection: Int?
     @Environment(\.undoManager) private var undoManager
+    @State private var isConfirmingReset = false
 
     var body: some View {
         let curve = light.schedule.curve
@@ -77,11 +78,28 @@ private struct ThroughTheDay: View {
             if let selected {
                 PointEditor(light: light, point: selected, sun: sun)
                     .padding(.top, 4)
-            } else {
-                Text("Click a point to change it, or drag it.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
+            HStack(spacing: 12) {
+                if selected == nil {
+                    Text("Click a point to change it, or drag it.")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button("Reset Curve…") { isConfirmingReset = true }
+                    .buttonStyle(.borderless)
+                    .disabled(curve == LightCurve())
+                    .help("Go back to MXBar's starting curve")
+                    .confirmationDialog("Reset the curve?", isPresented: $isConfirmingReset) {
+                        Button("Reset", role: .destructive) {
+                            light.resetCurve()
+                            selection = nil
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Brightness and temperature through the day go back to MXBar's starting curve.")
+                    }
+            }
+            .font(.callout)
         }
         .onExitCommand { selection = nil }
         .onChange(of: undoManager, initial: true) { _, manager in
