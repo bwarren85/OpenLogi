@@ -53,7 +53,7 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
         snapsToCorners = defaults.object(forKey: Keys.snap) as? Bool ?? true
         corner = defaults.string(forKey: Keys.corner).flatMap(ScreenCorner.init) ?? .bottomRight
         super.init()
-        let saved = UserDefaults.standard.data(forKey: Keys.shortcut)
+        let saved = defaults.data(forKey: Keys.shortcut)
             .flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) }
         setShortcut(saved ?? .defaultFloatingPreview, save: false)
         // A display came or went, or the Dock moved.
@@ -391,7 +391,7 @@ private struct FloatingPreviewContent: View {
 
 /// Close at the top, mirror and grid at the bottom, as round glass buttons.
 /// The accent marks one that's on.
-struct FloatingPreviewControls: View {
+private struct FloatingPreviewControls: View {
     let preview: CameraPreview
     let close: () -> Void
 

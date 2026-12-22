@@ -165,7 +165,7 @@ struct FlowLayout: Layout {
 
 // MARK: Pages
 
-/// A group of settings: a symbol and title, rows split by hairlines, and an
+/// A group of settings: a title, rows split by hairlines, and an
 /// optional note under them.
 struct SettingsCard<Content: View>: View {
     let title: String
@@ -311,8 +311,8 @@ struct PendingWrite {
 
 /// A small spinner for a write in flight, from the moment it starts. Most
 /// finish before it would show, and showing it for those is only a flicker.
-struct WriteSpinner: View {
-    static let delay: Duration = .seconds(0.3)
+private struct WriteSpinner: View {
+    private static let delay: Duration = .seconds(0.3)
     @State private var isSlow = false
 
     var body: some View {
@@ -445,10 +445,6 @@ struct NoticeCard: View {
 /// it always commits on release to save it. Any other slider commits only when
 /// the value changed.
 ///
-/// The keyboard and VoiceOver can move the slider without a drag, so with no
-/// release to commit. A slider with `adjust` gets those values there, to set
-/// and save at once.
-///
 /// With `typed`, which reads a value from text, the value can be clicked and
 /// typed over.
 struct SliderRow<BeforeValue: View, AfterValue: View>: View {
@@ -462,10 +458,8 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let isWorking: Bool
     let format: (Double) -> String
     let drag: ((Double) -> Void)?
-    let adjust: ((Double) -> Void)?
     let commit: (Double) -> Void
     let typed: ((String) -> Double?)?
-    let showsValue: Bool
     let showsProgress: Bool
     let isAdjustable: Bool
     let beforeValue: BeforeValue
@@ -479,12 +473,10 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
          range: ClosedRange<Double>,
          step: Double = 1,
          isWorking: Bool,
-         showsValue: Bool = true,
          showsProgress: Bool = false,
          isAdjustable: Bool = true,
          format: @escaping (Double) -> String,
          drag: ((Double) -> Void)? = nil,
-         adjust: ((Double) -> Void)? = nil,
          commit: @escaping (Double) -> Void,
          typed: ((String) -> Double?)? = nil,
          @ViewBuilder beforeValue: () -> BeforeValue = { EmptyView() },
@@ -494,12 +486,10 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         self.range = range
         self.step = step
         self.isWorking = isWorking
-        self.showsValue = showsValue
         self.showsProgress = showsProgress
         self.isAdjustable = isAdjustable
         self.format = format
         self.drag = drag
-        self.adjust = adjust
         self.commit = commit
         self.typed = typed
         self.beforeValue = beforeValue()
@@ -523,7 +513,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
                         held = value
                         commit(value)
                     }
-                } else if showsValue {
+                } else {
                     Text(format(shown))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -534,10 +524,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
             Slider(value: Binding {
                 shown
             } set: { newValue in
-                if !editing, let adjust {
-                    adjust(steps.snap(newValue, from: shown))
-                    return
-                }
                 let snapped = steps.snap(newValue)
                 held = snapped
                 drag?(snapped)
@@ -566,7 +552,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
 
 /// A value that turns into a text field when it's clicked. Return sets what
 /// was typed; Escape, or going anywhere else, leaves it as it was.
-struct TypeableValue: View {
+private struct TypeableValue: View {
     let title: String
     let text: String
     /// The value in what was typed, or `nil` if there isn't one.

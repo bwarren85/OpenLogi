@@ -161,7 +161,7 @@ final class KeyLightModelTests {
         #expect(model.keepPrompt == .kept(offer, at: time))
         #expect(model.brightnessMode == .auto)
         #expect(model.brightness == 95)
-        #expect(model.schedule.brightness(at: time) == 95)
+        #expect(model.schedule.level(at: time).percent == 95)
         // The light already has it.
         #expect(driver.sent.isEmpty)
         #expect(self.model().schedule.curve == model.schedule.curve)

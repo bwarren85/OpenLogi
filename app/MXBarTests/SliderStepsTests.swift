@@ -10,21 +10,6 @@ struct SliderStepsTests {
         #expect(kelvin.snap(0) == 2900)
     }
 
-    @Test func aSmallKeyPressStillMovesAStep() {
-        #expect(kelvin.snap(4341, from: 4300) == 4400)
-        #expect(kelvin.snap(4259, from: 4300) == 4200)
-    }
-
-    @Test func aLargerOneMovesAsFarAsItSays() {
-        #expect(kelvin.snap(4710, from: 4300) == 4700)
-    }
-
-    @Test func theEndsHold() {
-        #expect(kelvin.snap(7000, from: 7000) == 7000)
-        #expect(kelvin.snap(7040, from: 7000) == 7000)
-        #expect(kelvin.snap(2880, from: 2900) == 2900)
-    }
-
     @Test func aTypedValueIsTakenAsItsWritten() {
         let dpi = SliderSteps(range: 200...8000, step: 50)
         #expect(dpi.typed("1100", unit: "DPI") == 1100)

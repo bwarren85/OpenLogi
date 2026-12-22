@@ -22,16 +22,6 @@ struct SunSchedule: Equatable, Sendable {
         curve.level(at: Self.minute(of: date, calendar: calendar), sun: sunTimes(onDayOf: date, calendar: calendar))
     }
 
-    /// The temperature for `date`, in the light's steps of 100 K.
-    func kelvin(at date: Date, calendar: Calendar = .current) -> Int {
-        level(at: date, calendar: calendar).steppedKelvin
-    }
-
-    /// The brightness for `date`, in whole percent and never off.
-    func brightness(at date: Date, calendar: Calendar = .current) -> Int {
-        level(at: date, calendar: calendar).percent
-    }
-
     /// The sun on `date`'s calendar day, whatever the time. `nil` without a
     /// location.
     func sun(onDayOf date: Date, calendar: Calendar = .current) -> Sun? {
