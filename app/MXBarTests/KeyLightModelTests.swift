@@ -36,9 +36,10 @@ final class KeyLightModelTests {
 
     deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
-    private func model(grace: Duration = .seconds(60), interval: Duration = .seconds(60)) -> KeyLightModel {
+    private func model(grace: Duration = .seconds(60), launchGrace: Duration = .seconds(60),
+                       interval: Duration = .seconds(60)) -> KeyLightModel {
         KeyLightModel(driver: driver, store: store, now: { [unowned self] in time },
-                      gracePeriod: grace, scheduleInterval: interval)
+                      gracePeriod: grace, launchGracePeriod: launchGrace, scheduleInterval: interval)
     }
 
     private func wait(for done: () -> Bool) async throws {
@@ -62,6 +63,27 @@ final class KeyLightModelTests {
         try await Task.sleep(for: .milliseconds(60))
         #expect(model.isOn)
         #expect(driver.sent.count == 1)
+    }
+
+    @Test func aLightLeftOnByACallThatEndedWhileMXBarWasDownGoesDark() async throws {
+        model().cameraChanged(isStreaming: true)
+        driver.sent = []
+        let relaunched = model(launchGrace: .milliseconds(20))
+        #expect(relaunched.isOn)
+        try await wait { !relaunched.isOn }
+        #expect(driver.sent == [.ordered([.brightness(0)])])
+    }
+
+    @Test func aCallStillGoingAtLaunchKeepsItsLight() async throws {
+        model().cameraChanged(isStreaming: true)
+        driver.sent = []
+        // The usual grace period would be over before the camera is found.
+        let relaunched = model(grace: .zero, launchGrace: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(20))
+        relaunched.cameraChanged(isStreaming: true)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(relaunched.isOn)
+        #expect(driver.sent.isEmpty)
     }
 
     @Test func theTemperatureFollowsTheClockWhileTheLightIsOn() async throws {

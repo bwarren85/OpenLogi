@@ -242,6 +242,66 @@ struct KeyLightAutomationTests {
         #expect(again == Self.nothing)
     }
 
+    // MARK: Launch
+
+    /// What a relaunch restores after MXBar stopped without a goodbye.
+    private mutating func relaunch() throws {
+        light = try JSONDecoder().decode(KeyLightAutomation.self, from: JSONEncoder().encode(light))
+    }
+
+    @Test mutating func aLightTheCameraLitBeforeARelaunchGoesDarkAfterTheLaunchGrace() throws {
+        on(.cameraStarted)
+        try relaunch()
+        let launch = on(.launched)
+        #expect(launch == .init(grace: .startAtLaunch))
+        #expect(light.isOn)
+        let elapsed = on(.graceElapsed)
+        #expect(elapsed.commands == [.brightness(0)])
+        #expect(!light.isOn)
+    }
+
+    @Test mutating func aCallStillGoingAfterARelaunchKeepsTheLightWithoutSending() throws {
+        on(.cameraStarted)
+        try relaunch()
+        on(.launched)
+        let start = on(.cameraStarted)
+        let late = on(.graceElapsed)
+        #expect(start == .init(grace: .cancel))
+        #expect(late == Self.nothing)
+        #expect(light.isOn)
+        let stop = on(.cameraStopped)
+        #expect(stop == .init(grace: .start))
+    }
+
+    @Test mutating func aDongleFoundInTheLaunchGraceIsSentTheLightsState() throws {
+        on(.cameraStarted)
+        try relaunch()
+        on(.launched)
+        let dongle = on(.dongleAppeared)
+        let elapsed = on(.graceElapsed)
+        #expect(dongle == .init(commands: Self.on))
+        #expect(elapsed.commands == [.brightness(0)])
+    }
+
+    @Test mutating func launchingLeavesAnyOtherLightAlone() throws {
+        let dark = on(.launched)
+        on(.setOn(true))
+        try relaunch()
+        let byHand = on(.launched)
+        #expect(dark == Self.nothing)
+        #expect(byHand == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func launchingWithAutomationOffLeavesTheLight() throws {
+        on(.cameraStarted)
+        on(.setAutomation(false))
+        try relaunch()
+        let launch = on(.launched)
+        #expect(launch == Self.nothing)
+        #expect(light.isOn)
+    }
+
     // MARK: The dongle, quitting and sleep
 
     @Test mutating func aReturningDongleGetsTheLightsStateOnlyIfItWasOn() {
