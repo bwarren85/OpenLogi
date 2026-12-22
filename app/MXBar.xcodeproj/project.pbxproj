@@ -88,6 +88,7 @@
 		A10000000000000000000033 /* Exceptions for "MXBar" folder in "MXBarTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				ActionShortcutRecorder.swift,
 				AgentRestart.swift,
 				AppScrollModel.swift,
 				DeviceID.swift,

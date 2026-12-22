@@ -341,11 +341,11 @@ Defect: `ButtonMap.swift:566` builds the key from `event.charactersIgnoringModif
   ```
   The event-taking wrappers pass `event.characters(byApplyingModifiers: [])` as `unmodified`.
 
-- [ ] **Step 1: failing tests:** `shift_with_a_digit_keeps_the_digit` (`keys(keyCode: 21, unmodified: "4", flags: [.command, .shift]) == "Cmd+Shift+4"`); `named_keys_win` (`keyCode: 36` gives a string ending in `Return` whatever `unmodified` is); `a_key_with_no_character_is_refused` (`unmodified: nil`, an unnamed key code, gives `nil`). Take the modifier spellings from the existing `modifiers` table.
-- [ ] **Step 2:** fails.
-- [ ] **Step 3: implement.** The label shown while recording (`held`) uses the same unmodified character.
-- [ ] **Step 4:** tests pass.
-- [ ] **Step 5: commit** `fix(app): record shortcuts that use Shift with a digit or symbol`.
+- [x] **Step 1: failing tests:** `shift_with_a_digit_keeps_the_digit` (`keys(keyCode: 21, unmodified: "4", flags: [.command, .shift]) == "Cmd+Shift+4"`); `named_keys_win` (`keyCode: 36` gives a string ending in `Return` whatever `unmodified` is); `a_key_with_no_character_is_refused` (`unmodified: nil`, an unnamed key code, gives `nil`). Take the modifier spellings from the existing `modifiers` table.
+- [x] **Step 2:** fails.
+- [x] **Step 3: implement.** The label shown while recording (`held`) uses the same unmodified character.
+- [x] **Step 4:** tests pass.
+- [x] **Step 5: commit** `fix(app): record shortcuts that use Shift with a digit or symbol`.
 
 ### Task 12: stop the per-app speed slider showing another app's value
 
