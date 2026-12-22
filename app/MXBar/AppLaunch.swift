@@ -58,20 +58,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// MXBar's "Pair" mark (the mouse and the camera) for the menu bar: a plain
-/// template image, made once. A bare image in the button, with nothing attached, is
-/// what menu bar managers such as Thaw can move and hide.
-@MainActor
-enum MenuBarIcon {
-    static let image: NSImage = {
-        let image = NSImage(named: "MenuBarIcon")?.copy() as? NSImage ?? NSImage()
-        image.size = NSSize(width: 18, height: 18)
-        image.isTemplate = true
-        image.accessibilityDescription = "MXBar"
-        return image
-    }()
-}
-
 extension View {
     /// Show MXBar in the Dock while this view (the main window) is open.
     func showsInDock() -> some View {

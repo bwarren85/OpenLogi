@@ -26,3 +26,20 @@ extension [PanelMouse] {
     /// One battery can only be the mouse's; two need names.
     var needNames: Bool { count > 1 }
 }
+
+extension Battery {
+    /// The charge from 0 to 1, from the percentage or the coarse level.
+    var fraction: Double {
+        if let percent { return Double(percent) / 100 }
+        return switch level {
+        case .critical: 0.05
+        case .low: 0.2
+        case .good: 0.6
+        case .full: 1
+        case .unknown: 0.5
+        }
+    }
+
+    /// Where the meter turns red. A charging mouse isn't about to die.
+    var isNearlyEmpty: Bool { fraction < 0.15 && power != .charging }
+}

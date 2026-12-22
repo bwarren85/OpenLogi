@@ -102,6 +102,7 @@
 				KeyLightThrottle.swift,
 				LightCurve.swift,
 				LoginItems.swift,
+				MenuBarIcon.swift,
 				PanelMouse.swift,
 				PanelPlacement.swift,
 				PanelRetry.swift,

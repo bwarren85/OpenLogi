@@ -66,18 +66,6 @@ struct BatteryMeter: View {
 }
 
 extension Battery {
-    /// The charge from 0 to 1, from the percentage or the coarse level.
-    var fraction: Double {
-        if let percent { return Double(percent) / 100 }
-        return switch level {
-        case .critical: 0.05
-        case .low: 0.2
-        case .good: 0.6
-        case .full: 1
-        case .unknown: 0.5
-        }
-    }
-
     /// Green while there's plenty, amber when low, red when nearly empty.
     var tint: Color {
         switch fraction {
