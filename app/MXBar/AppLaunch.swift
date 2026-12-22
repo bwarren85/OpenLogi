@@ -9,6 +9,9 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        KeyLightCheck.runIfAsked()
+        #endif
         guard Self.launchedAtLogin else { return }
         // SwiftUI creates the window during launch; close it once it exists.
         DispatchQueue.main.async {
