@@ -331,6 +331,19 @@ pub(crate) fn write_defaults(config: &mut Config, key: &str, buttons: &[ButtonId
     }
 }
 
+/// Write MXBar's defaults for every control of `targets` that has none
+/// stored; `targets` pairs a mouse with its config key. Returns whether
+/// anything changed.
+pub(crate) fn fill_missing_defaults(config: &mut Config, targets: &[(MouseId, String)]) -> bool {
+    let mut changed = false;
+    for (mouse, key) in targets {
+        let missing = missing_defaults(config, key, *mouse);
+        changed |= !missing.is_empty();
+        write_defaults(config, key, &missing);
+    }
+    changed
+}
+
 /// The mapping screen's view of `mouse`, for all apps or for `app`.
 pub(crate) fn panel(
     config: &Config,

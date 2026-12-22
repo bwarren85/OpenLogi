@@ -19,6 +19,7 @@ fn target(capabilities: Capabilities, online: bool) -> Target {
         key: Some(KEY.into()),
         capabilities,
         online,
+        identified: true,
     }
 }
 

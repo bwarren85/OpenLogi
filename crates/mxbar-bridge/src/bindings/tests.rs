@@ -441,3 +441,36 @@ fn a_thumb_wheel_that_does_something_else_has_no_direction_to_reverse() {
         None
     );
 }
+
+fn master_target() -> [(MouseId, String); 1] {
+    [(MouseId::Master, KEY.to_owned())]
+}
+
+#[test]
+fn a_new_mouse_gets_mxbars_defaults() {
+    let mut config = Config::default();
+    assert!(fill_missing_defaults(&mut config, &master_target()));
+    assert_eq!(
+        config.stored_bindings(KEY).get(&ButtonId::HapticPanel),
+        Some(&Binding::Single(Action::MissionControl))
+    );
+}
+
+#[test]
+fn defaults_are_written_once() {
+    let mut config = Config::default();
+    assert!(fill_missing_defaults(&mut config, &master_target()));
+    assert!(!fill_missing_defaults(&mut config, &master_target()));
+}
+
+#[test]
+fn stored_bindings_are_kept() {
+    let mut config = Config::default();
+    let chosen = Binding::Single(Action::Copy);
+    config.set_binding(KEY, ButtonId::HapticPanel, chosen.clone());
+    assert!(fill_missing_defaults(&mut config, &master_target()));
+    assert_eq!(
+        config.stored_bindings(KEY).get(&ButtonId::HapticPanel),
+        Some(&chosen)
+    );
+}
