@@ -209,7 +209,8 @@ private struct CitySearch: View {
     @FocusState private var isFieldFocused: Bool
     /// The city Return picks.
     @State private var highlighted = 0
-    @State private var isLocating = false
+    @State private var locating: Task<Void, Never>?
+    private var isLocating: Bool { locating != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -248,6 +249,8 @@ private struct CitySearch: View {
         }
         .onAppear { isFieldFocused = true }
         .onExitCommand(perform: cancel)
+        // Cancelled, or left: a city still being looked up isn't wanted.
+        .onDisappear { locating?.cancel() }
         .onChange(of: search.state) { highlighted = 0 }
     }
 
@@ -294,10 +297,10 @@ private struct CitySearch: View {
 
     private func pick(_ city: PlaceSuggestion) {
         guard !isLocating else { return }
-        isLocating = true
-        Task {
+        locating = Task {
             let location = await search.locate(city)
-            isLocating = false
+            guard !Task.isCancelled else { return }
+            locating = nil
             if let location { choose(location) }
         }
     }

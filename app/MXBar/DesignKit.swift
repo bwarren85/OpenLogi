@@ -688,8 +688,10 @@ struct CapsuleSlider: View {
     @Environment(\.colorScheme) private var scheme
     @FocusState private var isFocused: Bool
     @State private var width: CGFloat = 0
-    /// How far from the knob's middle it was picked up, while it's dragged.
+    /// How far from the knob's middle it was picked up, while it's dragged,
+    /// and where that drag began.
     @State private var grip: CGFloat?
+    @State private var dragStart: CGPoint?
     /// The drag has changed the value. A click on the knob alone doesn't, so
     /// it doesn't take over from Auto.
     @State private var hasMoved = false
@@ -758,8 +760,10 @@ struct CapsuleSlider: View {
         DragGesture(minimumDistance: 0)
             .onChanged { drag in
                 let start = drag.startLocation.x - Self.height / 2
-                if drag.translation == .zero {
+                // One that comes back to where it began is still the same drag.
+                if drag.translation == .zero, drag.startLocation != dragStart {
                     // A drag that was interrupted never ended.
+                    dragStart = drag.startLocation
                     self.grip = nil
                     hasMoved = false
                 }
@@ -775,6 +779,7 @@ struct CapsuleSlider: View {
             .onEnded { drag in
                 if hasMoved { commit(value(at: drag.location.x - Self.height / 2 - (grip ?? 0))) }
                 grip = nil
+                dragStart = nil
                 hasMoved = false
             }
     }
