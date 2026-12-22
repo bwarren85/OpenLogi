@@ -101,6 +101,7 @@
 				PanelRetry.swift,
 				PermissionNotice.swift,
 				ProblemState.swift,
+				SunSchedule.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;
 		};
