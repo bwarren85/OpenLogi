@@ -10,8 +10,10 @@ import ServiceManagement
 @MainActor
 @Observable
 final class LoginItems {
+    /// The agent's launchd label.
+    static let agentLabel = "com.bwarren85.mxbar.agent.service"
     /// The embedded agent's launchd plist, in `Contents/Library/LaunchAgents`.
-    private static let agentPlist = "com.bwarren85.mxbar.agent.service.plist"
+    private static let agentPlist = "\(agentLabel).plist"
 
     /// Whether this copy of MXBar is the installed one.
     let isInstalled = Bundle.main.bundleURL.path.hasPrefix("/Applications/")
@@ -76,6 +78,12 @@ final class LoginItems {
             }
         }
         refresh()
+    }
+
+    /// Whether launchd knows the agent and may start it. Never true for a
+    /// build that isn't installed.
+    var agentIsRegistered: Bool {
+        isInstalled && agentStatus == .enabled
     }
 
     /// Whether the agent isn't allowed to run, so the mice keep their default

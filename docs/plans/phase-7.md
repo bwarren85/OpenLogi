@@ -210,13 +210,13 @@ Defect: after the first Input Monitoring grant the agent exits cleanly and relau
 - Produces: `LoginItems.agentIsRegistered: Bool` (`isInstalled && agentStatus == .enabled`) and `LoginItems.agentLabel` (the plist name without `.plist`, replacing the hand-written label if one is added).
 - Produces: `AgentModel.onConnectionState: ((ConnectionState) -> Void)?`, called from `apply(_ state:)`.
 
-- [ ] **Step 1: failing tests:** `waits_before_restarting` (false at 0 s and 4 s, true at 5 s); `does_not_restart_an_unregistered_agent`; `spaces_attempts` (true at 5 s, false at 20 s, true at 35 s, with the state `.agentNotRunning` throughout); `a_connection_resets_the_wait` (`.connected` at 3 s, `.agentNotRunning` at 4 s, false at 8 s, true at 9 s).
-- [ ] **Step 2:** `scripts/test-app.sh` fails.
-- [ ] **Step 3: implement the policy,** and a `@MainActor final class AgentRestart` that owns a policy, takes `LoginItems`, and on a true answer runs `/bin/launchctl kickstart gui/<getuid()>/<agentLabel>` with `Process` on a background queue. No `-k` flag: a running job must never be killed. The bridge only re-reports the state every 10 s at most, so `AgentRestart` also re-asks the policy once, `patience` seconds after the first `.agentNotRunning`.
-- [ ] **Step 4: wire it** in `MXBarApp.init` after `loginItems.setUp()`: `model.onConnectionState = { restart.connectionChanged($0) }`. Keep the `AgentRestart` alive in a `@State`.
-- [ ] **Step 5: copy.** In `Formatting.swift` change `.agentNotRunning`'s recovery to `MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items.`
-- [ ] **Step 6: verify.** Tests pass and the app builds. Read `launchctl print gui/$(id -u)/com.bwarren85.mxbar.agent.service` to confirm the label matches `agentLabel`. The live check (kill the agent, watch it return) is the user's, in Task 22.
-- [ ] **Step 7: commit** `fix(app): start MXBar Agent again when it stops`.
+- [x] **Step 1: failing tests:** `waits_before_restarting` (false at 0 s and 4 s, true at 5 s); `does_not_restart_an_unregistered_agent`; `spaces_attempts` (true at 5 s, false at 20 s, true at 35 s, with the state `.agentNotRunning` throughout); `a_connection_resets_the_wait` (`.connected` at 3 s, `.agentNotRunning` at 4 s, false at 8 s, true at 9 s).
+- [x] **Step 2:** `scripts/test-app.sh` fails.
+- [x] **Step 3: implement the policy,** and a `@MainActor final class AgentRestart` that owns a policy, takes `LoginItems`, and on a true answer runs `/bin/launchctl kickstart gui/<getuid()>/<agentLabel>` with `Process` on a background queue. No `-k` flag: a running job must never be killed. The bridge only re-reports the state every 10 s at most, so `AgentRestart` also re-asks the policy once, `patience` seconds after the first `.agentNotRunning`.
+- [x] **Step 4: wire it** in `MXBarApp.init` after `loginItems.setUp()`: `model.onConnectionState = { restart.connectionChanged($0) }`. Keep the `AgentRestart` alive in a `@State`.
+- [x] **Step 5: copy.** In `Formatting.swift` change `.agentNotRunning`'s recovery to `MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items.`
+- [x] **Step 6: verify.** Tests pass and the app builds. Read `launchctl print gui/$(id -u)/com.bwarren85.mxbar.agent.service` to confirm the label matches `agentLabel`. The live check (kill the agent, watch it return) is the user's, in Task 22.
+- [x] **Step 7: commit** `fix(app): start MXBar Agent again when it stops`.
 
 ### Task 7: write MXBar's button defaults when a mouse appears
 
