@@ -97,3 +97,59 @@ Commits use the project's format with no AI attribution. Nothing is pushed.
   - the floating preview drags from anywhere, snaps to all four corners on each display, resizes smoothly and stays out of a screen share;
   - both mice: every former setting is still reachable, typing 1100 sets 1100 DPI;
   - the open Phase 8 checks: a real call, sleep and wake, quitting with the light on.
+
+## Results
+
+Built on 22 and 23 Dec 2026; install, hardware checks and sign-off pending. Nothing has been run on the real light, mice or camera yet.
+
+Checks so far: `scripts/test-app.sh` (224 tests) and a Debug build with every Swift file recompiled and no Swift warnings. Nothing under `crates/`, the bridge or `scripts/` changed. The Release build happens at `scripts/install.sh`; it has not been run for this phase.
+
+| Step | What was built | Commit |
+|---|---|---|
+| 1 | The plan, then `CLAUDE.md`, `PLAN.md` and `PRODUCT.md`: three MX devices, and a light that belongs to the camera | `efbeac09`, `31f1ce4c` |
+| 2 | `LightCurve`: 2 to 8 points anchored to the sun, joined by a smooth curve that never overshoots | `443389f8` |
+| 3 | When to offer to keep a level set by hand, and how keeping it changes the curve | `7ac6d941` |
+| 4 | `KeyLightModel` stores and follows the curve, migrates the four old values once, and keeps and undoes | `51266e03` |
+| 5 | `PlaceSearch`: cities from Apple Maps | `6b826cbc` |
+| 6 | `CapsuleSlider`, the panel's Key Light card and the Keep line | `087d7e94` |
+| 7 | The Lighting card and its chart on the camera page; Key Light leaves Settings | `f798f297` |
+| 8 | The menu bar icon's states, drawn in code | `caec036d` |
+| 9 | The panel's fade, and the preview's placeholder | `c4c09c19` |
+| 10 | The floating preview: borderless, dragged from anywhere, glass buttons, springs to a corner | `a40e4806` |
+| 11 | The mouse page's cards and wording, one wheel choice, a DPI that can be typed | `6f280687` |
+| 13 | Fixes and the simplification pass | `3d814dd3`, `d165f719`, `918866fd`, `f8649d22` |
+
+Step 12 is the commit that updates `DESIGN.md`, just before this section's.
+
+What the last four commits did:
+- The Keep, Undo and Auto buttons' actions say they belong to the main actor. Two concurrency warnings were reported there.
+- The chart's value tag picks a side that is free of the other points (`ChartTagPlacement`), and off the curve's line where it can.
+- Code the light's own sliders had replaced is gone.
+- A slider or a point dragged away and back to the exact spot it started from is now saved, and Cancel in the city search stops a city that is still being looked up from being set.
+
+Differences from the plan, and choices made while building:
+- Where the sun doesn't rise or doesn't set that day, the curve uses the fixed 7:00 and 19:00. The card says so.
+- Keep takes everything set by hand together, so what's kept is what's on the light, even if only one value is far from the curve.
+- Keeping a value at night adds a point there, so the night is no longer flat: the curve rises to it and falls again.
+- Undo puts the curve back but leaves the light as it was set by hand. The same value isn't offered again until something else is set.
+- After Keep the line reads "Your 2 pm is now 90%", with Undo, not just "Kept".
+- City results show the region under the name, not the sun's times. The times show once a city is picked.
+- The placeholder stands in for the picture; there is no blurred last frame, which would mean processing every frame.
+- The menu bar item keeps its variable length. Its image is 18 pt in every state, which is what keeps its neighbours still.
+- "Snap to screen corners" is on unless it was switched off before, and a drop always goes to a corner. It used to be off, and to snap only near one.
+- The chart's points move in 5-minute steps from sunrise or sunset, and stay at least 15 minutes apart.
+
+Known gaps:
+- Pointer speed has no control on a mouse with a DPI, as decided. One set there before this phase still applies and can't be seen or changed in MXBar.
+- The Lighting card is on the camera's page, which opens only while the Brio is connected, so the light's options can't be changed without it.
+- Return in the city search picks from the last results while newer ones are still on their way.
+- The camera and mouse sliders still don't save a change made by keyboard or VoiceOver (older than this phase). The light's do.
+
+Still to check on screen and hardware:
+- Icon: each state, on a light and a dark menu bar; its neighbours don't move; Tuck still manages it after logging out and in.
+- Panel: the fade in and out, and the Brio's light going off promptly each time it closes.
+- Floating preview: resizing from every edge of a borderless window; dragging, including from a button; a flick; snapping on each display; staying out of a screen share. Its inset, radius and spring against Safari's.
+- Light: the owner's saved brightness, temperature and location came across as the default curve; the light follows the drawn curve; Keep and Undo; the city search and its sunrise and sunset; dragging, adding and deleting points.
+- Mice: typing 1100 sets 1100 DPI; Clicks, Smart and Spins on the real wheel; every former setting is still reachable, apart from pointer speed as above.
+- VoiceOver and the keyboard on everything new: the capsule sliders, the chart's points, the Keep line, the city search, the typed DPI, the Advanced card and the floating preview's actions.
+- Open from Phase 8: a real call, sleep and wake, and quitting with the light on.
