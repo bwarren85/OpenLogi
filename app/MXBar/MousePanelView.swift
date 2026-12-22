@@ -64,6 +64,9 @@ struct MousePanelView: View {
                 ButtonMap(panel: panel)
             } else if buttons.isWorking {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+            } else {
+                Button("Try Again") { buttons.refresh() }
+                    .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -254,10 +254,10 @@ Defect: `buttons.refresh()` runs only in `MousePanelView.onAppear` (`MousePanelV
 - Consumes: `Mouse.hasIdentity` (Task 2).
 - Produces: `ButtonsModel.seen(_ mouse: Mouse?)`. It re-reads only when a read was asked for before (a private `wanted` flag set by `refresh()`), `panel == nil`, nothing is in flight, and `mouse?.hasIdentity == true`. A `nil` mouse clears `panel`.
 
-- [ ] **Step 1: implement `seen`** and call `buttons[.master]?.seen(mice.master)` and the same for `.anywhere` in `AgentModel.apply(_ mice:)`, beside the `pointers[…].seen` calls.
-- [ ] **Step 2: empty state.** In `MousePanelView.stage`, when `buttons.panel == nil && !buttons.isWorking`, show a "Try Again" button that calls `buttons.refresh()`.
+- [x] **Step 1: implement `seen`** and call `buttons[.master]?.seen(mice.master)` and the same for `.anywhere` in `AgentModel.apply(_ mice:)`, beside the `pointers[…].seen` calls.
+- [x] **Step 2: empty state.** In `MousePanelView.stage`, when `buttons.panel == nil && !buttons.isWorking`, show a "Try Again" button that calls `buttons.refresh()`.
 - [ ] **Step 3: verify** with the mock agent: open the MX Master page, type `disconnect` in the mock's console and reconnect; the map returns without leaving the page.
-- [ ] **Step 4: commit** `fix(app): read the button map again once the mouse can answer`.
+- [x] **Step 4: commit** `fix(app): read the button map again once the mouse can answer`.
 
 ### Task 9: retry device pictures that failed to load
 
