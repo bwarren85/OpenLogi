@@ -107,6 +107,7 @@
 				PanelPlacement.swift,
 				PanelRetry.swift,
 				PermissionNotice.swift,
+				PlaceSearch.swift,
 				ProblemState.swift,
 				SliderSteps.swift,
 				StatusMenuEntry.swift,
