@@ -21,9 +21,9 @@ struct KeyLightThrottle {
         waiting[command.kind] = command
     }
 
-    /// Forget a value still waiting, because something newer replaces it.
-    mutating func drop(_ kind: KeyLightCommand.Kind) {
-        waiting[kind] = nil
+    /// Forget every value still waiting, because something newer replaces them.
+    mutating func dropAll() {
+        waiting.removeAll()
     }
 
     /// What to do now; `nil` when nothing is waiting.
