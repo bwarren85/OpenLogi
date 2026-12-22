@@ -91,6 +91,7 @@
 				ActionShortcutRecorder.swift,
 				AgentRestart.swift,
 				AppScrollModel.swift,
+				CornerSnap.swift,
 				DeviceID.swift,
 				Formatting.swift,
 				Generated/mxbar_bridge.swift,
