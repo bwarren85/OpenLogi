@@ -1,9 +1,9 @@
 import Foundation
 
-/// The key light's colour temperature by time of day: the evening value
-/// overnight, blending to the day value over the hour after sunrise and back
-/// over the hour before sunset.
-struct SunSchedule: Equatable, Codable, Sendable {
+/// The key light's colour temperature and brightness by time of day: the
+/// evening or night value overnight, blending to the day value after sunrise
+/// and back before sunset.
+struct SunSchedule: Equatable, Sendable {
     /// Where to take sunrise and sunset from, in degrees; north and east are
     /// positive. Typed in by the user, so no Location permission is needed.
     struct Location: Equatable, Codable, Sendable {
@@ -14,19 +14,30 @@ struct SunSchedule: Equatable, Codable, Sendable {
     /// Kelvin.
     var day = 5600
     var evening = 3200
+    /// Percent.
+    var dayBrightness = 80
+    var nightBrightness = 10
     /// `nil` uses fixed times: sunrise at 07:00 and sunset at 19:00.
     var location: Location?
 
-    static let blend: TimeInterval = 60 * 60
+    static let temperatureBlend: TimeInterval = 60 * 60
+    static let brightnessBlend: TimeInterval = 2 * 60 * 60
     static let fixedSunriseHour = 7
     static let fixedSunsetHour = 19
 
     /// The temperature for `date`, in the light's steps of 100 K. `calendar`
     /// only matters for the fixed times.
     func kelvin(at date: Date, calendar: Calendar = .current) -> Int {
-        let share = daylight(at: date, calendar: calendar)
+        let share = daylight(at: date, blend: Self.temperatureBlend, calendar: calendar)
         let kelvin = Double(evening) + Double(day - evening) * share
         return KeyLightCommand.steppedKelvin(Int(kelvin.rounded()))
+    }
+
+    /// The brightness for `date`, in whole percent and never off.
+    func brightness(at date: Date, calendar: Calendar = .current) -> Int {
+        let share = daylight(at: date, blend: Self.brightnessBlend, calendar: calendar)
+        let percent = Double(nightBrightness) + Double(dayBrightness - nightBrightness) * share
+        return Int(percent.rounded()).clamped(to: KeyLightAutomation.brightnessRange)
     }
 
     /// The sun on `date`'s calendar day, whatever the time, for showing.
@@ -39,16 +50,15 @@ struct SunSchedule: Equatable, Codable, Sendable {
         location?.sun(near: date) ?? Self.fixedSun(on: date, calendar: calendar)
     }
 
-    /// How far from the evening value (0) to the day value (1).
-    private func daylight(at date: Date, calendar: Calendar) -> Double {
+    /// How far from the evening or night value (0) to the day value (1).
+    private func daylight(at date: Date, blend: TimeInterval, calendar: Calendar) -> Double {
         switch sun(near: date, calendar: calendar) {
         case .staysUp: 1
         case .staysDown: 0
         case .rises(let sunrise, let sunset):
             // The smaller of the two blends, so a day too short for both
             // peaks part of the way up instead of jumping.
-            max(0, min(date.timeIntervalSince(sunrise), sunset.timeIntervalSince(date), Self.blend))
-                / Self.blend
+            max(0, min(date.timeIntervalSince(sunrise), sunset.timeIntervalSince(date), blend)) / blend
         }
     }
 
@@ -57,6 +67,18 @@ struct SunSchedule: Equatable, Codable, Sendable {
             calendar.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date
         }
         return .rises(at(fixedSunriseHour), sets: at(fixedSunsetHour))
+    }
+}
+
+extension SunSchedule: Codable {
+    /// One saved before brightness had a schedule takes the defaults for it.
+    init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(day: try saved.decode(Int.self, forKey: .day),
+                  evening: try saved.decode(Int.self, forKey: .evening),
+                  location: try saved.decodeIfPresent(Location.self, forKey: .location))
+        dayBrightness = try saved.decodeIfPresent(Int.self, forKey: .dayBrightness) ?? dayBrightness
+        nightBrightness = try saved.decodeIfPresent(Int.self, forKey: .nightBrightness) ?? nightBrightness
     }
 }
 
