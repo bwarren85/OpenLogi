@@ -483,8 +483,8 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `perf(app): decode the mouse picture once`.
 
 **f. Labels for VoiceOver.** The "Reset" and "Auto" buttons and the action menus aren't tied to their row (`MousePanelView.swift:462`, `CameraPanelView.swift:668`, `ButtonMap.swift:419-425`).
-- [ ] Add `.accessibilityLabel` that includes the row or control title: `Reset \(title)`, `Auto \(title)`, and `\(control name), \(current action)` on the menus.
-- [ ] Commit `fix(app): name the reset, auto and action controls for VoiceOver`.
+- [x] Add `.accessibilityLabel` that includes the row or control title: `Reset \(title)`, `Auto \(title)`, and `\(control name), \(current action)` on the menus.
+- [x] Commit `fix(app): name the reset, auto and action controls for VoiceOver`.
 
 **g. Reduce Motion on the corner snap.**
 - [ ] In `snapToNearestCorner`, pass `animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`.

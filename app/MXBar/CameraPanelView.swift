@@ -688,6 +688,7 @@ private struct ControlSlider: View {
                           .toggleStyle(.button)
                           .controlSize(.small)
                           .help(auto.auto.label)
+                          .accessibilityLabel("Auto \(info.control.label)")
                       } else if let setBy, setBy.on {
                           Text("Auto")
                               .foregroundStyle(.secondary)
