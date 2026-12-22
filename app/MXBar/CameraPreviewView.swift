@@ -4,16 +4,37 @@ import SwiftUI
 
 /// The live preview with its states: asks for Camera access, says when the
 /// Brio is missing, and draws the optional framing grid. Starts the shared
-/// session while on screen.
+/// session while on screen. Until there's a picture, and once it stops, a
+/// soft placeholder stands in for it.
 struct LivePreview: View {
     @Environment(CameraPreview.self) private var preview
+    @Environment(\.showsLivePreview) private var isShowing
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var gravity: AVLayerVideoGravity = .resizeAspect
+    @State private var seat = Seat()
+
+    /// How long the picture takes to come up over the placeholder.
+    private static let crossFade: TimeInterval = 0.3
+
+    /// This view's share of the preview, taken and given back once each.
+    @MainActor private final class Seat {
+        private var isTaken = false
+
+        func set(_ taken: Bool, in preview: CameraPreview) {
+            guard taken != isTaken else { return }
+            isTaken = taken
+            taken ? preview.attach() : preview.detach()
+        }
+    }
 
     var body: some View {
+        let isRunning = preview.status == .running
         ZStack {
-            Color.black
-            if preview.status == .running || preview.status == .starting {
+            PreviewPlaceholder(showsSymbol: preview.status == .starting || preview.status == .idle)
+            if [.idle, .starting, .running].contains(preview.status) {
                 PreviewLayer(session: preview.session, mirrored: preview.mirrored, gravity: gravity)
+                    .opacity(isRunning ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: Self.crossFade), value: isRunning)
             }
             if preview.showsGrid, preview.status == .running {
                 ThirdsGrid()
@@ -22,18 +43,17 @@ struct LivePreview: View {
             }
             overlay
         }
-        .onAppear { preview.attach() }
-        .onDisappear { preview.detach() }
+        .onAppear { seat.set(isShowing, in: preview) }
+        .onChange(of: isShowing) { _, isShowing in seat.set(isShowing, in: preview) }
+        .onDisappear { seat.set(false, in: preview) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Camera preview")
     }
 
     @ViewBuilder private var overlay: some View {
         switch preview.status {
-        case .idle, .running:
+        case .idle, .starting, .running:
             EmptyView()
-        case .starting:
-            ProgressView().controlSize(.small).tint(.white)
         case .needsAccess:
             PreviewMessage(
                 title: "MXBar needs Camera access to show a preview",
@@ -57,6 +77,31 @@ struct LivePreview: View {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
             NSWorkspace.shared.open(url)
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// Off lets go of the camera while a `LivePreview` is still on screen, as
+    /// the menu bar panel is while it fades out.
+    @Entry var showsLivePreview = true
+}
+
+/// Where the picture will be: a dark grey, lighter at the top, in light and
+/// dark mode alike since the picture and the messages over it are the same in
+/// both.
+private struct PreviewPlaceholder: View {
+    let showsSymbol: Bool
+
+    var body: some View {
+        LinearGradient(colors: [Color(white: 0.27), Color(white: 0.17)], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                if showsSymbol {
+                    Image(systemName: "web.camera")
+                        .font(.largeTitle.weight(.light))
+                        .foregroundStyle(.white.opacity(0.25))
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
