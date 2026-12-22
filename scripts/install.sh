@@ -73,6 +73,14 @@ echo "Installing to ${DEST}…"
 rm -rf "$DEST"
 ditto "$BUILT" "$DEST"
 
+# Leave no second copy with the installed app's bundle IDs: macOS can run the
+# agent from it, and mixes up the two copies' menu bar icons.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for copy in "$BUILT/Contents/Library/LoginItems/MXBar Agent.app" "$BUILT" "$(dirname "$BUILT")/MXBar Agent.app"; do
+    "$LSREGISTER" -u "$copy" >/dev/null 2>&1 || true
+    rm -rf "$copy"
+done
+
 # Start the new agent. (Before the first launch it isn't registered yet; MXBar
 # registers it when it opens, and that starts it.)
 launchctl kickstart "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
