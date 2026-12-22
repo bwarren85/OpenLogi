@@ -9,6 +9,24 @@ struct KeyLightAutomation: Equatable, Sendable {
         case manual(Int)
     }
 
+    enum BrightnessMode: Equatable, Codable, Sendable {
+        case auto
+        /// Set by hand, until the light next goes dark. With Auto switched
+        /// off in Settings, always.
+        case manual
+    }
+
+    /// What Auto would use right now.
+    struct Auto: Equatable, Sendable {
+        enum Source: Equatable, Sendable {
+            case roomSensor, timeOfDay
+        }
+        var kelvin: Int
+        /// Percent.
+        var brightness: Int
+        var brightnessSource: Source
+    }
+
     enum Event: Equatable, Sendable {
         /// MXBar opened, with the state it last saved.
         case launched
@@ -16,13 +34,21 @@ struct KeyLightAutomation: Equatable, Sendable {
         case cameraStopped
         /// The grace period ran out.
         case graceElapsed
-        /// A minute passed, or the schedule's settings changed.
+        /// A minute passed.
         case tick
+        /// The room sensor gave a reading.
+        case sensorRead
+        /// The settings Auto works from changed.
+        case autoChanged
         case setOn(Bool)
         case setBrightness(Int)
         case setTemperature(Int)
         /// Back to the schedule from a manual temperature.
         case useSchedule
+        /// Back to Auto from a brightness set by hand.
+        case useAutoBrightness
+        /// Whether brightness has an Auto at all.
+        case setAdjustsBrightness(Bool)
         case setAutomation(Bool)
         case dongleAppeared
         /// MXBar is quitting or the Mac is going to sleep.
@@ -45,8 +71,15 @@ struct KeyLightAutomation: Equatable, Sendable {
     /// Off is the switch's job, so the slider stops at 1.
     static let brightnessRange = 1...100
 
-    /// The level used while the light is on, in percent.
+    /// The most Auto changes the brightness each minute, in points.
+    static let brightnessStep = 10
+
+    /// The level last used while the light was on, in percent. Without Auto,
+    /// the light comes on at it again.
     private(set) var brightness = 50
+    private(set) var brightnessMode = BrightnessMode.auto
+    /// Whether brightness has an Auto at all.
+    private(set) var adjustsBrightness = true
     /// Whether MXBar last sent a brightness above 0.
     private(set) var isOn = false
     private(set) var temperatureMode = TemperatureMode.schedule
@@ -59,10 +92,12 @@ struct KeyLightAutomation: Equatable, Sendable {
     /// The camera stopped, or hasn't been seen since launch, and the light
     /// goes dark unless it starts.
     private(set) var isGracePending = false
+    /// Auto started from the time of day, or MXBar has only just opened, so
+    /// the sensor's first reading applies in full.
+    private(set) var awaitsFirstReading = true
 
-    /// `scheduled` is the Kelvin the schedule gives right now.
     @discardableResult
-    mutating func handle(_ event: Event, scheduled: Int) -> Response {
+    mutating func handle(_ event: Event, auto: Auto) -> Response {
         switch event {
         case .launched:
             // The call may have ended while MXBar wasn't there to see it.
@@ -76,7 +111,7 @@ struct KeyLightAutomation: Equatable, Sendable {
             guard automationOn else { return Response() }
             // A handover between apps: the light is still on, so no blink.
             if isGracePending { return Response(grace: endGrace()) }
-            return Response(commands: lightForCamera(scheduled))
+            return Response(commands: lightForCamera(auto))
 
         case .cameraStopped:
             guard isStreaming else { return Response() }
@@ -91,37 +126,56 @@ struct KeyLightAutomation: Equatable, Sendable {
             return Response(commands: goDark())
 
         case .tick:
-            guard isOn, temperatureMode == .schedule,
-                  KeyLightCommand.steppedKelvin(scheduled) != lastSentKelvin
-            else { return Response() }
-            return Response(commands: [temperature(scheduled)])
+            let step = brightness - Self.brightnessStep...brightness + Self.brightnessStep
+            return Response(commands: followTemperature(auto)
+                + followBrightness(auto.brightness.clamped(to: step)))
+
+        case .sensorRead:
+            guard awaitsFirstReading else { return Response() }
+            return Response(commands: startAutoBrightness(auto))
+
+        case .autoChanged:
+            return Response(commands: followTemperature(auto) + startAutoBrightness(auto))
 
         case .setOn(true):
-            return Response(commands: light(scheduled))
+            return Response(commands: light(auto))
 
         case .setOn(false):
             return Response(commands: goDark(), grace: endGrace())
 
         case .setBrightness(let percent):
+            brightnessMode = .manual
             brightness = percent.clamped(to: Self.brightnessRange)
-            return Response(commands: isOn ? [.brightness(brightness)] : light(scheduled))
+            return Response(commands: isOn ? [.brightness(brightness)] : light(auto))
 
         case .setTemperature(let kelvin):
             temperatureMode = .manual(KeyLightCommand.steppedKelvin(kelvin))
-            return Response(commands: isOn ? [temperature(scheduled)] : [])
+            return Response(commands: isOn ? [temperature(auto)] : [])
 
         case .useSchedule:
             temperatureMode = .schedule
-            return Response(commands: isOn ? [temperature(scheduled)] : [])
+            return Response(commands: isOn ? [temperature(auto)] : [])
+
+        case .useAutoBrightness:
+            guard adjustsBrightness else { return Response() }
+            brightnessMode = .auto
+            return Response(commands: startAutoBrightness(auto))
+
+        case .setAdjustsBrightness(let on):
+            guard on != adjustsBrightness else { return Response() }
+            adjustsBrightness = on
+            // Switched off, it keeps the level it has.
+            brightnessMode = on ? .auto : .manual
+            return Response(commands: startAutoBrightness(auto))
 
         case .setAutomation(let on):
             guard on != automationOn else { return Response() }
             automationOn = on
             guard on else { return Response(grace: endGrace()) }
-            return Response(commands: isStreaming ? lightForCamera(scheduled) : [])
+            return Response(commands: isStreaming ? lightForCamera(auto) : [])
 
         case .dongleAppeared:
-            return Response(commands: isOn ? light(scheduled) : [])
+            return Response(commands: isOn ? light(auto) : [])
 
         case .suspending:
             guard automationOn, isOn, isLitByCamera else { return Response() }
@@ -132,26 +186,53 @@ struct KeyLightAutomation: Equatable, Sendable {
     }
 
     /// Temperature first, so the light doesn't come on in the old colour.
-    private mutating func light(_ scheduled: Int) -> [KeyLightCommand] {
-        isOn = true
-        return [temperature(scheduled), .brightness(brightness)]
+    /// A light that's already on is sent the brightness it has.
+    private mutating func light(_ auto: Auto) -> [KeyLightCommand] {
+        if !isOn {
+            isOn = true
+            _ = startAutoBrightness(auto)
+        }
+        return [temperature(auto), .brightness(brightness)]
     }
 
-    private mutating func lightForCamera(_ scheduled: Int) -> [KeyLightCommand] {
+    private mutating func lightForCamera(_ auto: Auto) -> [KeyLightCommand] {
         if !isOn { isLitByCamera = true }
-        return light(scheduled)
+        return light(auto)
+    }
+
+    /// The scheduled temperature, if the light follows it and hasn't got it.
+    private mutating func followTemperature(_ auto: Auto) -> [KeyLightCommand] {
+        guard isOn, temperatureMode == .schedule,
+              KeyLightCommand.steppedKelvin(auto.kelvin) != lastSentKelvin
+        else { return [] }
+        return [temperature(auto)]
+    }
+
+    /// `percent`, if the light follows Auto and hasn't got it.
+    private mutating func followBrightness(_ percent: Int) -> [KeyLightCommand] {
+        let percent = percent.clamped(to: Self.brightnessRange)
+        guard isOn, brightnessMode == .auto, percent != brightness else { return [] }
+        brightness = percent
+        return [.brightness(percent)]
+    }
+
+    /// Auto's brightness in full, for anything but the passing of time.
+    private mutating func startAutoBrightness(_ auto: Auto) -> [KeyLightCommand] {
+        awaitsFirstReading = auto.brightnessSource == .timeOfDay
+        return followBrightness(auto.brightness)
     }
 
     private mutating func goDark() -> [KeyLightCommand] {
         isOn = false
         isLitByCamera = false
         temperatureMode = .schedule
+        brightnessMode = adjustsBrightness ? .auto : .manual
         return [.brightness(0)]
     }
 
-    private mutating func temperature(_ scheduled: Int) -> KeyLightCommand {
+    private mutating func temperature(_ auto: Auto) -> KeyLightCommand {
         let kelvin = switch temperatureMode {
-        case .schedule: KeyLightCommand.steppedKelvin(scheduled)
+        case .schedule: KeyLightCommand.steppedKelvin(auto.kelvin)
         case .manual(let kelvin): kelvin
         }
         lastSentKelvin = kelvin
@@ -166,6 +247,19 @@ struct KeyLightAutomation: Equatable, Sendable {
 
 extension KeyLightAutomation: Codable {
     private enum CodingKeys: CodingKey {
-        case brightness, isOn, temperatureMode, automationOn, isLitByCamera
+        case brightness, brightnessMode, adjustsBrightness, isOn, temperatureMode, automationOn, isLitByCamera
+    }
+
+    /// One saved before brightness had an Auto takes the defaults for it.
+    init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        brightness = try saved.decode(Int.self, forKey: .brightness)
+        brightnessMode = try saved.decodeIfPresent(BrightnessMode.self, forKey: .brightnessMode) ?? brightnessMode
+        adjustsBrightness = try saved.decodeIfPresent(Bool.self, forKey: .adjustsBrightness) ?? adjustsBrightness
+        isOn = try saved.decode(Bool.self, forKey: .isOn)
+        temperatureMode = try saved.decode(TemperatureMode.self, forKey: .temperatureMode)
+        automationOn = try saved.decode(Bool.self, forKey: .automationOn)
+        isLitByCamera = try saved.decode(Bool.self, forKey: .isLitByCamera)
     }
 }
