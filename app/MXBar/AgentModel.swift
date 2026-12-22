@@ -106,6 +106,7 @@ final class AgentModel {
     fileprivate func apply(_ state: ConnectionState) {
         connection = state
         onConnectionState?(state)
+        if state == .connected { images?.retryMissing() }
         // What the agent last reported says nothing once it's gone; the next
         // connection's first snapshot repopulates the mice. The bridge doesn't
         // clear the permissions itself.

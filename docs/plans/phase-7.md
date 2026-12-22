@@ -266,10 +266,10 @@ Defect: `DeviceImages.loadAll()` runs once at launch (`DeviceImages.swift:38`). 
 **Files:**
 - Modify: `app/MXBar/DeviceImages.swift`, `app/MXBar/AgentModel.swift`, `app/MXBar/MainWindow.swift`
 
-- [ ] **Step 1:** add `func retryMissing()`: loads each `DeviceID.shown` id that has no image and isn't in flight. On a failed load that came from `seen`, also remove the id from `inTheirColour`.
-- [ ] **Step 2: call `retryMissing()`** from `AgentModel.apply(_ state:)` when the state becomes `.connected`, and from `HomeView.onAppear`.
+- [x] **Step 1:** add `func retryMissing()`: loads each `DeviceID.shown` id that has no image and isn't in flight. On a failed load that came from `seen`, also remove the id from `inTheirColour`.
+- [x] **Step 2: call `retryMissing()`** from `AgentModel.apply(_ state:)` when the state becomes `.connected`, and from `HomeView.onAppear`.
 - [ ] **Step 3: verify** the app builds and the pictures still load with the mock agent.
-- [ ] **Step 4: commit** `fix(app): retry device pictures that failed to load`.
+- [x] **Step 4: commit** `fix(app): retry device pictures that failed to load`.
 
 ---
 

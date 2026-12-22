@@ -77,6 +77,7 @@ private struct HomeView: View {
             }
             .defaultScrollAnchor(.center)
         }
+        .onAppear { model.images?.retryMissing() }
         // No toolbar band: the page reads as one surface, like a device page.
         .scrollEdgeEffectHidden(true, for: .top)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
