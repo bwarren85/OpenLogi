@@ -113,6 +113,9 @@ private struct PreviewCard: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Resolution")
+                // A pick made while the preview restarts would replace the
+                // one being applied.
+                .disabled(preview.status == .starting)
                 Picker("Frame rate", selection: rateSelection) {
                     ForEach(rates, id: \.self) { fps in
                         Text("\(fps) fps").tag(Optional(fps))
@@ -121,6 +124,9 @@ private struct PreviewCard: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Frame rate")
+                // A pick made while the preview restarts would replace the
+                // one being applied.
+                .disabled(preview.status == .starting)
                 Spacer(minLength: 8)
                 Toggle(isOn: $preview.mirrored) {
                     Label("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
