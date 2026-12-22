@@ -28,6 +28,7 @@ use openlogi_core::config::Config;
 pub use service::BindingError;
 
 use crate::devices::MouseId;
+use crate::pointer::Target;
 use crate::thumb_wheel;
 
 /// A control on a mouse that can be given an action. The left and right
@@ -324,6 +325,31 @@ pub(crate) fn missing_defaults(config: &Config, key: &str, mouse: MouseId) -> Ve
         .collect()
 }
 
+/// The defaults to save before showing `mouse`'s panel, stored under `key`.
+/// A mouse that can't have them saved (see [`Target::takes_defaults`]) gets
+/// them in `config` alone, so the panel still shows MXBar's.
+pub(crate) fn defaults_to_save(
+    config: &mut Config,
+    target: &Target,
+    key: &str,
+    mouse: MouseId,
+) -> Vec<ButtonId> {
+    let missing = missing_defaults(config, key, mouse);
+    if target.takes_defaults() {
+        return missing;
+    }
+    write_defaults(config, key, &missing);
+    Vec::new()
+}
+
+/// Store MXBar's default for `button` if nothing is, before an edit that
+/// would otherwise build on upstream's.
+fn seed_default(config: &mut Config, key: &str, button: ButtonId) {
+    if OWN_DEFAULTS.contains(&button) && !config.stored_bindings(key).contains_key(&button) {
+        write_defaults(config, key, &[button]);
+    }
+}
+
 /// Write MXBar's default for each of `buttons`.
 pub(crate) fn write_defaults(config: &mut Config, key: &str, buttons: &[ButtonId]) {
     for &button in buttons {
@@ -516,6 +542,7 @@ pub(crate) fn set_action(
             if !control.can_gesture() {
                 return Err(EditRefused::NoSuchSlot);
             }
+            seed_default(config, key, button);
             config.set_gesture_direction(key, button, direction.into(), action);
             return Ok(());
         }
@@ -535,6 +562,7 @@ pub(crate) fn set_gesture_mode(
     if !control.can_gesture() {
         return Err(EditRefused::NoSuchSlot);
     }
+    seed_default(config, key, control.button());
     config.set_gesture_mode(key, control.button(), on);
     Ok(())
 }

@@ -474,3 +474,32 @@ fn stored_bindings_are_kept() {
         Some(&chosen)
     );
 }
+
+#[test]
+fn gesture_edits_with_nothing_stored_start_from_mxbars_defaults() {
+    let button = ButtonId::GestureButton;
+    let mut seeded = Config::default();
+    write_defaults(&mut seeded, KEY, &[button]);
+    let control = MouseControl::GestureButton;
+
+    let edit = |config: &mut Config| {
+        let slot = BindingSlot::Direction {
+            direction: Direction::Up,
+        };
+        set_action(config, KEY, None, control, slot, Action::Copy).unwrap();
+    };
+    let toggle = |config: &mut Config| {
+        set_gesture_mode(config, KEY, control, false).unwrap();
+        set_gesture_mode(config, KEY, control, true).unwrap();
+    };
+    for change in [&edit as &dyn Fn(&mut Config), &toggle] {
+        let mut unstored = Config::default();
+        let mut stored = seeded.clone();
+        change(&mut unstored);
+        change(&mut stored);
+        assert_eq!(
+            unstored.stored_bindings(KEY).get(&button),
+            stored.stored_bindings(KEY).get(&button)
+        );
+    }
+}

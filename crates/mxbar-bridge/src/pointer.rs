@@ -170,6 +170,16 @@ pub(crate) struct Target {
     pub(crate) identified: bool,
 }
 
+impl Target {
+    /// Whether MXBar may save its button defaults for this mouse. An asleep or
+    /// not yet identified one may resolve to its receiver slot's key, and
+    /// settings stored there win over the mouse's own for as long as its own
+    /// key holds none.
+    pub(crate) fn takes_defaults(&self) -> bool {
+        self.online && self.identified
+    }
+}
+
 /// Find `mouse` and resolve its route and config key, the way the agent and
 /// upstream's GUI resolve them.
 pub(crate) fn target(
