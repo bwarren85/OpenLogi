@@ -108,6 +108,7 @@
 				PermissionNotice.swift,
 				ProblemState.swift,
 				RoomSensor.swift,
+				ShortcutSensor.swift,
 				SliderSteps.swift,
 				StatusMenuEntry.swift,
 				SunSchedule.swift,
