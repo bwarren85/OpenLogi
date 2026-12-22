@@ -18,13 +18,9 @@ struct KeyLightAutomation: Equatable, Sendable {
 
     /// What Auto would use right now.
     struct Auto: Equatable, Sendable {
-        enum Source: Equatable, Sendable {
-            case roomSensor, timeOfDay
-        }
         var kelvin: Int
         /// Percent.
         var brightness: Int
-        var brightnessSource: Source
     }
 
     enum Event: Equatable, Sendable {
@@ -36,8 +32,6 @@ struct KeyLightAutomation: Equatable, Sendable {
         case graceElapsed
         /// A minute passed.
         case tick
-        /// The room sensor gave a reading.
-        case sensorRead
         /// The settings Auto works from changed.
         case autoChanged
         case setOn(Bool)
@@ -92,9 +86,6 @@ struct KeyLightAutomation: Equatable, Sendable {
     /// The camera stopped, or hasn't been seen since launch, and the light
     /// goes dark unless it starts.
     private(set) var isGracePending = false
-    /// Auto started from the time of day, or MXBar has only just opened, so
-    /// the sensor's first reading applies in full.
-    private(set) var awaitsFirstReading = true
 
     @discardableResult
     mutating func handle(_ event: Event, auto: Auto) -> Response {
@@ -126,16 +117,13 @@ struct KeyLightAutomation: Equatable, Sendable {
             return Response(commands: goDark())
 
         case .tick:
-            let step = brightness - Self.brightnessStep...brightness + Self.brightnessStep
-            return Response(commands: followTemperature(auto)
-                + followBrightness(auto.brightness.clamped(to: step)))
-
-        case .sensorRead:
-            guard awaitsFirstReading else { return Response() }
-            return Response(commands: startAutoBrightness(auto))
+            var gradual = auto
+            gradual.brightness = auto.brightness.clamped(
+                to: brightness - Self.brightnessStep...brightness + Self.brightnessStep)
+            return Response(commands: followTemperature(auto) + followBrightness(gradual))
 
         case .autoChanged:
-            return Response(commands: followTemperature(auto) + startAutoBrightness(auto))
+            return Response(commands: followTemperature(auto) + followBrightness(auto))
 
         case .setOn(true):
             return Response(commands: light(auto))
@@ -159,14 +147,14 @@ struct KeyLightAutomation: Equatable, Sendable {
         case .useAutoBrightness:
             guard adjustsBrightness else { return Response() }
             brightnessMode = .auto
-            return Response(commands: startAutoBrightness(auto))
+            return Response(commands: followBrightness(auto))
 
         case .setAdjustsBrightness(let on):
             guard on != adjustsBrightness else { return Response() }
             adjustsBrightness = on
             // Switched off, it keeps the level it has.
             brightnessMode = on ? .auto : .manual
-            return Response(commands: startAutoBrightness(auto))
+            return Response(commands: followBrightness(auto))
 
         case .setAutomation(let on):
             guard on != automationOn else { return Response() }
@@ -190,7 +178,7 @@ struct KeyLightAutomation: Equatable, Sendable {
     private mutating func light(_ auto: Auto) -> [KeyLightCommand] {
         if !isOn {
             isOn = true
-            _ = startAutoBrightness(auto)
+            _ = followBrightness(auto)
         }
         return [temperature(auto), .brightness(brightness)]
     }
@@ -208,18 +196,12 @@ struct KeyLightAutomation: Equatable, Sendable {
         return [temperature(auto)]
     }
 
-    /// `percent`, if the light follows Auto and hasn't got it.
-    private mutating func followBrightness(_ percent: Int) -> [KeyLightCommand] {
-        let percent = percent.clamped(to: Self.brightnessRange)
+    /// Auto's brightness, if the light follows it and hasn't got it.
+    private mutating func followBrightness(_ auto: Auto) -> [KeyLightCommand] {
+        let percent = auto.brightness.clamped(to: Self.brightnessRange)
         guard isOn, brightnessMode == .auto, percent != brightness else { return [] }
         brightness = percent
         return [.brightness(percent)]
-    }
-
-    /// Auto's brightness in full, for anything but the passing of time.
-    private mutating func startAutoBrightness(_ auto: Auto) -> [KeyLightCommand] {
-        awaitsFirstReading = auto.brightnessSource == .timeOfDay
-        return followBrightness(auto.brightness)
     }
 
     private mutating func goDark() -> [KeyLightCommand] {

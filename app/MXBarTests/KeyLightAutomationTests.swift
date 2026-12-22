@@ -10,10 +10,9 @@ struct KeyLightAutomationTests {
     /// Has the light handle `event` while the schedule says `scheduled` and
     /// Auto gives `brightness`.
     @discardableResult
-    private mutating func on(_ event: KeyLightAutomation.Event, scheduled: Int = 4300, brightness: Int = 40,
-                             from source: KeyLightAutomation.Auto.Source = .timeOfDay)
+    private mutating func on(_ event: KeyLightAutomation.Event, scheduled: Int = 4300, brightness: Int = 40)
         -> KeyLightAutomation.Response {
-        light.handle(event, auto: .init(kelvin: scheduled, brightness: brightness, brightnessSource: source))
+        light.handle(event, auto: .init(kelvin: scheduled, brightness: brightness))
     }
 
     // MARK: The camera
@@ -198,57 +197,20 @@ struct KeyLightAutomationTests {
         #expect(tick.commands == [.temperature(4200), .brightness(41)])
     }
 
-    @Test mutating func ticksAndReadingsLeaveADarkLightAlone() {
+    @Test mutating func ticksAndSettingsLeaveADarkLightAlone() {
         let tick = on(.tick, brightness: 90)
-        let reading = on(.sensorRead, brightness: 90, from: .roomSensor)
         let settings = on(.autoChanged, brightness: 90)
         #expect(tick == Self.nothing)
-        #expect(reading == Self.nothing)
         #expect(settings == Self.nothing)
         #expect(!light.isOn)
-    }
-
-    @Test mutating func theFirstReadingAfterAStartFromTheTimeOfDayAppliesInFull() {
-        on(.setOn(true), brightness: 80)
-        let first = on(.sensorRead, brightness: 10, from: .roomSensor)
-        let next = on(.sensorRead, brightness: 60, from: .roomSensor)
-        let tick = on(.tick, brightness: 60, from: .roomSensor)
-        #expect(first.commands == [.brightness(10)])
-        #expect(next == Self.nothing)
-        #expect(tick.commands == [.brightness(20)])
-    }
-
-    @Test mutating func theFirstReadingStillAppliesInFullAfterFailedOnes() {
-        on(.setOn(true), brightness: 80)
-        on(.tick, brightness: 80)
-        let first = on(.sensorRead, brightness: 10, from: .roomSensor)
-        #expect(first.commands == [.brightness(10)])
-    }
-
-    @Test mutating func aStartFromAReadingIsFollowedByGradualChanges() {
-        on(.setOn(true), brightness: 10, from: .roomSensor)
-        let reading = on(.sensorRead, brightness: 60, from: .roomSensor)
-        #expect(reading == Self.nothing)
-    }
-
-    @Test mutating func aSensorThatFailsAndRecoversChangesTheLightGradually() {
-        on(.setOn(true), brightness: 10, from: .roomSensor)
-        let failed = on(.tick, brightness: 80)
-        let recovered = on(.sensorRead, brightness: 50, from: .roomSensor)
-        let tick = on(.tick, brightness: 50, from: .roomSensor)
-        #expect(failed.commands == [.brightness(20)])
-        #expect(recovered == Self.nothing)
-        #expect(tick.commands == [.brightness(30)])
     }
 
     @Test mutating func aBrightnessSetByHandHoldsUntilTheLightGoesDark() {
         on(.cameraStarted)
         on(.setBrightness(70))
         let tick = on(.tick, brightness: 10)
-        let reading = on(.sensorRead, brightness: 10, from: .roomSensor)
         let settings = on(.autoChanged, brightness: 10)
         #expect(tick == Self.nothing)
-        #expect(reading == Self.nothing)
         #expect(settings == Self.nothing)
         on(.cameraStopped)
         #expect(light.brightnessMode == .manual)
@@ -291,11 +253,9 @@ struct KeyLightAutomationTests {
         #expect(light.brightnessMode == .manual)
         let lit = on(.cameraStarted, brightness: 10)
         let tick = on(.tick, brightness: 10)
-        let reading = on(.sensorRead, brightness: 10, from: .roomSensor)
         let auto = on(.useAutoBrightness, brightness: 10)
         #expect(lit.commands == [.temperature(4300), .brightness(70)])
         #expect(tick == Self.nothing)
-        #expect(reading == Self.nothing)
         #expect(auto == Self.nothing)
     }
 
@@ -531,7 +491,7 @@ struct KeyLightAutomationTests {
         #expect(!restored.isStreaming)
         // MXBar crashed mid-call: the light is still the camera's to darken.
         let response = restored.handle(
-            .suspending, auto: .init(kelvin: 4300, brightness: 40, brightnessSource: .timeOfDay))
+            .suspending, auto: .init(kelvin: 4300, brightness: 40))
         #expect(response.commands == [.brightness(0)])
     }
 
