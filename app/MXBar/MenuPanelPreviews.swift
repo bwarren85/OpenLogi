@@ -2,7 +2,8 @@
 import IOKit
 import SwiftUI
 
-// Every state of the menu bar panel, without the agent, a camera or the light.
+// Every state of the menu bar panel, and the light's settings, without the
+// agent, a camera or the light.
 
 #Preview("A Normal", traits: .sizeThatFitsLayout) {
     PreviewPanel(light: .preview(), mice: [.preview(.master, 62), .preview(.anywhere, 81)])
@@ -59,6 +60,29 @@ import SwiftUI
 #Preview("D Low battery, light appearance", traits: .sizeThatFitsLayout) {
     PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 55)],
                  scheme: .light)
+}
+
+#Preview("K Settings, no location", traits: .sizeThatFitsLayout) {
+    PreviewSettings(light: .preview())
+}
+
+#Preview("L Settings, with a location", traits: .sizeThatFitsLayout) {
+    PreviewSettings(light: .preview {
+        $0.setLocation(SunSchedule.Location(checking: -33.8688, 151.2093))
+    })
+}
+
+private struct PreviewSettings: View {
+    let light: KeyLightModel
+
+    var body: some View {
+        Form { KeyLightSettings() }
+            .formStyle(.grouped)
+            .frame(width: 460)
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(light)
+            .preferredColorScheme(.dark)
+    }
 }
 
 private struct PreviewPanel: View {

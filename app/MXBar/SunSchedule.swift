@@ -29,6 +29,12 @@ struct SunSchedule: Equatable, Codable, Sendable {
         return KeyLightCommand.steppedKelvin(Int(kelvin.rounded()))
     }
 
+    /// The sun on `date`'s calendar day, whatever the time, for showing.
+    func sun(onDayOf date: Date, calendar: Calendar = .current) -> Sun {
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
+        return location?.sun(near: noon) ?? Self.fixedSun(on: date, calendar: calendar)
+    }
+
     /// How far from the evening value (0) to the day value (1).
     private func daylight(at date: Date, calendar: Calendar) -> Double {
         switch location?.sun(near: date) ?? Self.fixedSun(on: date, calendar: calendar) {

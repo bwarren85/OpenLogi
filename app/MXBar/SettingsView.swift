@@ -48,6 +48,7 @@ struct SettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            KeyLightSettings()
         }
         .formStyle(.grouped)
         .onAppear { loginItems.refresh() }

@@ -28,6 +28,17 @@ struct SunScheduleTests {
 
     // MARK: Sunrise and sunset
 
+    @Test func theDaysSunIsTheSameAtAnyHour() throws {
+        let calendar = try calendar("Europe/London")
+        let schedule = SunSchedule(location: Self.london)
+        let noon = schedule.sun(onDayOf: try date(2026, 12, 22, 12, in: calendar), calendar: calendar)
+        for hour in [0, 23] {
+            #expect(schedule.sun(onDayOf: try date(2026, 12, 22, hour, in: calendar), calendar: calendar) == noon)
+        }
+        #expect(SunSchedule().sun(onDayOf: try date(2026, 12, 22, 23, in: calendar), calendar: calendar)
+            == .rises(try date(2026, 12, 22, 7, in: calendar), sets: try date(2026, 12, 22, 19, in: calendar)))
+    }
+
     /// Published times, to the minute.
     @Test func sunriseAndSunsetMatchThePublishedTimes() throws {
         let uk = try calendar("Europe/London"), au = try calendar("Australia/Sydney")
