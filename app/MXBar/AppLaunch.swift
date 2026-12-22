@@ -6,12 +6,22 @@ import SwiftUI
 /// launch, and when MXBar is opened again while it runs
 /// (`defaultLaunchBehavior(.presented)`). MXBar is a menu bar app from launch
 /// (`LSUIElement`); it joins the Dock only while the window is open.
+///
+/// Also passes on quitting and sleep, for the key light.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Called just before MXBar quits or the Mac sleeps, which wait for it.
+    var onSuspend: (() -> Void)?
+
+    func applicationWillTerminate(_ notification: Notification) { onSuspend?() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        #if DEBUG
-        KeyLightCheck.runIfAsked()
-        #endif
+        // Sleep is announced on the workspace's own notification centre.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onSuspend?() }
+        }
         guard Self.launchedAtLogin else { return }
         // SwiftUI creates the window during launch; close it once it exists.
         DispatchQueue.main.async {

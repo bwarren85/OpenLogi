@@ -271,15 +271,15 @@ private final class KeyLightDongle: @unchecked Sendable {
 #if DEBUG
 /// A launch check for the real light: with `MXBAR_LIGHT_CHECK` set, a Debug
 /// build logs whether the dongle was found and opened, then sets the light to
-/// 10% and, a second later, to 40%.
+/// 10% and, a second later, to 40%. It borrows the app's own driver, so the
+/// dongle has one owner; `KeyLightModel` doesn't know about these two sends.
 @MainActor
 enum KeyLightCheck {
     private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "KeyLight")
 
-    static func runIfAsked() {
+    static func runIfAsked(with driver: KeyLightDriver) {
         guard ProcessInfo.processInfo.environment["MXBAR_LIGHT_CHECK"] != nil else { return }
         Task {
-            let driver = KeyLightDriver()
             // The dongle is reported a moment after the driver starts.
             for _ in 0..<20 where !driver.isDonglePresent {
                 try? await Task.sleep(for: .milliseconds(100))

@@ -1,0 +1,172 @@
+import Foundation
+import Observation
+
+/// The key light for the views, the camera and the clock. The light never
+/// reports anything, so every value here is what MXBar last sent, or would
+/// send.
+@MainActor
+@Observable
+final class KeyLightModel {
+    /// How long the camera has to stay stopped before the light goes dark, so
+    /// a handover between apps doesn't blink. To be tuned on the real light.
+    nonisolated static let gracePeriod: Duration = .seconds(4)
+    /// How often to check the schedule while the light follows it.
+    nonisolated static let scheduleInterval: Duration = .seconds(60)
+
+    private var light: KeyLightAutomation
+    /// The day and evening temperatures, and the location for sun times.
+    private(set) var schedule: SunSchedule
+    /// Which lights listen.
+    private(set) var channel: KeyLightChannel
+
+    @ObservationIgnored private let driver: any KeyLightSending
+    @ObservationIgnored private let store: UserDefaults
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let gracePeriod: Duration
+    @ObservationIgnored private let scheduleInterval: Duration
+    @ObservationIgnored private var grace: Task<Void, Never>?
+    @ObservationIgnored private var ticking: Task<Void, Never>?
+
+    private static let lightKey = "keyLight.state"
+    private static let scheduleKey = "keyLight.schedule"
+    private static let channelKey = "keyLight.channel"
+
+    init(driver: any KeyLightSending, store: UserDefaults = .standard, now: @escaping () -> Date = { .now },
+         gracePeriod: Duration = KeyLightModel.gracePeriod,
+         scheduleInterval: Duration = KeyLightModel.scheduleInterval) {
+        self.driver = driver
+        self.store = store
+        self.now = now
+        self.gracePeriod = gracePeriod
+        self.scheduleInterval = scheduleInterval
+        light = Self.load(Self.lightKey, from: store) ?? KeyLightAutomation()
+        schedule = Self.load(Self.scheduleKey, from: store) ?? SunSchedule()
+        channel = (store.object(forKey: Self.channelKey) as? Int).flatMap(KeyLightChannel.init) ?? .all
+        driver.channel = channel
+        driver.onDongleChange = { [weak self] present in
+            if present { self?.handle(.dongleAppeared) }
+        }
+        followSchedule()
+    }
+
+    // MARK: What the views show
+
+    var isDonglePresent: Bool { driver.isDonglePresent }
+    /// Why the last change didn't reach the dongle; `nil` once one does.
+    var failure: KeyLightFailure? { driver.failure }
+    var isOn: Bool { light.isOn }
+    /// The level while on, 1–100.
+    var brightness: Int { light.brightness }
+    var temperatureMode: KeyLightAutomation.TemperatureMode { light.temperatureMode }
+    /// Whether the camera switches the light on and off.
+    var isAutomationOn: Bool { light.automationOn }
+
+    /// The Kelvin in effect: what was last sent while the light is on, or what
+    /// switching it on would send.
+    var kelvin: Int {
+        switch light.temperatureMode {
+        case .manual(let kelvin): kelvin
+        case .schedule: (light.isOn ? light.lastSentKelvin : nil) ?? scheduledKelvin
+        }
+    }
+
+    private var scheduledKelvin: Int { schedule.kelvin(at: now()) }
+
+    // MARK: What the user does
+
+    func setOn(_ on: Bool) { handle(.setOn(on)) }
+
+    /// The brightness slider moved. Saved when it's let go.
+    func dragBrightness(_ percent: Int) { handle(.setBrightness(percent), isDrag: true) }
+    func commitBrightness(_ percent: Int) { handle(.setBrightness(percent)) }
+
+    /// The temperature slider moved. Saved when it's let go.
+    func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isDrag: true) }
+    func commitTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin)) }
+
+    /// "Auto": follow the time of day again.
+    func useSchedule() { handle(.useSchedule) }
+
+    func setAutomation(_ on: Bool) { handle(.setAutomation(on)) }
+
+    func setDayKelvin(_ kelvin: Int) { schedule.day = KeyLightCommand.steppedKelvin(kelvin); scheduleChanged() }
+    func setEveningKelvin(_ kelvin: Int) { schedule.evening = KeyLightCommand.steppedKelvin(kelvin); scheduleChanged() }
+    /// `nil` goes back to the fixed sunrise and sunset.
+    func setLocation(_ location: SunSchedule.Location?) { schedule.location = location; scheduleChanged() }
+
+    /// A light that's on is sent its settings again on the new channel.
+    func setChannel(_ channel: KeyLightChannel) {
+        guard channel != self.channel else { return }
+        self.channel = channel
+        store.set(channel.rawValue, forKey: Self.channelKey)
+        driver.channel = channel
+        handle(.dongleAppeared)
+    }
+
+    // MARK: What happens around it
+
+    /// The Brio started or stopped streaming, to any app.
+    func cameraChanged(isStreaming: Bool) { handle(isStreaming ? .cameraStarted : .cameraStopped) }
+
+    /// MXBar is quitting or the Mac is going to sleep: a light the camera
+    /// switched on goes dark before this returns.
+    func suspend() { handle(.suspending, isLastChance: true) }
+
+    private func handle(_ event: KeyLightAutomation.Event, isDrag: Bool = false, isLastChance: Bool = false) {
+        let response = light.handle(event, scheduled: scheduledKelvin)
+        switch response.grace {
+        case .start: startGrace()
+        case .cancel: grace?.cancel()
+        case nil: break
+        }
+        if isLastChance {
+            if !response.commands.isEmpty { driver.sendNow(response.commands) }
+        } else if isDrag, response.commands.count == 1 {
+            driver.drag(response.commands[0])
+        } else if !response.commands.isEmpty {
+            // A drag that switches the light on sends two, and in order.
+            driver.send(response.commands)
+        }
+        if !isDrag { save(light, Self.lightKey) }
+        followSchedule()
+    }
+
+    private func scheduleChanged() {
+        save(schedule, Self.scheduleKey)
+        handle(.tick)
+    }
+
+    private func startGrace() {
+        grace?.cancel()
+        grace = Task { [weak self, gracePeriod] in
+            try? await Task.sleep(for: gracePeriod)
+            guard !Task.isCancelled else { return }
+            self?.handle(.graceElapsed)
+        }
+    }
+
+    /// Check the schedule each minute, but only while the light follows it.
+    private func followSchedule() {
+        guard light.isOn, light.temperatureMode == .schedule else {
+            ticking?.cancel()
+            ticking = nil
+            return
+        }
+        guard ticking == nil else { return }
+        ticking = Task { [weak self, scheduleInterval] in
+            while true {
+                try? await Task.sleep(for: scheduleInterval)
+                guard !Task.isCancelled, let self else { return }
+                self.handle(.tick)
+            }
+        }
+    }
+
+    private func save(_ value: some Encodable, _ key: String) {
+        store.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+
+    private static func load<Value: Decodable>(_ key: String, from store: UserDefaults) -> Value? {
+        store.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+}

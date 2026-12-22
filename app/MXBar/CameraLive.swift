@@ -7,7 +7,11 @@ import Observation
 @MainActor
 @Observable
 final class CameraLive {
-    private(set) var isStreaming = false
+    private(set) var isStreaming = false {
+        didSet { if isStreaming != oldValue { onStreamingChanged?(isStreaming) } }
+    }
+    /// Told when streaming starts or stops. The Brio going away is a stop.
+    @ObservationIgnored var onStreamingChanged: ((Bool) -> Void)?
 
     @ObservationIgnored private var device: CMIOObjectID?
     @ObservationIgnored private var listener: CMIOObjectPropertyListenerBlock?
