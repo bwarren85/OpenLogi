@@ -56,7 +56,7 @@ extension SettingsView {
         if !loginItems.isInstalled {
             return "Only the copy of MXBar in Applications opens at login."
         }
-        if let problem = loginItems.problem {
+        if let problem = loginItems.agentProblem ?? loginItems.problem {
             return problem
         }
         return "MXBar opens in the menu bar. Your mouse buttons work from login either way."

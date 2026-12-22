@@ -46,6 +46,7 @@ private struct DeviceView: View {
 /// MXBar's header, and every device as a card with its render, name and state.
 private struct HomeView: View {
     @Environment(AgentModel.self) private var model
+    @Environment(LoginItems.self) private var loginItems
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -54,6 +55,9 @@ private struct HomeView: View {
                 if let recovery = model.connection.recovery {
                     NoticeCard(title: model.connection.summary, message: recovery,
                                systemImage: "exclamationmark.triangle.fill", tint: .yellow)
+                }
+                if let problem = loginItems.agentProblem {
+                    AgentSetupNoticeView(message: problem)
                 }
                 if let notice = model.permissions?.notice {
                     PermissionNoticeView(notice: notice)
