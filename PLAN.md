@@ -221,3 +221,4 @@ Phase 8 (22 Dec 2026):
 - When the dongle is plugged in and MXBar last left the light on, it re-sends the temperature and brightness once. If it last left it dark, it sends nothing.
 - On quit and on sleep, a light the automation switched on goes dark straight away. If that proves unreliable on hardware, it's documented instead.
 - Impeccable is retired. UI work uses `DESIGN.md` and the installed SwiftUI skills.
+- The menu bar icon is AppKit's (`NSStatusItem` and a panel), not `MenuBarExtra`, so a right click can open a menu with Open MXBar, Settings and Quit. The panel's footer became a More button with the same menu.
