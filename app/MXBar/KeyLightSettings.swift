@@ -75,12 +75,11 @@ private struct TemperatureRow: View {
     }
 }
 
-/// As `TemperatureRow`. `Accessory` goes before the value.
-private struct BrightnessRow<Accessory: View>: View {
+/// As `TemperatureRow`.
+private struct BrightnessRow: View {
     let title: String
     let percent: Int
     let set: (Int) -> Void
-    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         SliderRow(
@@ -90,14 +89,7 @@ private struct BrightnessRow<Accessory: View>: View {
             isWorking: false,
             format: { "\(Int($0))%" },
             adjust: { set(Int($0)) },
-            commit: { set(Int($0)) },
-            beforeValue: { accessory })
-    }
-}
-
-extension BrightnessRow where Accessory == EmptyView {
-    init(title: String, percent: Int, set: @escaping (Int) -> Void) {
-        self.init(title: title, percent: percent, set: set) { EmptyView() }
+            commit: { set(Int($0)) })
     }
 }
 
@@ -142,28 +134,39 @@ private struct LuxPointRow: View {
     let point: WritableKeyPath<LuxCurve, LuxCurve.Point>
 
     var body: some View {
-        BrightnessRow(title: title, percent: light.roomSensor.curve[keyPath: point].brightness,
-                      set: { percent in change { $0.brightness = percent } }) {
-            HStack(spacing: 4) {
-                EntryField(title: "\(title), lux", saved: { lux }, save: { text in
-                    guard let lux = RoomSensor.lux(in: text), lux > 0 else { return }
-                    change { $0.lux = lux }
-                })
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .frame(width: 64)
-                Text("lux")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-        }
+        SliderRow(
+            title: title,
+            value: Double(light.roomSensor.curve[keyPath: point].brightness),
+            range: KeyLightAutomation.brightnessRange.asDoubles,
+            isWorking: false,
+            format: { "\(Int($0))%" },
+            adjust: setBrightness,
+            commit: setBrightness,
+            beforeValue: {
+                HStack(spacing: 4) {
+                    EntryField(title: "\(title), lux", saved: { lux }, save: setLux)
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .frame(width: 64)
+                    Text("lux")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+            })
     }
 
     private var lux: String {
         light.roomSensor.curve[keyPath: point].lux
             .formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
+    }
+
+    private func setBrightness(_ percent: Double) { change { $0.brightness = Int(percent) } }
+
+    private func setLux(_ text: String) {
+        guard let lux = RoomSensor.lux(in: text), lux > 0 else { return }
+        change { $0.lux = lux }
     }
 
     private func change(_ edit: (inout LuxCurve.Point) -> Void) {

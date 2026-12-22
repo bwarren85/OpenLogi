@@ -31,12 +31,10 @@ enum RoomSensorFailure: Error, Equatable {
 /// Runs the shortcut with macOS's `shortcuts` command, off the main thread and
 /// one at a time.
 struct ShortcutSensor: RoomSensorReading {
-    /// How long a run may take before it's ended.
-    static let timeLimit: DispatchTimeInterval = .seconds(10)
-
     /// What to run, with "run" and the shortcut's name; tests use other tools.
     var command = URL(filePath: "/usr/bin/shortcuts")
-    var timeLimit = ShortcutSensor.timeLimit
+    /// How long a run may take before it's ended.
+    var timeLimit: DispatchTimeInterval = .seconds(10)
 
     private static let queue = DispatchQueue(label: "mxbar.roomsensor", qos: .utility)
 
