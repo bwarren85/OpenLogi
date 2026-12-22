@@ -7,6 +7,8 @@ import Observation
 final class AgentModel {
     private(set) var connection: ConnectionState = .connecting
     private(set) var mice = AgentModel.noMice
+    /// What the agent may do; `nil` until it says, and while disconnected.
+    private(set) var permissions: AgentPermissions?
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
     /// The device page the main window shows, or `nil` for the home page.
@@ -102,8 +104,15 @@ final class AgentModel {
     fileprivate func apply(_ state: ConnectionState) {
         connection = state
         // What the agent last reported says nothing once it's gone; the next
-        // connection's first snapshot repopulates the mice.
-        if state != .connected { apply(Self.noMice) }
+        // connection's first snapshot repopulates the mice. The bridge doesn't
+        // clear the permissions itself.
+        if state != .connected {
+            permissions = nil
+            apply(Self.noMice)
+        }
+    }
+    fileprivate func apply(_ permissions: AgentPermissions) {
+        self.permissions = permissions
     }
     fileprivate func apply(_ mice: Mice) {
         self.mice = mice
@@ -123,6 +132,9 @@ final class AgentModel {
     }
 
     fileprivate func cameraReapplied() { camera?.refresh() }
+
+    /// Have the agent show macOS's Accessibility prompt again.
+    func askForAccessibility() { bridge?.requestAccessibilityPrompt() }
 }
 
 extension AgentModel {
@@ -168,7 +180,9 @@ private final class BridgeEvents: BridgeListener {
         onMain { $0.cameraReapplied() }
     }
 
-    func onPermissions(permissions: AgentPermissions) {}
+    func onPermissions(permissions: AgentPermissions) {
+        onMain { $0.apply(permissions) }
+    }
 
     private func onMain(_ update: @escaping @MainActor (AgentModel) -> Void) {
         let model = model
