@@ -116,11 +116,11 @@ Defect: `report_mice` (`crates/mxbar-bridge/src/lib.rs:230`) reads only `snapsho
 - Produces: `BridgeListener::on_permissions(&self, permissions: AgentPermissions)`, added as the trait's last method. Sent on the first snapshot of each connection and whenever the value changes.
 - Produces: `Bridge::request_accessibility_prompt(&self)`: when connected, spawns `client.request_accessibility_prompt(context::current())` on the runtime and ignores the result; does nothing when disconnected.
 
-- [ ] **Step 1: failing tests** in `health.rs`: `a_blocked_device_needs_the_grant_first` asserts `permissions(false, true, true).device_blocked == false` and `permissions(true, true, true).device_blocked == true`; `grants_pass_through` asserts the two booleans are copied.
-- [ ] **Step 2:** `cargo test -p mxbar-bridge health` fails.
-- [ ] **Step 3: implement** `health.rs`. In `report_mice`, build it from `observation.snapshot.status` (`input_monitoring_granted`, `accessibility_granted`, `hid_open_failures`) and send `on_permissions` on change, the same way `last` gates `on_mice`.
-- [ ] **Step 4:** tests pass, `cargo check -p mxbar-bridge`.
-- [ ] **Step 5: commit** `feat(bridge): report the agent's permissions`.
+- [x] **Step 1: failing tests** in `health.rs`: `a_blocked_device_needs_the_grant_first` asserts `permissions(false, true, true).device_blocked == false` and `permissions(true, true, true).device_blocked == true`; `grants_pass_through` asserts the two booleans are copied.
+- [x] **Step 2:** `cargo test -p mxbar-bridge health` fails.
+- [x] **Step 3: implement** `health.rs`. In `report_mice`, build it from `observation.snapshot.status` (`input_monitoring_granted`, `accessibility_granted`, `hid_open_failures`) and send `on_permissions` on change, the same way `last` gates `on_mice`.
+- [x] **Step 4:** tests pass, `cargo check -p mxbar-bridge`.
+- [x] **Step 5: commit** `feat(bridge): report the agent's permissions`.
 
 ### Task 4: MXBar shows a missing permission
 
