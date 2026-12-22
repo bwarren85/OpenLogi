@@ -465,8 +465,8 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `feat(app): frame the camera without a mouse`.
 
 **b. Floating preview controls for VoiceOver.** Mirror and Grid exist only while hovering (`FloatingPreview.swift:204`).
-- [ ] On the floating content's `LivePreview`, add `.accessibilityAction(named: "Mirror")` and `.accessibilityAction(named: "Grid")` that toggle the same values as the buttons.
-- [ ] Commit `fix(app): reach the floating preview's controls from VoiceOver`.
+- [x] On the floating content's `LivePreview`, add `.accessibilityAction(named: "Mirror")` and `.accessibilityAction(named: "Grid")` that toggle the same values as the buttons.
+- [x] Commit `fix(app): reach the floating preview's controls from VoiceOver`.
 
 **c. A shortcut another app already owns.** `setShortcut` ignores `hotKey.register`'s result (`FloatingPreview.swift:71`).
 - [ ] Add `private(set) var shortcutProblem: String?` to `FloatingPreview`, set in `setShortcut` and `resumeShortcut` when `register` returns false to `Another app already uses \(combo.label). Choose a different shortcut.`, and cleared otherwise.
