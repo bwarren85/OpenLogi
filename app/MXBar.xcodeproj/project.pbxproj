@@ -474,11 +474,11 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				EXECUTABLE_NAME = "openlogi-agent";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "MXBar Agent";
+				INFOPLIST_KEY_CFBundleDisplayName = "MXBar Agent Debug";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar.agent;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar.debug.agent;
 				PRODUCT_NAME = "MXBar Agent";
 				SKIP_INSTALL = YES;
 			};

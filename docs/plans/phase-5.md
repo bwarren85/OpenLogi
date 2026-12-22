@@ -74,7 +74,11 @@ To keep it fixed, MXBar Agent must never draw its own icon. The bridge turns `sh
 
 A Debug build with the installed app's bundle ID was opened for testing at 10:20:14. MenuBarAgent logged `Started to track application .bundle(com.bwarren85.mxbar)`. At 10:20:20 the list changed as Tuck accessed it, with no click on Tuck logged, and the Debug build's icon went. Every launch of any copy after that logged `isAllowed: false`, including the installed app when `scripts/install.sh` restarted it, so the reinstall looked like the cause. The icon came back at 11:36:29, after the list had changed again and MXBar was reopened.
 
-Debug builds now have their own bundle ID, `com.bwarren85.mxbar.debug`, so they get their own entry. Opening one twice left the installed app's icon in place and the list unchanged. Never run a second copy with the installed app's ID; that includes Release builds in `target/`.
+Test builds also shared the agent's ID, `com.bwarren85.mxbar.agent`. The agent restarts when its own file changes (upstream's `binary_watch`). After a Debug rebuild at 11:37 it restarted from `target/`, so the login service had most likely been running the test build's agent, not the installed one. It had also restarted at 10:20:10, 4 seconds before the fault above. From 11:53 Tuck could no longer hide MXBar's icon.
+
+Debug builds now use `com.bwarren85.mxbar.debug` and `com.bwarren85.mxbar.debug.agent`, and `scripts/install.sh` deletes the Release build once it's installed. All other copies were deleted. Never keep a second copy with the installed app's IDs. To check which agent is running: `lsof -a -p $(pgrep -x openlogi-agent) -d txt | grep openlogi-agent`.
+
+Not confirmed: that macOS's entry for MXBar pointed at a test copy. Reading it needs Full Disk Access.
 
 Not known: why Tuck switched MXBar off, and why opening Tuck didn't show it again. If it happens with no test copy involved, start there. To see macOS's decisions:
 
