@@ -56,8 +56,8 @@ private struct TemperatureRow: View {
         SliderRow(
             title: title,
             value: Double(kelvin),
-            range: 2900...7000,
-            step: 100,
+            range: KeyLightCommand.temperatureRange.asDoubles,
+            step: Double(KeyLightCommand.temperatureStep),
             isWorking: false,
             format: { "\(Int($0)) K" },
             adjust: { set(Int($0)) },

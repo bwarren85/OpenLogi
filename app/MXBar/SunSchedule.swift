@@ -32,12 +32,16 @@ struct SunSchedule: Equatable, Codable, Sendable {
     /// The sun on `date`'s calendar day, whatever the time, for showing.
     func sun(onDayOf date: Date, calendar: Calendar = .current) -> Sun {
         let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
-        return location?.sun(near: noon) ?? Self.fixedSun(on: date, calendar: calendar)
+        return sun(near: noon, calendar: calendar)
+    }
+
+    private func sun(near date: Date, calendar: Calendar) -> Sun {
+        location?.sun(near: date) ?? Self.fixedSun(on: date, calendar: calendar)
     }
 
     /// How far from the evening value (0) to the day value (1).
     private func daylight(at date: Date, calendar: Calendar) -> Double {
-        switch location?.sun(near: date) ?? Self.fixedSun(on: date, calendar: calendar) {
+        switch sun(near: date, calendar: calendar) {
         case .staysUp: 1
         case .staysDown: 0
         case .rises(let sunrise, let sunset):

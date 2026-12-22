@@ -27,6 +27,15 @@ final class KeyLightModel {
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored private var ticking: Task<Void, Never>?
 
+    /// How a change's commands go to the driver.
+    private enum Delivery {
+        case ordered
+        /// At a rate the light can take, for a slider on the move.
+        case throttled
+        /// Before returning, for quitting and sleep.
+        case atOnce
+    }
+
     private static let lightKey = "keyLight.state"
     private static let scheduleKey = "keyLight.schedule"
     private static let channelKey = "keyLight.channel"
@@ -77,27 +86,38 @@ final class KeyLightModel {
     func setOn(_ on: Bool) { handle(.setOn(on)) }
 
     /// The brightness slider moved. Saved when it's let go.
-    func dragBrightness(_ percent: Int) { handle(.setBrightness(percent), isThrottled: true, saves: false) }
+    func dragBrightness(_ percent: Int) { handle(.setBrightness(percent), delivery: .throttled, saves: false) }
     func commitBrightness(_ percent: Int) { handle(.setBrightness(percent)) }
     /// A key or VoiceOver moved the slider. There's no letting go, so each
     /// step is saved; a held key repeats faster than the light can take.
-    func adjustBrightness(_ percent: Int) { handle(.setBrightness(percent), isThrottled: true) }
+    func adjustBrightness(_ percent: Int) { handle(.setBrightness(percent), delivery: .throttled) }
 
     /// The temperature slider moved. Saved when it's let go.
-    func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isThrottled: true, saves: false) }
+    func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), delivery: .throttled, saves: false) }
     func commitTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin)) }
     /// As `adjustBrightness`.
-    func adjustTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isThrottled: true) }
+    func adjustTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), delivery: .throttled) }
 
     /// "Auto": follow the time of day again.
     func useSchedule() { handle(.useSchedule) }
 
     func setAutomation(_ on: Bool) { handle(.setAutomation(on)) }
 
-    func setDayKelvin(_ kelvin: Int) { schedule.day = KeyLightCommand.steppedKelvin(kelvin); scheduleChanged() }
-    func setEveningKelvin(_ kelvin: Int) { schedule.evening = KeyLightCommand.steppedKelvin(kelvin); scheduleChanged() }
+    func setDayKelvin(_ kelvin: Int) {
+        schedule.day = KeyLightCommand.steppedKelvin(kelvin)
+        scheduleChanged()
+    }
+
+    func setEveningKelvin(_ kelvin: Int) {
+        schedule.evening = KeyLightCommand.steppedKelvin(kelvin)
+        scheduleChanged()
+    }
+
     /// `nil` goes back to the fixed sunrise and sunset.
-    func setLocation(_ location: SunSchedule.Location?) { schedule.location = location; scheduleChanged() }
+    func setLocation(_ location: SunSchedule.Location?) {
+        schedule.location = location
+        scheduleChanged()
+    }
 
     /// A light that's on is sent its settings again on the new channel.
     func setChannel(_ channel: KeyLightChannel) {
@@ -115,26 +135,28 @@ final class KeyLightModel {
 
     /// MXBar is quitting or the Mac is going to sleep: a light the camera
     /// switched on goes dark before this returns.
-    func suspend() { handle(.suspending, isLastChance: true) }
+    func suspend() { handle(.suspending, delivery: .atOnce) }
 
-    private func handle(_ event: KeyLightAutomation.Event, isThrottled: Bool = false, saves: Bool = true,
-                        isLastChance: Bool = false) {
+    private func handle(_ event: KeyLightAutomation.Event, delivery: Delivery = .ordered, saves: Bool = true) {
         let response = light.handle(event, scheduled: scheduledKelvin)
         switch response.grace {
         case .start: startGrace()
         case .cancel: grace?.cancel()
         case nil: break
         }
-        if isLastChance {
-            if !response.commands.isEmpty { driver.sendNow(response.commands) }
-        } else if isThrottled, response.commands.count == 1 {
-            driver.drag(response.commands[0])
-        } else if !response.commands.isEmpty {
-            // A slider that switches the light on sends two, and in order.
-            driver.send(response.commands)
-        }
+        send(response.commands, delivery)
         if saves { save(light, Self.lightKey) }
         followSchedule()
+    }
+
+    private func send(_ commands: [KeyLightCommand], _ delivery: Delivery) {
+        guard let first = commands.first else { return }
+        switch delivery {
+        case .throttled where commands.count == 1: driver.drag(first)
+        // A slider that switches the light on sends two, and in order.
+        case .ordered, .throttled: driver.send(commands)
+        case .atOnce: driver.sendNow(commands)
+        }
     }
 
     private func scheduleChanged() {

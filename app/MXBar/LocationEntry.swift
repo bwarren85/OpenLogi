@@ -15,17 +15,6 @@ struct LocationEntry: Equatable {
         case location(SunSchedule.Location)
     }
 
-    init(latitude: String = "", longitude: String = "") {
-        self.latitude = latitude
-        self.longitude = longitude
-    }
-
-    init(_ location: SunSchedule.Location?) {
-        guard let location else { return }
-        latitude = "\(location.latitude)"
-        longitude = "\(location.longitude)"
-    }
-
     var reading: Reading {
         let latitude = latitude.trimmingCharacters(in: .whitespaces)
         let longitude = longitude.trimmingCharacters(in: .whitespaces)
@@ -42,5 +31,15 @@ struct LocationEntry: Equatable {
         // `Double` would also take "nan", "1e2" and "0x10".
         guard plain.allSatisfy({ "+-.0123456789".contains($0) }) else { return nil }
         return Double(plain)
+    }
+}
+
+extension LocationEntry {
+    /// A saved location, to edit; empty when there's none.
+    init(_ location: SunSchedule.Location?) {
+        self.init()
+        guard let location else { return }
+        latitude = "\(location.latitude)"
+        longitude = "\(location.longitude)"
     }
 }

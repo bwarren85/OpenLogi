@@ -46,7 +46,7 @@ private struct KeyLightSliders: View {
             SliderRow(
                 title: "Brightness",
                 value: Double(light.brightness),
-                range: 1...100,
+                range: KeyLightAutomation.brightnessRange.asDoubles,
                 isWorking: false,
                 format: { "\(Int($0))%" },
                 drag: { light.dragBrightness(Int($0)) },
@@ -55,8 +55,8 @@ private struct KeyLightSliders: View {
             SliderRow(
                 title: "Temperature",
                 value: Double(light.kelvin),
-                range: 2900...7000,
-                step: 100,
+                range: KeyLightCommand.temperatureRange.asDoubles,
+                step: Double(KeyLightCommand.temperatureStep),
                 isWorking: false,
                 format: { followsTheDay ? "Auto · \(Int($0)) K" : "\(Int($0)) K" },
                 drag: { light.dragTemperature(Int($0)) },
@@ -95,4 +95,9 @@ private struct KeyLightProblem: View {
         .font(.callout)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension ClosedRange<Int> {
+    /// For a slider, which works in `Double`.
+    var asDoubles: ClosedRange<Double> { Double(lowerBound)...Double(upperBound) }
 }
