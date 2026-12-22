@@ -243,9 +243,11 @@ final class StatusItem: NSObject {
     }
 
     private func clickedElsewhere() {
-        // A click on the icon closes the panel when it ends. Closing it here
-        // as well would leave that click to open it again.
-        if let icon = item?.button?.window?.frame, icon.contains(NSEvent.mouseLocation) { return }
+        // With a session, macOS says nothing of a click on the icon while the
+        // panel is open, so this is the only word of it. Without one, the
+        // button's action closes the panel when the click ends, and closing
+        // it here as well would leave that click to open it again.
+        if !hasSession, let icon = item?.button?.window?.frame, icon.contains(NSEvent.mouseLocation) { return }
         close(animated: true)
     }
 
