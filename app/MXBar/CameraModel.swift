@@ -69,7 +69,7 @@ final class CameraModel {
     /// Put zoom, pan and tilt back to the camera's defaults and save them.
     func resetFraming() {
         for control in [Control.zoom, .pan, .tilt] {
-            guard let info = panel?.controls.first(where: { $0.control == control && $0.max > $0.min }) else { continue }
+            guard let info = panel?.adjustable(control) else { continue }
             commit(control, info.default)
         }
     }
