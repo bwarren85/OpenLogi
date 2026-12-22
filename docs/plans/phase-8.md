@@ -178,6 +178,8 @@ Decisions:
 
 New files: `RoomSensor.swift` (pure: the settings, the curve, reading the output) and `ShortcutSensor.swift` (the `RoomSensorReading` protocol and the shortcut runner). The rest extends `SunSchedule`, `KeyLightAutomation`, `KeyLightModel` and the light's panel and Settings views.
 
+Built on 22 Dec 2026: 187 tests pass and the Debug build succeeds. The panel and Settings were rendered with stand-in data. The Settings window is now a fixed 680 pt tall and scrolls. The shortcut has not been run from MXBar.
+
 To check on the Mac:
 - the shortcut run from inside MXBar, and any permission macOS asks for the first time;
 - Auto through a day of calls, noting the time, the lux and the brightness wanted, to set the 500 lux point and the day brightness.
