@@ -236,12 +236,12 @@ Defect: the defaults are written only inside `bindings_panel` (`crates/mxbar-bri
   ```
   `targets` pairs each present mouse with its config key.
 
-- [ ] **Step 1: failing tests** in `bindings/tests.rs`: `a_new_mouse_gets_mxbars_defaults` (a default `Config`, the MX Master 4 with a key: returns true, and the haptic panel's stored action is Mission Control, not `ShowActionsRing`); `defaults_are_written_once` (a second call returns false); `stored_bindings_are_kept` (set one control first, call, assert it's unchanged).
-- [ ] **Step 2:** `cargo test -p mxbar-bridge defaults` fails.
-- [ ] **Step 3: implement** `fill_missing_defaults` from the two existing helpers.
-- [ ] **Step 4: call it from `report_mice`.** Pass `observe_agent` and `report_mice` the whole `config::Saver` instead of only its `link`. Keep the last set of `(MouseId, key)` pairs in a local; when it changes, run on `tokio::task::spawn_blocking`: read the config, and only if something is missing, `saver.edit(|config| { fill_missing_defaults(config, &targets); })`. Use `edit`, never `edit_and_wait`, here: `edit_and_wait` blocks on the runtime this code is already on. Errors are ignored, as with the menu bar setting; `bindings_panel` still fills defaults as a fallback.
-- [ ] **Step 5:** tests pass; `cargo clippy -p mxbar-bridge --all-targets -- -D warnings`.
-- [ ] **Step 6: commit** `fix(bridge): write a mouse's default buttons when it appears`.
+- [x] **Step 1: failing tests** in `bindings/tests.rs`: `a_new_mouse_gets_mxbars_defaults` (a default `Config`, the MX Master 4 with a key: returns true, and the haptic panel's stored action is Mission Control, not `ShowActionsRing`); `defaults_are_written_once` (a second call returns false); `stored_bindings_are_kept` (set one control first, call, assert it's unchanged).
+- [x] **Step 2:** `cargo test -p mxbar-bridge defaults` fails.
+- [x] **Step 3: implement** `fill_missing_defaults` from the two existing helpers.
+- [x] **Step 4: call it from `report_mice`.** Pass `observe_agent` and `report_mice` the whole `config::Saver` instead of only its `link`. Keep the last set of `(MouseId, key)` pairs in a local; when it changes, run on `tokio::task::spawn_blocking`: read the config, and only if something is missing, `saver.edit(|config| { fill_missing_defaults(config, &targets); })`. Use `edit`, never `edit_and_wait`, here: `edit_and_wait` blocks on the runtime this code is already on. Errors are ignored, as with the menu bar setting; `bindings_panel` still fills defaults as a fallback.
+- [x] **Step 5:** tests pass; `cargo clippy -p mxbar-bridge --all-targets -- -D warnings`.
+- [x] **Step 6: commit** `fix(bridge): write a mouse's default buttons when it appears`.
 
 ### Task 8: retry the button map's first read
 

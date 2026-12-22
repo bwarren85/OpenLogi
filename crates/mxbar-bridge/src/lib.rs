@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use openlogi_camera::Camera;
+use openlogi_core::config::Config;
 use openlogi_core::device::DeviceInventory;
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use openlogi_ipc::{AgentClient, ClientKind};
@@ -153,7 +154,7 @@ impl Bridge {
         self.stop();
         let agent = self.runtime.spawn(observe_agent(
             listener.clone(),
-            self.saver.link.clone(),
+            self.saver.clone(),
             Arc::clone(&self.inventory),
         ));
         let camera = self
@@ -218,7 +219,7 @@ fn reconnect_backoff() -> ExponentialBackoff {
 /// Connect, observe until the connection drops, and repeat, forever.
 async fn observe_agent(
     listener: Arc<dyn BridgeListener>,
-    link: config::AgentLink,
+    saver: config::Saver,
     inventory: Arc<Mutex<Vec<DeviceInventory>>>,
 ) {
     let mut backoff = reconnect_backoff();
@@ -228,12 +229,12 @@ async fn observe_agent(
             Ok(client) => {
                 backoff = reconnect_backoff();
                 listener.on_connection(ConnectionState::Connected);
-                link.connected(client.clone());
+                saver.link.connected(client.clone());
                 // Best effort: if the config can't be written the agent's
                 // item just stays as it was.
                 let _ = config::keep_agent_out_of_menu_bar(&client).await;
-                report_mice(client, listener.as_ref(), &inventory).await;
-                link.disconnected();
+                report_mice(client, listener.as_ref(), &inventory, &saver).await;
+                saver.link.disconnected();
                 lock(&inventory).clear();
             }
             Err(error) => listener.on_connection(connection_state(&error)),
@@ -244,15 +245,19 @@ async fn observe_agent(
 }
 
 /// Report the mice and the agent's permissions whenever they change, until the
-/// connection drops.
+/// connection drops. A mouse that appears gets MXBar's button defaults.
 async fn report_mice(
     client: AgentClient,
     listener: &dyn BridgeListener,
     inventory: &Mutex<Vec<DeviceInventory>>,
+    saver: &config::Saver,
 ) {
     let mut observer = Observer::state(client);
     let mut last: Option<Mice> = None;
     let mut last_permissions: Option<AgentPermissions> = None;
+    // The mice ready for defaults and their keys, as found without reading the
+    // config.
+    let mut appeared = Vec::new();
     // `next` errs once the connection is gone.
     while let Ok(answer) = observer.next().await {
         let Some(observation) = answer else { continue };
@@ -274,6 +279,47 @@ async fn report_mice(
             listener.on_mice(mice.clone());
             last = Some(mice);
         }
+        // Only a change here is worth reading the config for.
+        let ready = defaultable_mice(&observation.snapshot.inventory, &Config::default());
+        if appeared != ready {
+            appeared = ready;
+            let inventory = observation.snapshot.inventory;
+            let saver = saver.clone();
+            // Reading and saving the config block.
+            let _ = tokio::task::spawn_blocking(move || write_missing_defaults(&inventory, &saver))
+                .await;
+        }
+    }
+}
+
+/// Each awake, identified mouse with the key `config` saves its settings
+/// under. An asleep or not yet identified one is left out: it may resolve to
+/// its receiver slot's key, and settings stored there win over the mouse's own
+/// for as long as its own key holds none.
+fn defaultable_mice(inventory: &[DeviceInventory], config: &Config) -> Vec<(MouseId, String)> {
+    [MouseId::Master, MouseId::Anywhere]
+        .into_iter()
+        .filter_map(|mouse| {
+            let target = pointer::target(inventory, mouse, config)?;
+            let ready = target.online && target.identified;
+            Some((mouse, target.key.filter(|_| ready)?))
+        })
+        .collect()
+}
+
+/// Save MXBar's button defaults for any ready mouse lacking them, so its
+/// buttons don't run upstream's until its page is first opened. Errors are
+/// ignored: opening that page writes them too.
+fn write_missing_defaults(inventory: &[DeviceInventory], saver: &config::Saver) {
+    let Ok(mut config) = config::read() else {
+        return;
+    };
+    // The saved config decides the keys, through its record of each route.
+    let targets = defaultable_mice(inventory, &config);
+    if bindings::fill_missing_defaults(&mut config, &targets) {
+        let _ = saver.edit(|config| {
+            bindings::fill_missing_defaults(config, &targets);
+        });
     }
 }
 
@@ -327,7 +373,84 @@ async fn watch_brio(listener: Arc<dyn BridgeListener>, slot: Arc<Mutex<Option<Ca
 mod tests {
     use std::io;
 
+    use openlogi_core::device::{
+        DeviceKind, DeviceModelInfo, DeviceTransports, PairedDevice, ReceiverInfo,
+    };
+
     use super::*;
+
+    /// An MX Master 4 on a Bolt receiver.
+    fn master(online: bool, model_info: Option<DeviceModelInfo>) -> [DeviceInventory; 1] {
+        [DeviceInventory {
+            receiver: ReceiverInfo {
+                name: String::new(),
+                vendor_id: 0x046d,
+                product_id: 0xc548,
+                unique_id: Some("AABB".into()),
+            },
+            paired: vec![PairedDevice {
+                slot: 2,
+                codename: Some("MX Master 4".into()),
+                wpid: Some(0xb042),
+                kind: DeviceKind::Mouse,
+                online,
+                battery: None,
+                model_info,
+                capabilities: None,
+                settings_revision: 0,
+                hidpp10: false,
+            }],
+        }]
+    }
+
+    fn model(serial: Option<&str>, unit_id: [u8; 4]) -> DeviceModelInfo {
+        DeviceModelInfo {
+            entity_count: 1,
+            serial_number: serial.map(str::to_owned),
+            unit_id,
+            transports: DeviceTransports::default(),
+            model_ids: [0xb042, 0, 0],
+            extended_model_id: 0,
+        }
+    }
+
+    fn defaultable(inventory: &[DeviceInventory]) -> Vec<(MouseId, String)> {
+        defaultable_mice(inventory, &Config::default())
+    }
+
+    #[test]
+    fn an_awake_identified_mouse_gets_defaults_under_its_own_key() {
+        assert_eq!(
+            defaultable(&master(true, Some(model(None, [1, 2, 3, 4])))),
+            [(MouseId::Master, "unit:01020304".to_owned())]
+        );
+        assert_eq!(
+            defaultable(&master(true, Some(model(Some("ABC123"), [0; 4])))),
+            [(MouseId::Master, "serial:abc123".to_owned())]
+        );
+    }
+
+    #[test]
+    fn an_asleep_mouse_waits_for_defaults() {
+        assert!(defaultable(&master(false, Some(model(None, [1, 2, 3, 4])))).is_empty());
+    }
+
+    #[test]
+    fn an_unidentified_mouse_waits_for_defaults() {
+        assert!(defaultable(&master(true, None)).is_empty());
+        assert!(defaultable(&master(true, Some(model(None, [0; 4])))).is_empty());
+        assert!(defaultable(&master(true, Some(model(Some(""), [0; 4])))).is_empty());
+    }
+
+    #[test]
+    fn waking_or_identifying_a_mouse_changes_who_is_ready() {
+        let ready = defaultable(&master(true, Some(model(None, [1, 2, 3, 4]))));
+        assert_ne!(
+            defaultable(&master(false, Some(model(None, [1, 2, 3, 4])))),
+            ready
+        );
+        assert_ne!(defaultable(&master(true, None)), ready);
+    }
 
     #[test]
     fn an_unreachable_socket_means_the_agent_is_not_running() {

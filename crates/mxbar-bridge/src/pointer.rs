@@ -165,6 +165,9 @@ pub(crate) struct Target {
     pub(crate) key: Option<String>,
     pub(crate) capabilities: Capabilities,
     pub(crate) online: bool,
+    /// The mouse's own serial or unit id has been read, so it has a key of its
+    /// own rather than only its route's.
+    pub(crate) identified: bool,
 }
 
 /// Find `mouse` and resolve its route and config key, the way the agent and
@@ -193,6 +196,7 @@ pub(crate) fn target(
         key,
         capabilities,
         online: device.online,
+        identified: identity.config_key().is_some(),
     })
 }
 
