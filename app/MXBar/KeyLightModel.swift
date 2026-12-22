@@ -13,11 +13,12 @@ final class KeyLightModel {
     /// The same for a light the camera lit before MXBar last stopped. Longer,
     /// because finding the camera at launch takes a few seconds.
     nonisolated static let launchGracePeriod: Duration = .seconds(15)
-    /// How often to check the schedule while the light follows it.
+    /// How often to check what Auto gives while the light follows it.
     nonisolated static let scheduleInterval: Duration = .seconds(60)
 
     private var light: KeyLightAutomation
-    /// The day and evening temperatures, and the location for sun times.
+    /// The temperature and brightness by day and by night, and the location for
+    /// sun times.
     private(set) var schedule: SunSchedule
     /// Which lights listen.
     private(set) var channel: KeyLightChannel
@@ -71,8 +72,16 @@ final class KeyLightModel {
     /// Why the last change didn't reach the dongle; `nil` once one does.
     var failure: KeyLightFailure? { driver.failure }
     var isOn: Bool { light.isOn }
-    /// The level while on, 1–100.
-    var brightness: Int { light.brightness }
+    /// The level in effect, 1–100: what was last sent while the light is on,
+    /// or what switching it on would send.
+    var brightness: Int {
+        light.brightnessMode == .auto && !light.isOn ? auto.brightness : light.brightness
+    }
+    var brightnessMode: KeyLightAutomation.BrightnessMode { light.brightnessMode }
+    /// Where Auto's brightness comes from right now.
+    var brightnessSource: KeyLightAutomation.Auto.Source { auto.brightnessSource }
+    /// Whether brightness has an Auto at all.
+    var adjustsBrightness: Bool { light.adjustsBrightness }
     var temperatureMode: KeyLightAutomation.TemperatureMode { light.temperatureMode }
     /// Whether the camera switches the light on and off.
     var isAutomationOn: Bool { light.automationOn }
@@ -82,11 +91,14 @@ final class KeyLightModel {
     var kelvin: Int {
         switch light.temperatureMode {
         case .manual(let kelvin): kelvin
-        case .schedule: (light.isOn ? light.lastSentKelvin : nil) ?? scheduledKelvin
+        case .schedule: (light.isOn ? light.lastSentKelvin : nil) ?? auto.kelvin
         }
     }
 
-    private var scheduledKelvin: Int { schedule.kelvin(at: now()) }
+    private var auto: KeyLightAutomation.Auto {
+        KeyLightAutomation.Auto(kelvin: schedule.kelvin(at: now()),
+                                brightness: schedule.brightness(at: now()), brightnessSource: .timeOfDay)
+    }
 
     // MARK: What the user does
 
@@ -98,6 +110,11 @@ final class KeyLightModel {
     /// A key or VoiceOver moved the slider. There's no letting go, so each
     /// step is saved; a held key repeats faster than the light can take.
     func adjustBrightness(_ percent: Int) { handle(.setBrightness(percent), delivery: .throttled) }
+
+    /// "Auto": set the brightness automatically again.
+    func useAutoBrightness() { handle(.useAutoBrightness) }
+    /// Off, brightness is one remembered level.
+    func setAdjustsBrightness(_ on: Bool) { handle(.setAdjustsBrightness(on)) }
 
     /// The temperature slider moved. Saved when it's let go.
     func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), delivery: .throttled, saves: false) }
@@ -117,6 +134,16 @@ final class KeyLightModel {
 
     func setEveningKelvin(_ kelvin: Int) {
         schedule.evening = KeyLightCommand.steppedKelvin(kelvin)
+        scheduleChanged()
+    }
+
+    func setDayBrightness(_ percent: Int) {
+        schedule.dayBrightness = percent.clamped(to: KeyLightAutomation.brightnessRange)
+        scheduleChanged()
+    }
+
+    func setNightBrightness(_ percent: Int) {
+        schedule.nightBrightness = percent.clamped(to: KeyLightAutomation.brightnessRange)
         scheduleChanged()
     }
 
@@ -145,7 +172,7 @@ final class KeyLightModel {
     func suspend() { handle(.suspending, delivery: .atOnce) }
 
     private func handle(_ event: KeyLightAutomation.Event, delivery: Delivery = .ordered, saves: Bool = true) {
-        let response = light.handle(event, scheduled: scheduledKelvin)
+        let response = light.handle(event, auto: auto)
         switch response.grace {
         case .start: startGrace(gracePeriod)
         case .startAtLaunch: startGrace(launchGracePeriod)
@@ -154,7 +181,7 @@ final class KeyLightModel {
         }
         send(response.commands, delivery)
         if saves { save(light, Self.lightKey) }
-        followSchedule()
+        followAuto()
     }
 
     private func send(_ commands: [KeyLightCommand], _ delivery: Delivery) {
@@ -169,7 +196,7 @@ final class KeyLightModel {
 
     private func scheduleChanged() {
         save(schedule, Self.scheduleKey)
-        handle(.tick)
+        handle(.autoChanged)
     }
 
     private func startGrace(_ period: Duration) {
@@ -181,9 +208,9 @@ final class KeyLightModel {
         }
     }
 
-    /// Check the schedule each minute, but only while the light follows it.
-    private func followSchedule() {
-        guard light.isOn, light.temperatureMode == .schedule else {
+    /// Check what Auto gives each minute, but only while the light follows it.
+    private func followAuto() {
+        guard light.isOn, light.temperatureMode == .schedule || light.brightnessMode == .auto else {
             ticking?.cancel()
             ticking = nil
             return

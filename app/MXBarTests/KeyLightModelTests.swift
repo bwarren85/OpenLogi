@@ -52,7 +52,7 @@ final class KeyLightModelTests {
         model.cameraChanged(isStreaming: false)
         #expect(model.isOn)
         try await wait { !model.isOn }
-        #expect(driver.sent == [.ordered([.temperature(5600), .brightness(50)]), .ordered([.brightness(0)])])
+        #expect(driver.sent == [.ordered([.temperature(5600), .brightness(80)]), .ordered([.brightness(0)])])
     }
 
     @Test func aHandoverStopsTheGraceTimer() async throws {
@@ -88,12 +88,42 @@ final class KeyLightModelTests {
 
     @Test func theTemperatureFollowsTheClockWhileTheLightIsOn() async throws {
         let model = model(interval: .milliseconds(10))
-        model.setOn(true)
+        model.commitBrightness(50)
         #expect(model.kelvin == 5600)
         time += 6.5 * 3600 // 18:30, halfway down
         try await wait { model.kelvin == 4400 }
         #expect(driver.sent.last == .ordered([.temperature(4400)]))
         #expect(driver.sent.count == 2)
+    }
+
+    @Test func theBrightnessFollowsTheClockInSteps() async throws {
+        let model = model(interval: .milliseconds(10))
+        model.setOn(true)
+        time += 9 * 3600
+        try await wait { model.brightness == 10 }
+        let levels = driver.sent.dropFirst().flatMap { sent -> [KeyLightCommand] in
+            if case .ordered(let commands) = sent { commands.filter { $0.kind == .brightness } } else { [] }
+        }
+        #expect(levels == stride(from: 70, through: 10, by: -10).map { .brightness($0) })
+    }
+
+    @Test func aChangedBrightnessSettingAppliesAtOnce() {
+        let model = model()
+        model.setOn(true)
+        model.setDayBrightness(30)
+        #expect(driver.sent.last == .ordered([.brightness(30)]))
+    }
+
+    @Test func withoutAutoTheBrightnessIsRemembered() {
+        let model = model()
+        model.setAdjustsBrightness(false)
+        model.commitBrightness(35)
+        model.setOn(false)
+        #expect(model.brightness == 35)
+        let relaunched = self.model()
+        #expect(!relaunched.adjustsBrightness)
+        relaunched.setOn(true)
+        #expect(driver.sent.last == .ordered([.temperature(5600), .brightness(35)]))
     }
 
     /// A key or VoiceOver never lets go of the slider, so nothing else saves.
@@ -113,6 +143,7 @@ final class KeyLightModelTests {
         #expect(model.kelvin == 5600)
         time += 12 * 3600
         #expect(model.kelvin == 3200)
+        #expect(model.brightness == 10)
         model.commitTemperature(5000)
         #expect(model.kelvin == 5000)
         #expect(driver.sent.isEmpty)
@@ -159,7 +190,7 @@ final class KeyLightModelTests {
         model.setOn(true)
         driver.onDongleChange?(false)
         driver.onDongleChange?(true)
-        #expect(driver.sent == Array(repeating: .ordered([.temperature(5600), .brightness(50)]), count: 2))
+        #expect(driver.sent == Array(repeating: .ordered([.temperature(5600), .brightness(80)]), count: 2))
     }
 
     @Test func settingsSurviveARelaunch() throws {
@@ -170,6 +201,8 @@ final class KeyLightModelTests {
         first.setAutomation(false)
         first.setDayKelvin(6000)
         first.setEveningKelvin(3000)
+        first.setDayBrightness(60)
+        first.setNightBrightness(5)
         first.setLocation(place)
         first.setChannel(channel)
         driver.channel = .all
@@ -178,7 +211,8 @@ final class KeyLightModelTests {
         #expect(next.isOn)
         #expect(next.brightness == 70)
         #expect(!next.isAutomationOn)
-        #expect(next.schedule == SunSchedule(day: 6000, evening: 3000, location: place))
+        #expect(next.schedule == SunSchedule(day: 6000, evening: 3000, dayBrightness: 60, nightBrightness: 5,
+                                             location: place))
         #expect(next.channel == channel)
         #expect(driver.channel == channel)
     }
