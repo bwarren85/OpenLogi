@@ -38,10 +38,18 @@ final class DeviceImages {
     func seen(_ id: DeviceID) {
         guard inTheirColour.insert(id).inserted else { return }
         requested.remove(id)
-        load(id)
+        load(id, fromSeen: true)
     }
 
-    private func load(_ id: DeviceID) {
+    /// Try again for every device still without a picture, such as after a
+    /// first launch offline. One already being fetched is left alone.
+    func retryMissing() {
+        for id in DeviceID.shown where images[id] == nil { load(id) }
+    }
+
+    /// A failed `fromSeen` load forgets the colour was asked for, so the next
+    /// sighting asks again.
+    private func load(_ id: DeviceID, fromSeen: Bool = false) {
         guard requested.insert(id).inserted else { return }
         let bridge = bridge
         let device: ArtDevice = switch id {
@@ -55,7 +63,12 @@ final class DeviceImages {
                 .flatMap { NSImage(contentsOfFile: $0) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    if let image { self.images[id] = image } else { self.requested.remove(id) }
+                    if let image {
+                        self.images[id] = image
+                    } else {
+                        self.requested.remove(id)
+                        if fromSeen { self.inTheirColour.remove(id) }
+                    }
                 }
             }
         }
