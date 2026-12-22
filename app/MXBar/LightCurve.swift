@@ -172,6 +172,28 @@ struct LightCurve: Equatable, Sendable {
         points.removeAll { $0.id == id }
     }
 
+    /// How near a point has to be for a kept level to move it.
+    static let keepRadius = 45.0
+
+    /// The curve after keeping a level set by hand at `minute`; `nil` is a
+    /// value the curve still gave. It moves the nearest point there when
+    /// that's close by, or when the curve is full, and adds one otherwise.
+    func keeping(brightness: Int?, kelvin: Int?, at minute: Double, sun: SunTimes) -> LightCurve {
+        let usual = level(at: minute, sun: sun)
+        let nearest = placed(sun).min { Self.distance($0.minute, minute) < Self.distance($1.minute, minute) }
+        var kept = self
+        let id: Int
+        if let nearest, !canAdd || Self.distance(nearest.minute, minute) <= Self.keepRadius {
+            id = nearest.point.id
+            kept.place(id, at: minute, sun: sun)
+        } else {
+            id = kept.insert(usual, at: minute, sun: sun)
+        }
+        kept.setBrightness(brightness ?? usual.percent, of: id)
+        kept.setKelvin(kelvin ?? usual.steppedKelvin, of: id)
+        return kept
+    }
+
     /// Where there's most room for another point.
     func middleOfWidestGap(_ sun: SunTimes) -> Double {
         let minutes = placed(sun).map(\.minute)
