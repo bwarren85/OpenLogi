@@ -414,7 +414,9 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let value: Double
     let range: ClosedRange<Double>
     let step: Double
-    /// Whether the model is applying a write; the held value clears once it isn't.
+    /// Whether the model is applying a write. The held value clears once it
+    /// finishes, and a value that changes while it's running doesn't clear it:
+    /// that may be an earlier write's answer.
     let isWorking: Bool
     let format: (Double) -> String
     let drag: ((Double) -> Void)?
@@ -498,7 +500,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
             if !working, !editing { held = nil }
         }
         .onChange(of: value) { _, _ in
-            if !editing { held = nil }
+            if !editing, !isWorking { held = nil }
         }
     }
 
