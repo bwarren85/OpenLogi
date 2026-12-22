@@ -1,0 +1,111 @@
+# Phase 8 plan: key light and a camera-first menu bar panel
+
+Agreed on 22 Dec 2026. Built with Opus 5.6, reviewed at the end. Source: `docs/plans/phase-8-brief.md` (protocol, test vectors and hardware behaviour live there and are not repeated here).
+
+## Context
+
+The user has a Neewer GL25B key light on a 2.4 GHz USB dongle and wants MXBar to drive it: by hand from the menu bar, automatically with the MX Brio (on when the camera streams, dark when it stops), and with a colour temperature that follows the time of day. The menu bar panel is redesigned around that job: a quick place to get ready for a call and adjust during one. It becomes live preview + light, with the mice reduced to their battery levels. Nothing is added to the main window.
+
+This widens MXBar beyond its three Logitech devices, which `CLAUDE.md` forbids today. The user has approved that; the docs change first.
+
+No upstream crate and no bridge change: the light is pure Swift in `app/`, with its state in `UserDefaults`.
+
+## Decisions (22 Dec 2026)
+
+From the brief (§9), plus the answers given in planning:
+
+- Camera profile chips leave the panel (with field of view). They stay on the camera page.
+- One remembered brightness, not one per profile.
+- KVM switches the Brio away mid-stream: treated as a stop; the light goes dark after the grace period.
+- Schedule defaults: day 5600 K, evening 3200 K, 60-minute blends. Blend length is fixed, not a setting.
+- Mouse batteries: always shown, small; a stronger "low" treatment under 15% (the existing red threshold; amber under 30% stays).
+- The schedule also runs when the light is on by hand with the camera off: whenever the light is on and set to Auto, re-check each minute.
+- Impeccable is retired. UI work uses `DESIGN.md` and the installed SwiftUI skills (`swiftui-macos`, `swiftui-specialist`, `liquid-glass`, the accessibility specialists). `CLAUDE.md`'s workflow line is updated to say so.
+
+Calls made in planning and agreed with the plan:
+
+- Moving the brightness slider while the light is off switches it on (on = "send a brightness").
+- Moving the temperature slider while the light is off only saves the value; it is sent ahead of the brightness at the next switch-on. (Avoids relying on the unverified "does a temperature command wake the light".)
+- A manual temperature lasts until the light next goes dark (camera stop or switched off), then Auto resumes. An "Auto" button returns to it sooner.
+- When the dongle is plugged in and MXBar last left the light on, it re-sends temperature and brightness once. If it last left it dark, it sends nothing.
+- With no location entered, the schedule uses fixed times: sunrise 07:00, sunset 19:00, and Settings says so.
+- On quit and on sleep, if the light is on because of the automation, MXBar sends brightness 0 straight away (no grace). If that proves unreliable on hardware it's documented instead.
+- The battery line shows a short name per mouse only when two are connected.
+
+## Design
+
+### New files in `app/MXBar/` (the project uses synchronized folders, so no `project.pbxproj` edits)
+
+| File | What it is |
+|---|---|
+| `KeyLightReport.swift` | Pure. `KeyLightCommand` (`.brightness(percent)`, `.temperature(kelvin)`), `KeyLightChannel` (`.all` = `0x58`, `.one(1…10)`), and `report(for:channel:) -> [UInt8]` (64 bytes, brief §4). No toggle or power commands. |
+| `KeyLightDriver.swift` | Owns the `IOHIDManager` (vendor `0x0581`, product `0x011D`) with matching and removal callbacks; publishes `isDonglePresent` and the last send failure. Sends on one serial queue (`mxbar.keylight`), in order, as `CameraModel` does. Drag sends are throttled (start at 20 a second) and the final value always goes out; a fixed gap between reports (start at 50 ms). Conforms to a `KeyLightSending` protocol so tests can fake it. |
+| `SunSchedule.swift` | Pure. NOAA sunrise/sunset for a latitude/longitude, and `kelvin(at:location:day:evening:calendar:) -> Int`: evening overnight, blend up over the 60 min after sunrise, hold, blend down over the 60 min before sunset, rounded to 100 K, clamped to 2900–7000. Polar day holds day, polar night holds evening. No CoreLocation. |
+| `KeyLightAutomation.swift` | Pure state machine (a struct): events in, `[KeyLightCommand]` and a "start/cancel grace timer" request out. State: `brightness`, `isOn`, `temperatureMode` (`.schedule` / `.manual(kelvin)`), `automationOn`, `isStreaming`, `lastSentKelvin`. Events: camera started, camera stopped, grace elapsed, minute tick (with the scheduled kelvin), user set on/off, brightness, temperature, Auto, automation switch, dongle appeared, quitting/sleeping. Rules are brief §6.2 plus the decisions above. |
+| `KeyLightModel.swift` | `@MainActor @Observable` glue: loads and saves settings in `UserDefaults` (injectable store), owns the driver, the grace timer (start at 4 s) and the minute timer, feeds the state machine, exposes what the views bind to (always "what MXBar last sent", never a read-back). |
+| `KeyLightSection.swift` | The panel's light controls. |
+
+### Edits to existing files
+
+- `CameraLive.swift`: add an `onStreamingChanged` callback (the pattern `CameraModel.onPanel` and `AgentModel.onConnectionState` already use). Its `stop()` already sets `isStreaming = false` when the Brio goes, which gives "Brio disconnects = stop" for free.
+- `MXBarApp.swift`: create `KeyLightModel` beside the other models, wire it to `model.cameraLive`, pass it to the menu bar panel and Settings.
+- `AppLaunch.swift` (`AppDelegate`): `applicationWillTerminate` and `NSWorkspace.willSleepNotification` tell the light model.
+- `MenuBarContent.swift`: rewritten (below). `MouseRow`, `BrioCard`, `BrioRow`, `AgentNotice` and the "No devices connected" line go. `ApprovalNotice`, `AgentSetupNoticeView` and `PermissionNoticeView` stay in the file because `MainWindow` uses them.
+- `SettingsView.swift`: a "Key Light" section: day and evening temperature, latitude and longitude (with the fixed-times note when empty), channel (All or 1–10).
+- `DesignKit.swift`: `MenuDevicePicture` goes if nothing else uses it. `BatteryMeter`, `StatusDot`, `SliderRow` and `.card()` are reused.
+- Not touched: `MainWindow`, `CameraPanelView`, `CameraPreview` (its `attach()`/`detach()` and its "never change another app's format" rule are used as they are), `FloatingPreview`, anything in `crates/`.
+
+### The panel (starting sketch for the design pass; the user signs off the real thing)
+
+```
+┌────────────────────────────────────┐
+│ ┌────────────────────────────────┐ │
+│ │                                │ │
+│ │         live preview           │ │   LivePreview (existing view and states)
+│ │ ● Live              ⧉ Pop out ⌥⌘P│ │   status + floating-preview button
+│ └────────────────────────────────┘ │
+│ Key Light                     [ ◉] │
+│ Brightness                     40% │
+│ ─────●──────────────────────────── │
+│ Temperature      Auto · 4300 K     │   "Auto" is a button when overridden
+│ ──────────●─────────────────────── │
+│ Turn on with the camera       [ ◉] │
+│ ⚠ MXBar Agent isn't running      › │   only when there is a problem; opens the window
+│ MX Master 4  62% ▬   Anywhere  18% ▬│
+│ ────────────────────────────────── │
+│ Open MXBar   Settings…        Quit │
+└────────────────────────────────────┘
+```
+
+States: Brio away (existing "The MX Brio isn't connected" message in the preview area, kept short; light controls still work); dongle missing (light section is one line saying so, no controls); camera access not granted (existing `LivePreview` states); camera in use by another app ("In use by another app" status, preview still shown); agent, permission or login-item problems collapse to one warning line that opens the main window, whose home page already shows the full notices.
+
+## Steps, one commit each
+
+1. **Scope docs.** `CLAUDE.md`: fourth device (GL25B via the Neewer dongle, light control only) in the intro, the scope rule and the quick reference; light state lives in `UserDefaults`, never the TOML; replace the Impeccable line with the SwiftUI skills. `PLAN.md`: device table, Phase 8 section, decisions-log entries (above and brief §9); "Litra lights" stays a non-goal. `PRODUCT.md`: Users, Purpose, Operating Context, Capabilities, and principle 1 becomes "how do I look?".
+2. **Report builder**, test-first against the six vectors in brief §4.4 (checksum, 64-byte length, channel byte).
+3. **Driver**: hot-plug, serial sends, throttle. Plus a Debug-only launch check (`MXBAR_LIGHT_CHECK`, like the existing `MXBAR_OPEN`) that logs whether the dongle opened and sends one brightness change.
+   - **Hardware checkpoint A (user):** run the signed Debug build with the dongle in. If macOS asks for Input Monitoring, stop and discuss before going on.
+4. **Schedule function**, test-first: midday, midnight, both blends, 100 K rounding, no location, polar day and night, a daylight-saving change, a sweep across a year.
+5. **Automation state machine**, test-first with a fake clock and sender: every case in brief §10, plus on-by-hand schedule ticks, slider-while-off, dongle re-send, quit/sleep.
+6. **Light model and wiring**: `KeyLightModel`, `CameraLive.onStreamingChanged`, app and delegate wiring. No UI yet.
+7. **Panel design pass**: a short critique of the current panel against `DESIGN.md` and `PRODUCT.md`; build the new panel's views against preview data; render every state above with Xcode previews and show them to the user. **Checkpoint: the user signs off the look** before it replaces the old panel.
+8. **Panel**: replace `MenuBarContent` with the signed-off design, wired to the real models. Check that the preview stops when the panel closes (if `onDisappear` doesn't fire for a `MenuBarExtra` window, detach on the window closing instead).
+9. **Settings**: the Key Light section.
+   - **Hardware checkpoint B (user, with me):** the unverified items in brief §5 and §8: order and gap of temperature then brightness on start, drag send rate, whether automation commands need sending twice, the 4 s grace on a preview-to-call handover, a single channel, light-off on quit and sleep. Tune the constants; one commit per fix.
+10. **`DESIGN.md`**: the menu bar panel's layout, the retired Connected-Only Rule, the light controls and battery line.
+11. **Phase end**: code-simplifier, `scripts/test-app.sh`, Debug and Release builds with no warnings, VoiceOver and contrast checks on the panel, confirm `git diff` touches nothing under `crates/`, write the Results section in `docs/plans/phase-8.md`.
+
+Commits use the project's format (`feat(app): …`, `docs: …`) with no AI attribution. Current IOKit HID, SwiftUI and AppKit APIs are checked with Xcode's documentation search or Context7 rather than from memory.
+
+## Verification
+
+- Unit tests (`scripts/test-app.sh`): report builder, schedule, state machine (steps 2, 4, 5).
+- Narrow build while iterating: `cd app && xcodebuild -project MXBar.xcodeproj -scheme MXBar -configuration Debug -derivedDataPath ../target/xcode build`.
+- UI without hardware: Xcode previews, and the "MXBar (mock agent)" scheme with `scripts/run-mock-agent.sh` in a visible Terminal window.
+- On hardware, with the user, after `scripts/install.sh` (the brief's done-when list):
+  - the panel's switch and sliders drive the light; pulling the dongle makes the panel say so;
+  - a call in any app lights the light at the scheduled temperature and saved brightness, ending it goes dark, and a handover from MXBar's preview to the call app doesn't blink;
+  - with "Turn on with the camera" off, starting and stopping the camera (including opening the panel) never changes the light;
+  - the temperature steps through an evening unnoticed on camera;
+  - the main window is unchanged;
+  - the user signs off the panel's look.
