@@ -113,6 +113,7 @@
 				SliderSteps.swift,
 				StatusMenuEntry.swift,
 				SunSchedule.swift,
+				WheelMode.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;
 		};
