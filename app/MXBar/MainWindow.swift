@@ -3,8 +3,9 @@ import SwiftUI
 
 /// A home page of the three devices; clicking one opens its page, and the
 /// toolbar's back button returns. The menu bar and ⌘1–3 open a page directly.
-/// A device MXBar can't find has no page: if it goes away while its page is
-/// open (a KVM switch), home shows until it's back, then the page returns.
+/// A mouse MXBar can't find has no page: if it goes away while its page is
+/// open (a KVM switch), home shows until it's back, then the page returns. The
+/// Brio's page stays, with only the light's settings until it's back.
 struct MainWindow: View {
     @Environment(AgentModel.self) private var model
 
@@ -24,21 +25,28 @@ struct MainWindow: View {
     }
 }
 
-/// The page for one device MXBar has found.
+/// The page for one device.
 private struct DeviceView: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
 
     var body: some View {
-        if id == .brio, model.isBrioConnected, let camera = model.camera {
+        switch model.page(of: id) {
+        // One case, so the light's settings keep their place, and a city
+        // search or a selected point stays, when the camera comes or goes.
+        case .camera, .cameraAway:
             CameraPanelView()
-                .environment(camera)
+                .environment(model.camera)
                 .environment(model.preview)
                 .navigationTitle(DeviceID.brio.displayName)
-        } else if model.mouse(id) != nil, let pointer = model.pointers[id], let buttons = model.buttons[id] {
-            MousePanelView(id: id)
-                .environment(pointer)
-                .environment(buttons)
+        case .mouse:
+            if let pointer = model.pointers[id], let buttons = model.buttons[id] {
+                MousePanelView(id: id)
+                    .environment(pointer)
+                    .environment(buttons)
+            }
+        case nil:
+            EmptyView()
         }
     }
 }
@@ -147,7 +155,7 @@ private struct CardButtonStyle: ButtonStyle {
     }
 }
 
-/// One device. Clicking it opens its page, if MXBar has found it.
+/// One device. Clicking it opens its page, if it has one.
 private struct DeviceCard: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
@@ -222,11 +230,11 @@ extension AgentModel {
         }
     }
 
-    /// Whether MXBar has found the device, so its page has settings to show.
-    /// A mouse that's asleep still has one.
-    func hasPage(_ id: DeviceID) -> Bool {
-        id == .brio ? isBrioConnected : mouse(id) != nil
+    func page(of id: DeviceID) -> DevicePageKind? {
+        DevicePageKind(id, isFound: id == .brio ? isBrioConnected : mouse(id) != nil)
     }
+
+    func hasPage(_ id: DeviceID) -> Bool { page(of: id) != nil }
 
     /// How an online mouse reaches the Mac; `nil` for the camera, and for a
     /// mouse that's asleep or missing.
