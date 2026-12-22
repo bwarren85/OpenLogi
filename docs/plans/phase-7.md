@@ -474,8 +474,8 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `fix(app): say when the preview shortcut is taken`.
 
 **d. The panel's remembered size.** `sizeBeforeDrag` is set on every move but cleared only inside the snap (`FloatingPreview.swift:106-108, 175-176`).
-- [ ] In `windowDidMove`, change the guard to `guard snapsToCorners else { sizeBeforeDrag = nil; return }`.
-- [ ] Commit `fix(app): forget the floating preview's old size when snapping is off`.
+- [x] In `windowDidMove`, change the guard to `guard snapsToCorners else { sizeBeforeDrag = nil; return }`.
+- [x] Commit `fix(app): forget the floating preview's old size when snapping is off`.
 
 **e. Decode the mouse picture once.** `ButtonMap.swift:20` calls `NSImage(contentsOfFile:)` in `body`, so every hover decodes the file again; if the file is gone the view spins forever.
 - [ ] In `ButtonsModel.loadArt`, decode on the queue and publish `private(set) var artImage: NSImage?` with `art`. A file that won't decode counts as a failure (`artUnavailable = true`). `ButtonMap` reads `buttons.artImage`.
