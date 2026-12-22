@@ -13,15 +13,23 @@ final class KeyLightModel {
     /// The same for a light the camera lit before MXBar last stopped. Longer,
     /// because finding the camera at launch takes a few seconds.
     nonisolated static let launchGracePeriod: Duration = .seconds(15)
-    /// How often to check what Auto gives while the light follows it.
+    /// How often to check what Auto gives while the light is on.
     nonisolated static let scheduleInterval: Duration = .seconds(60)
 
     private var light: KeyLightAutomation
-    /// The temperature and brightness by day and by night, and the location for
-    /// sun times.
+    /// The curve through the day, and the location for sun times.
     private(set) var schedule: SunSchedule
     /// Which lights listen.
     private(set) var channel: KeyLightChannel
+    /// The panel's line about making what's set by hand the usual.
+    private(set) var keepPrompt: KeepPrompt?
+
+    enum KeepPrompt: Equatable {
+        /// Offered, with the time it would be kept for.
+        case offer(KeepOffer, at: Date)
+        /// Kept, and can be undone.
+        case kept(KeepOffer, at: Date)
+    }
 
     @ObservationIgnored private let driver: any KeyLightSending
     @ObservationIgnored private let store: UserDefaults
@@ -29,6 +37,15 @@ final class KeyLightModel {
     @ObservationIgnored private let gracePeriod: Duration
     @ObservationIgnored private let launchGracePeriod: Duration
     @ObservationIgnored private let scheduleInterval: Duration
+    @ObservationIgnored private let keepDelay: Duration
+    /// When a value was last set by hand, to tell when it's settled.
+    @ObservationIgnored private var handSetAt = ContinuousClock.now
+    /// The user took back what they kept, so it isn't offered again until they
+    /// set something else.
+    @ObservationIgnored private var isKeepDeclined = false
+    /// The curve before the last Keep, for Undo.
+    @ObservationIgnored private var curveBeforeKeep: LightCurve?
+    @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored private var ticking: Task<Void, Never>?
 
@@ -42,22 +59,36 @@ final class KeyLightModel {
     }
 
     private static let lightKey = "keyLight.state"
-    private static let scheduleKey = "keyLight.schedule"
+    private static let curveKey = "keyLight.curve"
+    private static let locationKey = "keyLight.location"
+    /// From before there was a curve. Read once, and left for that version.
+    private static let oldScheduleKey = "keyLight.schedule"
     private static let channelKey = "keyLight.channel"
 
     init(driver: any KeyLightSending, store: UserDefaults = .standard, now: @escaping () -> Date = { .now },
          gracePeriod: Duration = KeyLightModel.gracePeriod,
          launchGracePeriod: Duration = KeyLightModel.launchGracePeriod,
-         scheduleInterval: Duration = KeyLightModel.scheduleInterval) {
+         scheduleInterval: Duration = KeyLightModel.scheduleInterval,
+         keepDelay: Duration = KeyLightAutomation.keepDelay) {
         self.driver = driver
         self.store = store
         self.now = now
         self.gracePeriod = gracePeriod
         self.launchGracePeriod = launchGracePeriod
         self.scheduleInterval = scheduleInterval
+        self.keepDelay = keepDelay
         light = Self.load(Self.lightKey, from: store) ?? KeyLightAutomation()
-        schedule = Self.load(Self.scheduleKey, from: store) ?? SunSchedule()
         channel = (store.object(forKey: Self.channelKey) as? Int).flatMap(KeyLightChannel.init) ?? .all
+        let savedCurve: LightCurve? = Self.load(Self.curveKey, from: store)
+        schedule = if let savedCurve {
+            SunSchedule(curve: savedCurve, location: Self.load(Self.locationKey, from: store))
+        } else {
+            store.data(forKey: Self.oldScheduleKey).flatMap(SunSchedule.init(migrating:)) ?? SunSchedule()
+        }
+        if savedCurve == nil {
+            save(schedule.curve, Self.curveKey)
+            if let location = schedule.location { save(location, Self.locationKey) }
+        }
         driver.channel = channel
         driver.onDongleChange = { [weak self] present in
             if present { self?.handle(.dongleAppeared) }
@@ -66,6 +97,7 @@ final class KeyLightModel {
         store.removeObject(forKey: "keyLight.roomSensor")
         // Changes nothing that's saved.
         handle(.launched, saves: false)
+        settle()
     }
 
     // MARK: What the views show
@@ -80,8 +112,6 @@ final class KeyLightModel {
         light.brightnessMode == .auto && !light.isOn ? auto.brightness : light.brightness
     }
     var brightnessMode: KeyLightAutomation.BrightnessMode { light.brightnessMode }
-    /// Whether brightness has an Auto at all.
-    var adjustsBrightness: Bool { light.adjustsBrightness }
     var temperatureMode: KeyLightAutomation.TemperatureMode { light.temperatureMode }
     /// Whether the camera switches the light on and off.
     var isAutomationOn: Bool { light.automationOn }
@@ -95,9 +125,12 @@ final class KeyLightModel {
         }
     }
 
+    /// The time, for showing the curve's level now.
+    var currentDate: Date { now() }
+
     private var auto: KeyLightAutomation.Auto {
-        let now = now()
-        return KeyLightAutomation.Auto(kelvin: schedule.kelvin(at: now), brightness: schedule.brightness(at: now))
+        let level = schedule.level(at: now())
+        return KeyLightAutomation.Auto(kelvin: level.steppedKelvin, brightness: level.percent)
     }
 
     // MARK: What the user does
@@ -113,8 +146,6 @@ final class KeyLightModel {
 
     /// "Auto": set the brightness automatically again.
     func useAutoBrightness() { handle(.useAutoBrightness) }
-    /// Off, brightness is one remembered level.
-    func setAdjustsBrightness(_ on: Bool) { handle(.setAdjustsBrightness(on)) }
 
     /// The temperature slider moved. Saved when it's let go.
     func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), delivery: .throttled, saves: false) }
@@ -127,30 +158,30 @@ final class KeyLightModel {
 
     func setAutomation(_ on: Bool) { handle(.setAutomation(on)) }
 
-    func setDayKelvin(_ kelvin: Int) {
-        schedule.day = KeyLightCommand.steppedKelvin(kelvin)
-        scheduleChanged()
-    }
+    /// A point is being dragged. A light in Auto follows, and it's saved when
+    /// the point is let go.
+    func dragCurve(_ curve: LightCurve) { setCurve(curve, delivery: .throttled, saves: false) }
+    func commitCurve(_ curve: LightCurve) { setCurve(curve) }
+    /// As `adjustBrightness`.
+    func adjustCurve(_ curve: LightCurve) { setCurve(curve, delivery: .throttled) }
 
-    func setEveningKelvin(_ kelvin: Int) {
-        schedule.evening = KeyLightCommand.steppedKelvin(kelvin)
-        scheduleChanged()
-    }
-
-    func setDayBrightness(_ percent: Int) {
-        schedule.dayBrightness = percent.clamped(to: KeyLightAutomation.brightnessRange)
-        scheduleChanged()
-    }
-
-    func setNightBrightness(_ percent: Int) {
-        schedule.nightBrightness = percent.clamped(to: KeyLightAutomation.brightnessRange)
-        scheduleChanged()
+    private func setCurve(_ curve: LightCurve, delivery: Delivery = .ordered, saves: Bool = true) {
+        // Undoing an earlier Keep would undo this too.
+        forgetKept()
+        schedule.curve = curve
+        if saves { save(curve, Self.curveKey) }
+        handle(.autoChanged, delivery: delivery, saves: saves)
     }
 
     /// `nil` goes back to the fixed sunrise and sunset.
     func setLocation(_ location: SunSchedule.Location?) {
         schedule.location = location
-        scheduleChanged()
+        if let location {
+            save(location, Self.locationKey)
+        } else {
+            store.removeObject(forKey: Self.locationKey)
+        }
+        handle(.autoChanged)
     }
 
     /// A light that's on is sent its settings again on the new channel.
@@ -160,6 +191,66 @@ final class KeyLightModel {
         store.set(channel.rawValue, forKey: Self.channelKey)
         driver.channel = channel
         handle(.dongleAppeared)
+    }
+
+    // MARK: Learning
+
+    /// "Keep": what's set by hand becomes the usual for this time of day, and
+    /// the light goes back to following the curve.
+    func keep() {
+        guard case .offer(let offer, _) = keepPrompt else { return }
+        let now = now()
+        curveBeforeKeep = schedule.curve
+        schedule.curve = schedule.curve.keeping(
+            brightness: offer.brightness, kelvin: offer.kelvin,
+            at: SunSchedule.minute(of: now), sun: schedule.sunTimes(onDayOf: now))
+        save(schedule.curve, Self.curveKey)
+        keepPrompt = .kept(offer, at: now)
+        handle(.resumeAuto)
+    }
+
+    /// Puts the curve back. The light stays as it is, set by hand again,
+    /// unless the user has changed it since.
+    func undoKeep() {
+        guard case .kept(let offer, _) = keepPrompt, let curve = curveBeforeKeep else { return }
+        forgetKept()
+        schedule.curve = curve
+        save(curve, Self.curveKey)
+        if light.isOn {
+            if let brightness = offer.brightness, light.brightnessMode == .auto { handle(.setBrightness(brightness)) }
+            if let kelvin = offer.kelvin, light.temperatureMode == .schedule { handle(.setTemperature(kelvin)) }
+        }
+        isKeepDeclined = true
+        handle(.autoChanged)
+    }
+
+    /// The panel closed: too late to undo a Keep from it.
+    func panelClosed() { forgetKept() }
+
+    private func forgetKept() {
+        curveBeforeKeep = nil
+        if case .kept = keepPrompt { keepPrompt = nil }
+    }
+
+    /// Checks for something to keep once what's set by hand has stayed put.
+    private func settle() {
+        handSetAt = .now
+        isKeepDeclined = false
+        settling?.cancel()
+        settling = Task { [weak self, keepDelay] in
+            try? await Task.sleep(for: keepDelay)
+            if !Task.isCancelled { self?.updateKeepOffer() }
+        }
+    }
+
+    private func updateKeepOffer() {
+        let offer = isKeepDeclined ? nil
+            : light.keepOffer(auto: auto, steadyFor: handSetAt.duration(to: .now), after: keepDelay)
+        if let offer {
+            keepPrompt = .offer(offer, at: now())
+        } else if case .offer = keepPrompt {
+            keepPrompt = nil
+        }
     }
 
     // MARK: What happens around it
@@ -172,6 +263,7 @@ final class KeyLightModel {
     func suspend() { handle(.suspending, delivery: .atOnce) }
 
     private func handle(_ event: KeyLightAutomation.Event, delivery: Delivery = .ordered, saves: Bool = true) {
+        let wasOn = light.isOn
         let response = light.handle(event, auto: auto)
         switch response.grace {
         case .start: startGrace(gracePeriod)
@@ -179,24 +271,24 @@ final class KeyLightModel {
         case .cancel: grace?.cancel()
         case nil: break
         }
-        send(response.commands, delivery)
+        // A slider that switches the light on sends two, and in order.
+        send(response.commands, delivery == .throttled && !wasOn ? .ordered : delivery)
         if saves { save(light, Self.lightKey) }
         followAuto()
+        switch event {
+        case .setBrightness, .setTemperature: settle()
+        default: break
+        }
+        updateKeepOffer()
     }
 
     private func send(_ commands: [KeyLightCommand], _ delivery: Delivery) {
-        guard let first = commands.first else { return }
+        guard !commands.isEmpty else { return }
         switch delivery {
-        case .throttled where commands.count == 1: driver.drag(first)
-        // A slider that switches the light on sends two, and in order.
-        case .ordered, .throttled: driver.send(commands)
+        case .ordered: driver.send(commands)
+        case .throttled: commands.forEach(driver.drag)
         case .atOnce: driver.sendNow(commands)
         }
-    }
-
-    private func scheduleChanged() {
-        save(schedule, Self.scheduleKey)
-        handle(.autoChanged)
     }
 
     private func startGrace(_ period: Duration) {
@@ -208,9 +300,10 @@ final class KeyLightModel {
         }
     }
 
-    /// Check what Auto gives each minute, but only while the light follows it.
+    /// Check what Auto gives each minute while the light is on: to follow it,
+    /// or to see how far what's set by hand is from it.
     private func followAuto() {
-        guard light.isOn, light.temperatureMode == .schedule || light.brightnessMode == .auto else {
+        guard light.isOn else {
             ticking?.cancel()
             ticking = nil
             return

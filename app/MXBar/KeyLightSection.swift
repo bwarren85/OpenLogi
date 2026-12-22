@@ -54,7 +54,7 @@ private struct KeyLightSliders: View {
                 adjust: { light.adjustBrightness(Int($0)) },
                 commit: { light.commitBrightness(Int($0)) },
                 beforeValue: {
-                    if !autoBrightness, light.adjustsBrightness {
+                    if !autoBrightness {
                         AutoButton(subject: "brightness", hint: "Adjusts the brightness by itself again",
                                    action: light.useAutoBrightness)
                     }

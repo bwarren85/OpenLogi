@@ -1,84 +1,75 @@
 import Foundation
 
-/// The key light's colour temperature and brightness by time of day: the
-/// evening or night value overnight, blending to the day value after sunrise
-/// and back before sunset.
+/// The key light's brightness and temperature by time of day: a curve, and the
+/// place whose sunrise and sunset it moves with.
 struct SunSchedule: Equatable, Sendable {
     /// Where to take sunrise and sunset from, in degrees; north and east are
-    /// positive. Typed in by the user, so no Location permission is needed.
+    /// positive.
     struct Location: Equatable, Codable, Sendable {
         let latitude: Double
         let longitude: Double
+        /// As the city search gave it. `nil` for one typed in as coordinates,
+        /// which MXBar used to ask for.
+        var name: String?
     }
 
-    /// Kelvin.
-    var day = 5600
-    var evening = 3200
-    /// Percent.
-    var dayBrightness = 80
-    var nightBrightness = 10
+    var curve = LightCurve()
     /// `nil` uses fixed times: sunrise at 07:00 and sunset at 19:00.
     var location: Location?
 
-    static let temperatureBlend: TimeInterval = 60 * 60
-    static let brightnessBlend: TimeInterval = 2 * 60 * 60
-    static let fixedSunriseHour = 7
-    static let fixedSunsetHour = 19
+    /// The curve's level for `date`, to the minute.
+    func level(at date: Date, calendar: Calendar = .current) -> LightCurve.Level {
+        curve.level(at: Self.minute(of: date, calendar: calendar), sun: sunTimes(onDayOf: date, calendar: calendar))
+    }
 
-    /// The temperature for `date`, in the light's steps of 100 K. `calendar`
-    /// only matters for the fixed times.
+    /// The temperature for `date`, in the light's steps of 100 K.
     func kelvin(at date: Date, calendar: Calendar = .current) -> Int {
-        let share = daylight(at: date, blend: Self.temperatureBlend, calendar: calendar)
-        let kelvin = Double(evening) + Double(day - evening) * share
-        return KeyLightCommand.steppedKelvin(Int(kelvin.rounded()))
+        level(at: date, calendar: calendar).steppedKelvin
     }
 
     /// The brightness for `date`, in whole percent and never off.
     func brightness(at date: Date, calendar: Calendar = .current) -> Int {
-        let share = daylight(at: date, blend: Self.brightnessBlend, calendar: calendar)
-        let percent = Double(nightBrightness) + Double(dayBrightness - nightBrightness) * share
-        return Int(percent.rounded()).clamped(to: KeyLightAutomation.brightnessRange)
+        level(at: date, calendar: calendar).percent
     }
 
-    /// The sun on `date`'s calendar day, whatever the time, for showing.
-    func sun(onDayOf date: Date, calendar: Calendar = .current) -> Sun {
-        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
-        return sun(near: noon, calendar: calendar)
+    /// The sun on `date`'s calendar day, whatever the time. `nil` without a
+    /// location.
+    func sun(onDayOf date: Date, calendar: Calendar = .current) -> Sun? {
+        location?.sun(near: calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date)
     }
 
-    private func sun(near date: Date, calendar: Calendar) -> Sun {
-        location?.sun(near: date) ?? Self.fixedSun(on: date, calendar: calendar)
+    /// When the curve takes the sun to rise and set on `date`'s calendar day.
+    /// The fixed times stand in without a location, and on a day the sun
+    /// doesn't rise or doesn't set.
+    func sunTimes(onDayOf date: Date, calendar: Calendar = .current) -> SunTimes {
+        guard case .rises(let sunrise, let sunset) = sun(onDayOf: date, calendar: calendar) else { return .fixed }
+        return SunTimes(sunrise: Self.minute(of: sunrise, calendar: calendar),
+                        sunset: Self.minute(of: sunset, calendar: calendar))
     }
 
-    /// How far from the evening or night value (0) to the day value (1).
-    private func daylight(at date: Date, blend: TimeInterval, calendar: Calendar) -> Double {
-        switch sun(near: date, calendar: calendar) {
-        case .staysUp: 1
-        case .staysDown: 0
-        case .rises(let sunrise, let sunset):
-            // The smaller of the two blends, so a day too short for both
-            // peaks part of the way up instead of jumping.
-            max(0, min(date.timeIntervalSince(sunrise), sunset.timeIntervalSince(date), blend)) / blend
-        }
-    }
-
-    private static func fixedSun(on date: Date, calendar: Calendar) -> Sun {
-        func at(_ hour: Int) -> Date {
-            calendar.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date
-        }
-        return .rises(at(fixedSunriseHour), sets: at(fixedSunsetHour))
+    /// Whole minutes after midnight by the clock.
+    static func minute(of date: Date, calendar: Calendar = .current) -> Double {
+        let time = calendar.dateComponents([.hour, .minute], from: date)
+        return Double((time.hour ?? 0) * 60 + (time.minute ?? 0))
     }
 }
 
-extension SunSchedule: Codable {
-    /// One saved before brightness had a schedule takes the defaults for it.
-    init(from decoder: any Decoder) throws {
-        let saved = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(day: try saved.decode(Int.self, forKey: .day),
-                  evening: try saved.decode(Int.self, forKey: .evening),
-                  location: try saved.decodeIfPresent(Location.self, forKey: .location))
-        dayBrightness = try saved.decodeIfPresent(Int.self, forKey: .dayBrightness) ?? dayBrightness
-        nightBrightness = try saved.decodeIfPresent(Int.self, forKey: .nightBrightness) ?? nightBrightness
+extension SunSchedule {
+    /// What was saved before there was a curve: a value by day and one by
+    /// night. The first version had no brightness.
+    private struct Saved: Decodable {
+        let day: Int
+        let evening: Int
+        let dayBrightness: Int?
+        let nightBrightness: Int?
+        let location: Location?
+    }
+
+    init?(migrating data: Data) {
+        guard let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+        curve = LightCurve(day: saved.day, evening: saved.evening,
+                           dayBrightness: saved.dayBrightness ?? 80, nightBrightness: saved.nightBrightness ?? 10)
+        location = saved.location
     }
 }
 
@@ -93,9 +84,9 @@ enum Sun: Equatable {
 
 extension SunSchedule.Location {
     /// `nil` for coordinates that aren't on the map.
-    init?(checking latitude: Double, _ longitude: Double) {
+    init?(checking latitude: Double, _ longitude: Double, name: String? = nil) {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
-        self.init(latitude: latitude, longitude: longitude)
+        self.init(latitude: latitude, longitude: longitude, name: name)
     }
 
     /// The sun on the day whose solar noon is nearest `date`, which needs no
