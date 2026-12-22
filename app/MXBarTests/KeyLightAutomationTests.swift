@@ -1,0 +1,305 @@
+import Foundation
+import Testing
+
+struct KeyLightAutomationTests {
+    private var light = KeyLightAutomation()
+
+    private static let on: [KeyLightCommand] = [.temperature(4300), .brightness(40)]
+    private static let nothing = KeyLightAutomation.Response()
+
+    /// Has the light handle `event` while the schedule says `scheduled`.
+    @discardableResult
+    private mutating func on(_ event: KeyLightAutomation.Event, scheduled: Int = 4300)
+        -> KeyLightAutomation.Response {
+        light.handle(event, scheduled: scheduled)
+    }
+
+    init() {
+        light.handle(.setBrightness(40), scheduled: 4300)
+        light.handle(.setOn(false), scheduled: 4300)
+    }
+
+    // MARK: The camera
+
+    @Test mutating func aCameraStartLightsAtTheScheduledTemperatureThenTheSavedBrightness() {
+        let response = on(.cameraStarted)
+        #expect(response.commands == Self.on)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func aCameraStartUsesAManualTemperature() {
+        on(.setTemperature(6000))
+        let response = on(.cameraStarted)
+        #expect(response.commands == [.temperature(6000), .brightness(40)])
+    }
+
+    @Test mutating func aCameraStopGoesDarkOnlyAfterTheGracePeriod() {
+        on(.cameraStarted)
+        let stop = on(.cameraStopped)
+        #expect(stop == .init(grace: .start))
+        #expect(light.isOn)
+        let elapsed = on(.graceElapsed)
+        #expect(elapsed.commands == [.brightness(0)])
+        #expect(!light.isOn)
+        #expect(light.brightness == 40)
+    }
+
+    @Test mutating func aHandoverInsideTheGracePeriodSendsNothing() {
+        on(.cameraStarted)
+        on(.cameraStopped)
+        let restart = on(.cameraStarted)
+        #expect(restart == .init(grace: .cancel))
+        let late = on(.graceElapsed)
+        #expect(late == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func aRepeatedStartOrStopIsIgnored() {
+        let idleStop = on(.cameraStopped)
+        on(.cameraStarted)
+        let start = on(.cameraStarted)
+        on(.cameraStopped)
+        let stop = on(.cameraStopped)
+        #expect(idleStop == Self.nothing)
+        #expect(start == Self.nothing)
+        #expect(stop == Self.nothing)
+    }
+
+    @Test mutating func aLightSwitchedOnByHandAlsoGoesDarkWhenTheCameraStops() {
+        on(.setOn(true))
+        let start = on(.cameraStarted)
+        #expect(start.commands == Self.on)
+        on(.cameraStopped)
+        let elapsed = on(.graceElapsed)
+        #expect(elapsed.commands == [.brightness(0)])
+    }
+
+    // MARK: Automation switched off
+
+    @Test mutating func withAutomationOffTheCameraChangesNothing() {
+        on(.setAutomation(false))
+        let start = on(.cameraStarted)
+        let stop = on(.cameraStopped)
+        #expect(start == Self.nothing)
+        #expect(stop == Self.nothing)
+        #expect(!light.isOn)
+    }
+
+    @Test mutating func switchingAutomationOffMidStreamLeavesTheLightOn() {
+        on(.cameraStarted)
+        let off = on(.setAutomation(false))
+        let stop = on(.cameraStopped)
+        #expect(off == Self.nothing)
+        #expect(stop == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func switchingAutomationOffCancelsTheGracePeriod() {
+        on(.cameraStarted)
+        on(.cameraStopped)
+        let off = on(.setAutomation(false))
+        let late = on(.graceElapsed)
+        #expect(off == .init(grace: .cancel))
+        #expect(late == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func switchingAutomationOnMidStreamLightsAtOnce() {
+        on(.setAutomation(false))
+        on(.cameraStarted)
+        let response = on(.setAutomation(true))
+        #expect(response.commands == Self.on)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func switchingAutomationOnWithTheCameraIdleSendsNothing() {
+        on(.setAutomation(false))
+        let response = on(.setAutomation(true))
+        #expect(response == Self.nothing)
+    }
+
+    // MARK: By hand
+
+    @Test mutating func theSwitchSendsTemperatureThenBrightnessAndOffIsBrightnessZero() {
+        let on = on(.setOn(true))
+        #expect(on.commands == Self.on)
+        let off = self.on(.setOn(false))
+        #expect(off.commands == [.brightness(0)])
+        #expect(!light.isOn)
+        #expect(light.brightness == 40)
+    }
+
+    @Test mutating func offMidCallStaysOffUntilTheNextStart() {
+        on(.cameraStarted)
+        on(.setOn(false))
+        let tick = on(.tick, scheduled: 4200)
+        let stop = on(.cameraStopped)
+        #expect(tick == Self.nothing)
+        #expect(stop == Self.nothing)
+        #expect(!light.isOn)
+        let start = on(.cameraStarted)
+        #expect(start.commands == Self.on)
+    }
+
+    /// Switched on again after a call, it's no longer the call's light.
+    @Test mutating func offInTheGracePeriodEndsIt() {
+        on(.cameraStarted)
+        on(.cameraStopped)
+        let off = on(.setOn(false))
+        on(.setOn(true))
+        let late = on(.graceElapsed)
+        #expect(off == .init(commands: [.brightness(0)], grace: .cancel))
+        #expect(late == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func theBrightnessSliderSavesAndSends() {
+        on(.setOn(true))
+        let response = on(.setBrightness(70))
+        #expect(response.commands == [.brightness(70)])
+        #expect(light.brightness == 70)
+    }
+
+    @Test mutating func theBrightnessSliderSwitchesTheLightOn() {
+        let first = on(.setBrightness(70))
+        let second = on(.setBrightness(71))
+        #expect(first.commands == [.temperature(4300), .brightness(70)])
+        #expect(second.commands == [.brightness(71)])
+        #expect(light.isOn)
+    }
+
+    /// 0 would be off, which is the switch's job.
+    @Test mutating func brightnessStaysWithinOneToAHundred() {
+        on(.setBrightness(0))
+        #expect(light.brightness == 1)
+        on(.setBrightness(140))
+        #expect(light.brightness == 100)
+    }
+
+    // MARK: Temperature
+
+    @Test mutating func theTemperatureSliderIsManualAndSendsInSteps() {
+        on(.setOn(true))
+        let response = on(.setTemperature(5049))
+        #expect(response.commands == [.temperature(5000)])
+        #expect(light.temperatureMode == .manual(5000))
+        let tick = on(.tick, scheduled: 4200)
+        #expect(tick == Self.nothing)
+    }
+
+    @Test mutating func aTemperatureSetWhileOffWaitsForTheNextSwitchOn() {
+        let response = on(.setTemperature(5000))
+        #expect(response == Self.nothing)
+        #expect(!light.isOn)
+        let on = on(.setOn(true))
+        #expect(on.commands == [.temperature(5000), .brightness(40)])
+    }
+
+    @Test mutating func aManualTemperatureEndsWhenTheLightGoesDark() {
+        on(.cameraStarted)
+        on(.setTemperature(5000))
+        on(.cameraStopped)
+        #expect(light.temperatureMode == .manual(5000))
+        on(.graceElapsed)
+        #expect(light.temperatureMode == .schedule)
+
+        on(.setOn(true))
+        on(.setTemperature(5000))
+        on(.setOn(false))
+        #expect(light.temperatureMode == .schedule)
+    }
+
+    @Test mutating func aManualTemperatureSurvivesAHandover() {
+        on(.cameraStarted)
+        on(.setTemperature(5000))
+        on(.cameraStopped)
+        on(.cameraStarted)
+        #expect(light.temperatureMode == .manual(5000))
+    }
+
+    @Test mutating func autoReturnsToTheSchedule() {
+        on(.setTemperature(5000))
+        let whileOff = on(.useSchedule)
+        #expect(whileOff == Self.nothing)
+        #expect(light.temperatureMode == .schedule)
+
+        on(.setOn(true))
+        on(.setTemperature(5000))
+        let whileOn = on(.useSchedule, scheduled: 4200)
+        #expect(whileOn.commands == [.temperature(4200)])
+    }
+
+    @Test(arguments: [KeyLightAutomation.Event.cameraStarted, .setOn(true)])
+    mutating func ticksSendOnlyWhenTheStepChanges(lit: KeyLightAutomation.Event) {
+        let dark = on(.tick, scheduled: 4200)
+        on(lit)
+        let same = on(.tick)
+        let changed = on(.tick, scheduled: 4200)
+        let again = on(.tick, scheduled: 4200)
+        #expect(dark == Self.nothing)
+        #expect(same == Self.nothing)
+        #expect(changed.commands == [.temperature(4200)])
+        #expect(again == Self.nothing)
+    }
+
+    // MARK: The dongle, quitting and sleep
+
+    @Test mutating func aReturningDongleGetsTheLightsStateOnlyIfItWasOn() {
+        let off = on(.dongleAppeared)
+        #expect(off == Self.nothing)
+        on(.setOn(true))
+        let lit = on(.dongleAppeared, scheduled: 4200)
+        #expect(lit.commands == [.temperature(4200), .brightness(40)])
+    }
+
+    @Test mutating func quittingDarkensALightTheCameraLit() {
+        on(.cameraStarted)
+        on(.setTemperature(5000))
+        let response = on(.suspending)
+        #expect(response.commands == [.brightness(0)])
+        #expect(!light.isOn)
+        #expect(light.temperatureMode == .schedule)
+    }
+
+    @Test mutating func quittingInTheGracePeriodDoesntWaitForIt() {
+        on(.cameraStarted)
+        on(.cameraStopped)
+        let response = on(.suspending)
+        #expect(response == .init(commands: [.brightness(0)], grace: .cancel))
+    }
+
+    @Test mutating func quittingLeavesALightSwitchedOnByHand() {
+        on(.setOn(true))
+        let idle = on(.suspending)
+        on(.cameraStarted)
+        let streaming = on(.suspending)
+        #expect(idle == Self.nothing)
+        #expect(streaming == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    @Test mutating func quittingLeavesTheLightWithAutomationOff() {
+        on(.cameraStarted)
+        on(.setAutomation(false))
+        let response = on(.suspending)
+        #expect(response == Self.nothing)
+        #expect(light.isOn)
+    }
+
+    // MARK: Saving
+
+    @Test mutating func whatTheUserSetSurvivesARelaunchButTheCameraDoesnt() throws {
+        on(.cameraStarted)
+        on(.setTemperature(5000))
+        var restored = try JSONDecoder().decode(
+            KeyLightAutomation.self, from: JSONEncoder().encode(light))
+        #expect(restored.brightness == 40)
+        #expect(restored.isOn)
+        #expect(restored.automationOn)
+        #expect(restored.temperatureMode == .manual(5000))
+        #expect(!restored.isStreaming)
+        // MXBar crashed mid-call: the light is still the camera's to darken.
+        let response = restored.handle(.suspending, scheduled: 4300)
+        #expect(response.commands == [.brightness(0)])
+    }
+}
