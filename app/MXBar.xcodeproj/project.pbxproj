@@ -103,10 +103,12 @@
 				LocationEntry.swift,
 				LoginItems.swift,
 				PanelMouse.swift,
+				PanelPlacement.swift,
 				PanelRetry.swift,
 				PermissionNotice.swift,
 				ProblemState.swift,
 				SliderSteps.swift,
+				StatusMenuEntry.swift,
 				SunSchedule.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;

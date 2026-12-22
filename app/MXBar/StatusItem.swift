@@ -1,0 +1,287 @@
+import AppKit
+import SwiftUI
+
+/// MXBar's menu bar icon. A click opens the panel, a right click or a
+/// Control-click the menu.
+///
+/// It's AppKit's because SwiftUI's `MenuBarExtra` can't tell the clicks apart.
+/// The panel copies the one `MenuBarExtra` makes: the same kind of window,
+/// glass and place.
+///
+/// The panel's content exists only while the panel is open. `open()` puts it
+/// in and `close()` takes it out, and every way of closing ends in `close()`,
+/// so the live preview always lets go of the camera.
+@MainActor
+final class StatusItem: NSObject {
+    private let perform: (StatusMenuEntry) -> Void
+    private var makeContent: () -> NSView = { NSView() }
+    private var item: NSStatusItem?
+    private lazy var panel = makePanel()
+    private var isOpen = false
+    /// Clicks in other apps, watched while the panel is open.
+    private var clickMonitor: Any?
+    private var observations: [NSKeyValueObservation] = []
+    /// When the panel or the menu last closed, in seconds since startup.
+    private var closedAt: TimeInterval = 0
+    /// The last mouse event acted on, by its time.
+    private var handledEvent: TimeInterval?
+
+    /// `content` is given what to call when one of the menu's entries is
+    /// chosen in the panel.
+    init<Content: View>(perform: @escaping (StatusMenuEntry) -> Void,
+                        @ViewBuilder content: @escaping (@escaping (StatusMenuEntry) -> Void) -> Content) {
+        self.perform = perform
+        super.init()
+        makeContent = { [unowned self] in
+            NSHostingView(rootView: PanelBackground(onResize: { [weak self] in self?.place($0) }) {
+                content { [weak self] in self?.choose($0) }
+            })
+        }
+    }
+
+    /// Put the icon in the menu bar. Called once, when MXBar has launched.
+    func install() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.item = item
+        // The name `MenuBarExtra` gave it, so it keeps its place.
+        item.autosaveName = "Item-0"
+        // Also as `MenuBarExtra` had it: dragging the icon out of the menu bar
+        // quits MXBar, and it's back at the next launch. The switch in System
+        // Settings is separate, and is macOS's to apply.
+        item.behavior = [.removalAllowed, .terminationOnRemoval]
+        item.isVisible = true
+        if let button = item.button {
+            button.image = MenuBarIcon.image
+            button.setAccessibilityLabel("MXBar")
+            button.target = self
+            button.action = #selector(clicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        if #available(macOS 27, *) {
+            // macOS says when to open and close, so the panel takes its turn
+            // with the menus and keyboard navigation of the menu bar. The
+            // action is left with right clicks, and presses from VoiceOver.
+            item.expandedInterfaceDelegate = self
+            item.button?.sendAction(on: .rightMouseUp)
+        }
+        closeWhenInterrupted(item)
+    }
+
+    // MARK: Clicks
+
+    @objc private func clicked() {
+        // A press from the keyboard or VoiceOver has no event of its own, and
+        // finds the last click's still current.
+        let event = NSApplication.shared.currentEvent.flatMap { $0.timestamp == handledEvent ? nil : $0 }
+        handledEvent = event?.timestamp ?? handledEvent
+        if let event, event.window === item?.button?.window,
+           StatusMenuEntry.isAsked(by: event.type, event.modifierFlags) {
+            showMenu()
+        } else if isOpen {
+            close()
+        } else {
+            open()
+        }
+    }
+
+    /// Whether something closed so recently that the click being handled is
+    /// the one that closed it.
+    private var hasJustClosed: Bool {
+        ProcessInfo.processInfo.systemUptime - closedAt < 0.3
+    }
+
+    // MARK: Menu
+
+    private func showMenu() {
+        close()
+        guard let button = item?.button else { return }
+        let menu = NSMenu()
+        for entry in StatusMenuEntry.allCases {
+            if entry.startsGroup { menu.addItem(.separator()) }
+            let menuItem = NSMenuItem(title: entry.title, action: #selector(chose),
+                                      keyEquivalent: entry.commandKey.map(String.init) ?? "")
+            menuItem.target = self
+            menuItem.representedObject = entry
+            menu.addItem(menuItem)
+        }
+        button.highlight(true)
+        // Returns when the menu has closed.
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + PanelPlacement.gap), in: button)
+        button.highlight(false)
+        closedAt = ProcessInfo.processInfo.systemUptime
+    }
+
+    @objc private func chose(_ sender: NSMenuItem) {
+        guard let entry = sender.representedObject as? StatusMenuEntry else { return }
+        choose(entry)
+    }
+
+    private func choose(_ entry: StatusMenuEntry) {
+        close()
+        perform(entry)
+    }
+
+    // MARK: Panel
+
+    private func open() {
+        guard !isOpen, !hasJustClosed, item?.button?.window != nil else { return }
+        isOpen = true
+        let content = makeContent()
+        panel.contentView = content
+        place(content.fittingSize)
+        panel.makeKeyAndOrderFront(nil)
+        // Something closed it on the way in.
+        guard isOpen else { return panel.orderOut(nil) }
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.clickedElsewhere() }
+        }
+        // After the click, whose end takes the highlight off.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isOpen, !hasSession else { return }
+            item?.button?.highlight(true)
+        }
+    }
+
+    /// Close the panel and take its content out. Does nothing when it's closed.
+    private func close() {
+        guard isOpen else { return }
+        isOpen = false
+        closedAt = ProcessInfo.processInfo.systemUptime
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+        panel.orderOut(nil)
+        panel.contentView = nil
+        item?.button?.highlight(false)
+        endSession()
+    }
+
+    private func closeIfHidden() {
+        if !panel.isVisible { close() }
+    }
+
+    /// Put the panel under the icon at its content's size.
+    private func place(_ size: CGSize) {
+        guard isOpen, let icon = item?.button?.window,
+              let screen = icon.screen ?? NSScreen.main else { return }
+        panel.setFrame(PanelPlacement.frame(size: size, under: icon.frame, within: screen.visibleFrame),
+                       display: true)
+    }
+
+    private func clickedElsewhere() {
+        // A click on the icon closes the panel when it ends. Closing it here
+        // as well would leave that click to open it again.
+        if let icon = item?.button?.window?.frame, icon.contains(NSEvent.mouseLocation) { return }
+        close()
+    }
+
+    /// Close the panel for everything but a click: it was hidden or stopped
+    /// being the key window, the icon went, or the screen changed under it.
+    private func closeWhenInterrupted(_ item: NSStatusItem) {
+        observations = [
+            panel.observe(\.isVisible) { [weak self] _, _ in
+                // Looked at afterwards: a panel being shown sends this too,
+                // while it still says it's hidden.
+                DispatchQueue.main.async { self?.closeIfHidden() }
+            },
+            item.observe(\.isVisible) { [weak self] _, _ in
+                MainActor.assumeIsolated { if self?.item?.isVisible == false { self?.close() } }
+            }
+        ]
+        let workspace = NSWorkspace.shared.notificationCenter
+        let interruptions: [(NotificationCenter, Notification.Name, Any?)] = [
+            (.default, NSWindow.didResignKeyNotification, panel),
+            (.default, NSApplication.didResignActiveNotification, nil),
+            (.default, NSApplication.didHideNotification, nil),
+            (.default, NSApplication.didChangeScreenParametersNotification, nil),
+            (workspace, NSWorkspace.activeSpaceDidChangeNotification, nil),
+            (workspace, NSWorkspace.screensDidSleepNotification, nil),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, nil)
+        ]
+        for (center, name, object) in interruptions {
+            center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.close() }
+            }
+        }
+    }
+
+    private func makePanel() -> NSPanel {
+        let panel = MenuBarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: true)
+        panel.title = "MXBar"
+        panel.level = .popUpMenu
+        // On the current desktop, over a full-screen app too.
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        // Hiding MXBar's windows (⌘H) mustn't stop the icon from working.
+        panel.canHide = false
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.onCancel = { [weak self] in self?.close() }
+        return panel
+    }
+}
+
+// MARK: Sessions
+
+/// From macOS 27 a "session" tracks the open panel, from the click that opens
+/// it to whatever closes it.
+@available(macOS 27, *)
+extension StatusItem: @MainActor NSStatusItemExpandedInterfaceDelegate {
+    func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        if NSEvent.modifierFlags.contains(.control) {
+            session.cancel()
+            // Once macOS has finished with the session: the menu waits here
+            // until it's closed.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !hasJustClosed else { return }
+                showMenu()
+            }
+            return
+        }
+        open()
+        if !isOpen { session.cancel() }
+    }
+
+    func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+        close()
+    }
+}
+
+private extension StatusItem {
+    var hasSession: Bool {
+        if #available(macOS 27, *) { item?.expandedInterfaceSession != nil } else { false }
+    }
+
+    func endSession() {
+        if #available(macOS 27, *) { item?.expandedInterfaceSession?.cancel() }
+    }
+}
+
+/// A borderless panel that takes the keyboard without making MXBar the active
+/// app, and closes on Escape.
+private final class MenuBarPanel: NSPanel {
+    var onCancel: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { onCancel?() }
+}
+
+/// The glass behind the panel's content, in the shape of the system's own
+/// menu bar panels. Reports its size whenever it changes.
+private struct PanelBackground<Content: View>: View {
+    let onResize: (CGSize) -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .glassEffect(.regular, in: .rect(cornerRadius: 16, style: .continuous))
+            .onGeometryChange(for: CGSize.self, of: \.size) { onResize($0) }
+            // While the window catches up with a new height, the top stays put.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
