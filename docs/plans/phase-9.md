@@ -1,6 +1,6 @@
 # Phase 9 plan: the light belongs to the camera, and a round of polish
 
-Agreed 22 Dec 2026. Mockups the owner chose from are in `phase-9-mockups/` (untracked; not to be committed).
+Agreed 22 Dec 2026. The mockups the owner chose from were review material and were deleted once the phase was built.
 
 ## Context
 
@@ -171,4 +171,4 @@ How Keep works at night:
 - Before sunset the older rule still applies. A Keep in the last 45 minutes of the day can therefore move the night's first point and leave the night uneven.
 - A curve of two points at one level has no separate day, so a Keep at night changes all of it.
 
-Still to check: the new page and the dimmed city results on screen, and a KVM switch while the page is open. None of it has been rendered. The off-screen render script, `target/panel-preview/Real/build.sh`, puts real windows on the screen (`Seats.swift` and `Float.swift`), so it was left alone; fix that before it's used again.
+Still to check: the new page and the dimmed city results on screen, and a KVM switch while the page is open. None of it has been rendered. The throwaway render project under `target/` was deleted at clean-up; an earlier version of it put real windows on the screen, so a future one must render off screen only.
