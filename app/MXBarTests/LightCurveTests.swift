@@ -163,6 +163,18 @@ struct LightCurveTests {
         }
     }
 
+    @Test func aPointPlacedByHandKeepsARoundDistanceFromTheSun() {
+        let sun = SunTimes(sunrise: 341, sunset: 1205)
+        #expect(LightCurve.snapped(463, sun: sun) == 461)
+        #expect(LightCurve.snapped(1052, sun: sun) == 1050)
+        #expect(LightCurve.snapped(1204, sun: sun) == 1205)
+    }
+
+    @Test func theNearestPointCountsAcrossMidnight() {
+        #expect(Self.old.nearest(to: 5, sun: sun)?.id == 3)
+        #expect(Self.old.nearest(to: 600, sun: sun)?.id == 1)
+    }
+
     @Test func valuesAreKeptWithinWhatTheLightHas() {
         var curve = Self.old
         curve.setBrightness(0, of: 1)

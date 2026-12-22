@@ -66,15 +66,12 @@ struct CameraPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Profile and framing first, for the minute before a call, then the
-    /// picture's exposure, colour and focus.
+    /// Profile and framing first, for the minute before a call, then the light
+    /// on the picture, and its exposure, colour and focus.
     @ViewBuilder private var controls: some View {
         if let panel = camera.panel {
             ProfileCard(panel: panel)
             FramingCard(panel: panel)
-            ExposureCard(panel: panel)
-            ColourCard(panel: panel)
-            FocusCard(panel: panel)
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -82,6 +79,13 @@ struct CameraPanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(padding: 14)
+        }
+        // Outside, so it doesn't wait for the camera.
+        LightingCard()
+        if let panel = camera.panel {
+            ExposureCard(panel: panel)
+            ColourCard(panel: panel)
+            FocusCard(panel: panel)
         }
     }
 }

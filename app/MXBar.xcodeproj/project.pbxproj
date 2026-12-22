@@ -101,7 +101,6 @@
 				KeyLightReport.swift,
 				KeyLightThrottle.swift,
 				LightCurve.swift,
-				LocationEntry.swift,
 				LoginItems.swift,
 				PanelMouse.swift,
 				PanelPlacement.swift,

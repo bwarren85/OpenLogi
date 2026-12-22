@@ -131,6 +131,11 @@ struct LightCurve: Equatable, Sendable {
 
     func point(_ id: Int) -> Point? { points.first { $0.id == id } }
 
+    /// The point nearest a time of day.
+    func nearest(to minute: Double, sun: SunTimes) -> Point? {
+        placed(sun).min { Self.distance($0.minute, minute) < Self.distance($1.minute, minute) }?.point
+    }
+
     func minute(of id: Int, sun: SunTimes) -> Double? {
         placed(sun).first { $0.point.id == id }?.minute
     }
@@ -180,11 +185,11 @@ struct LightCurve: Equatable, Sendable {
     /// that's close by, or when the curve is full, and adds one otherwise.
     func keeping(brightness: Int?, kelvin: Int?, at minute: Double, sun: SunTimes) -> LightCurve {
         let usual = level(at: minute, sun: sun)
-        let nearest = placed(sun).min { Self.distance($0.minute, minute) < Self.distance($1.minute, minute) }
         var kept = self
         let id: Int
-        if let nearest, !canAdd || Self.distance(nearest.minute, minute) <= Self.keepRadius {
-            id = nearest.point.id
+        if let nearest = nearest(to: minute, sun: sun), let place = self.minute(of: nearest.id, sun: sun),
+           !canAdd || Self.distance(place, minute) <= Self.keepRadius {
+            id = nearest.id
             kept.place(id, at: minute, sun: sun)
         } else {
             id = kept.insert(usual, at: minute, sun: sun)
@@ -258,6 +263,17 @@ struct LightCurve: Equatable, Sendable {
         let day = sun.dayLength
         return (scale(byDay: true, in: day), scale(byDay: false, in: Self.dayMinutes - day))
     }
+
+    /// The time nearest `minute` that's a round distance from the sun, for
+    /// placing a point by hand.
+    static func snapped(_ minute: Double, sun: SunTimes) -> Double {
+        let offset = [sun.sunrise, sun.sunset].map { signedDistance(from: $0, to: minute) }
+            .min { abs($0) < abs($1) } ?? 0
+        return minute - offset + (offset / placeStep).rounded() * placeStep
+    }
+
+    /// The steps a point is placed in by hand, in minutes.
+    static let placeStep = 5.0
 
     // MARK: Round the clock
 
