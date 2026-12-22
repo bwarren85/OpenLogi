@@ -14,8 +14,15 @@ import SwiftUI
                  scheme: .light)
 }
 
-#Preview("B Manual temperature", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview { $0.commitTemperature(5200) }, mice: [.preview(.master, 62)])
+#Preview("B Set by hand", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview {
+        $0.commitBrightness(40)
+        $0.commitTemperature(5200)
+    }, mice: [.preview(.master, 62)])
+}
+
+#Preview("B Brightness without Auto", traits: .sizeThatFitsLayout) {
+    PreviewPanel(light: .preview { $0.setAdjustsBrightness(false) }, mice: [.preview(.master, 62)])
 }
 
 #Preview("C Light off", traits: .sizeThatFitsLayout) {
@@ -138,14 +145,15 @@ private extension PanelMouse {
 }
 
 private extension KeyLightModel {
-    /// On at 40%, half an hour before sunset, so the schedule gives 4300 K.
+    /// On in Auto half an hour before sunset, so the time of day gives 26%
+    /// and 4300 K.
     static func preview(hasDongle: Bool = true, failure: KeyLightFailure? = nil,
                         then change: (KeyLightModel) -> Void = { _ in }) -> KeyLightModel {
         let evening = Calendar.current.date(
             from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 32, second: 30)) ?? .now
         let light = KeyLightModel(driver: PreviewLight(isDonglePresent: hasDongle, failure: failure),
-                                  store: MemoryDefaults(), now: { evening })
-        light.commitBrightness(40)
+                                  sensor: PreviewSensor(), store: MemoryDefaults(), now: { evening })
+        light.setOn(true)
         change(light)
         return light
     }
@@ -165,6 +173,11 @@ private final class PreviewLight: KeyLightSending {
     func send(_ commands: [KeyLightCommand]) {}
     func sendNow(_ commands: [KeyLightCommand]) {}
     func drag(_ command: KeyLightCommand) {}
+}
+
+/// Never runs a shortcut.
+private struct PreviewSensor: RoomSensorReading {
+    func lux(from shortcut: String) async throws(RoomSensorFailure) -> Double { throw .noNumber }
 }
 
 /// Starts empty and saves nothing, so previews don't share or keep a state.
