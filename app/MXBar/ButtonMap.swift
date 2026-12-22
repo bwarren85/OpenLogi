@@ -417,7 +417,9 @@ struct ActionInspector: View {
     }
 
     private func row(_ title: String, _ picker: ActionPicker) -> some View {
-        HStack {
+        var picker = picker
+        picker.name = "\(control.label), \(title)"
+        return HStack {
             Text(title)
             Spacer(minLength: 12)
             picker
@@ -434,6 +436,8 @@ struct ActionPicker: View {
     /// Whether "Do Nothing" is offered; app overrides clear with their own button.
     var offersNone = true
     let pick: (ActionChoice) -> Void
+    /// What VoiceOver calls the menu, before its current action.
+    var name = ""
 
     @State private var recording = false
 
@@ -457,6 +461,7 @@ struct ActionPicker: View {
                 .lineLimit(1)
         }
         .fixedSize()
+        .accessibilityLabel("\(name), \(current?.label ?? noneLabel)")
         .popover(isPresented: $recording, arrowEdge: .bottom) {
             ActionShortcutRecorder(cancel: { recording = false }) { keys in
                 guard let action = buttons.shortcut(keys) else { return false }

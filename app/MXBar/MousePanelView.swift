@@ -471,6 +471,7 @@ private struct SettingSlider: View {
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     .help("Go back to the default")
+                    .accessibilityLabel("Reset \(title)")
             }
         }
     }
