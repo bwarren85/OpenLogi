@@ -17,7 +17,7 @@ struct ButtonMap: View {
     private static let calloutWidth: CGFloat = 170
 
     var body: some View {
-        if let art = buttons.art, let image = NSImage(contentsOfFile: art.imagePath) {
+        if let art = buttons.art, let image = buttons.artImage {
             picture(art: art, image: image)
         } else if buttons.artUnavailable {
             calloutList(panel.controls)
