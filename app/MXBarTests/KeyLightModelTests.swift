@@ -96,15 +96,13 @@ final class KeyLightModelTests {
         #expect(driver.sent.count == 2)
     }
 
-    @Test func theBrightnessFollowsTheClockInSteps() async throws {
+    @Test func theBrightnessFollowsTheClock() async throws {
         let model = model(interval: .milliseconds(10))
         model.setOn(true)
-        time += 9 * 3600
-        try await wait { model.brightness == 10 }
-        let levels = driver.sent.dropFirst().flatMap { sent -> [KeyLightCommand] in
-            if case .ordered(let commands) = sent { commands.filter { $0.kind == .brightness } } else { [] }
-        }
-        #expect(levels == stride(from: 70, through: 10, by: -10).map { .brightness($0) })
+        time += 6 * 3600 // 18:00, halfway down
+        try await wait { model.brightness == 45 }
+        #expect(driver.sent.last == .ordered([.brightness(45)]))
+        #expect(driver.sent.count == 2)
     }
 
     @Test func aChangedBrightnessSettingAppliesAtOnce() {

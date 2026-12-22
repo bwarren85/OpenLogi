@@ -183,12 +183,14 @@ struct KeyLightAutomationTests {
         #expect(later.commands == [.temperature(4300), .brightness(90)])
     }
 
-    @Test mutating func ticksMoveTheBrightnessByTenAtMost() {
-        on(.setOn(true), brightness: 40)
-        let up = (1...4).map { _ in on(.tick, brightness: 65).commands }
-        #expect(up == [[.brightness(50)], [.brightness(60)], [.brightness(65)], []])
-        let down = (1...3).map { _ in on(.tick, brightness: 48).commands }
-        #expect(down == [[.brightness(55)], [.brightness(48)], []])
+    @Test mutating func ticksSendTheBrightnessOnlyWhenItChanges() {
+        on(.setOn(true))
+        let same = on(.tick)
+        let changed = on(.tick, brightness: 41)
+        let again = on(.tick, brightness: 41)
+        #expect(same == Self.nothing)
+        #expect(changed.commands == [.brightness(41)])
+        #expect(again == Self.nothing)
     }
 
     @Test mutating func aTickSendsTemperatureThenBrightness() {
