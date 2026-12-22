@@ -80,6 +80,8 @@ Debug builds now use `com.bwarren85.mxbar.debug` and `com.bwarren85.mxbar.debug.
 
 Not confirmed: that macOS's entry for MXBar pointed at a test copy. Reading it needs Full Disk Access.
 
+At 11:59, with every test copy gone and MXBar reopened, Tuck still couldn't hide the icon: macOS removed four other icons and left MXBar's. The Mac was then due to be wiped, which should clear the entry. If the fault returns, `scripts/reset-menu-bar-entry.py` backs up the list, removes MXBar's entries and lets macOS rebuild them. It needs Full Disk Access for Terminal, and has only been tested on dummy lists, never the real one.
+
 Not known: why Tuck switched MXBar off, and why opening Tuck didn't show it again. If it happens with no test copy involved, start there. To see macOS's decisions:
 
     /usr/bin/log show --last 1h --info --predicate 'process == "MenuBarAgent" AND eventMessage CONTAINS "isAllowed"'
