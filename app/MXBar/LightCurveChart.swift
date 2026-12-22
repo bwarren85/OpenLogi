@@ -157,7 +157,8 @@ struct LightCurveChart: View {
             .focusable()
             .focusEffectDisabled()
             .focused($focused, equals: point.id)
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward],
+            // A Mac's Delete key sends U+007F, which `.delete` isn't.
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, "\u{7F}", .deleteForward],
                         phases: [.down, .repeat]) { press in
                 // Focus can be on a point that isn't selected, unseen.
                 guard isSelected else { return .ignored }
