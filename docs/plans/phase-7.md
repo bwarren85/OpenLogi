@@ -478,9 +478,9 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `fix(app): forget the floating preview's old size when snapping is off`.
 
 **e. Decode the mouse picture once.** `ButtonMap.swift:20` calls `NSImage(contentsOfFile:)` in `body`, so every hover decodes the file again; if the file is gone the view spins forever.
-- [ ] In `ButtonsModel.loadArt`, decode on the queue and publish `private(set) var artImage: NSImage?` with `art`. A file that won't decode counts as a failure (`artUnavailable = true`). `ButtonMap` reads `buttons.artImage`.
-- [ ] Cache `AppInfo.name` and `AppInfo.icon` (`ButtonsModel.swift:210-218`) in a `@MainActor` static dictionary keyed by bundle id.
-- [ ] Commit `perf(app): decode the mouse picture once`.
+- [x] In `ButtonsModel.loadArt`, decode on the queue and publish `private(set) var artImage: NSImage?` with `art`. A file that won't decode counts as a failure (`artUnavailable = true`). `ButtonMap` reads `buttons.artImage`.
+- [x] Cache `AppInfo.name` and `AppInfo.icon` (`ButtonsModel.swift:210-218`) in a `@MainActor` static dictionary keyed by bundle id.
+- [x] Commit `perf(app): decode the mouse picture once`.
 
 **f. Labels for VoiceOver.** The "Reset" and "Auto" buttons and the action menus aren't tied to their row (`MousePanelView.swift:462`, `CameraPanelView.swift:668`, `ButtonMap.swift:419-425`).
 - [ ] Add `.accessibilityLabel` that includes the row or control title: `Reset \(title)`, `Auto \(title)`, and `\(control name), \(current action)` on the menus.

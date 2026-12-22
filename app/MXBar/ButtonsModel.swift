@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageIO
 import Observation
 
 /// One mouse's button mappings, its render, and the app profile being edited.
@@ -13,6 +14,8 @@ final class ButtonsModel {
     /// `nil` until the first read finishes.
     private(set) var panel: BindingsPanel?
     private(set) var art: MouseArt?
+    /// `art`'s render, decoded.
+    private(set) var artImage: NSImage?
     /// No render could be fetched or found in the cache.
     private(set) var artUnavailable = false
     private(set) var catalog: [ActionChoice] = []
@@ -128,17 +131,18 @@ final class ButtonsModel {
         let mouse = mouse
         let cache = DeviceImages.cache.path
         queue.async {
-            let result = Result { try bridge.mouseArt(mouse: mouse, cacheDir: cache) }
+            let art = try? bridge.mouseArt(mouse: mouse, cacheDir: cache)
+            let image = art.flatMap { decodeImage(atPath: $0.imagePath) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self.loadingArt = false
-                    switch result {
-                    case .success(let art):
-                        self.art = art
-                        self.artUnavailable = false
-                    case .failure:
+                    guard let art, let image else {
                         self.artUnavailable = true
+                        return
                     }
+                    self.art = art
+                    self.artImage = image
+                    self.artUnavailable = false
                 }
             }
         }
@@ -176,6 +180,14 @@ final class ButtonsModel {
             if isWrite, calls == 0 { refresh() }
         }
     }
+}
+
+/// The picture in the file at `path`, decoded now rather than when first drawn.
+private func decodeImage(atPath path: String) -> NSImage? {
+    let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+    guard let source = CGImageSourceCreateWithURL(URL(filePath: path) as CFURL, nil),
+          let image = CGImageSourceCreateImageAtIndex(source, 0, options) else { return nil }
+    return NSImage(cgImage: image, size: .zero)
 }
 
 extension BindingError {
@@ -225,13 +237,24 @@ extension Direction {
 /// An app's name and icon, from its bundle id.
 @MainActor
 enum AppInfo {
+    // Views ask on every redraw. An app that isn't found isn't cached, so it
+    // shows up once installed.
+    private static var names: [String: String] = [:]
+    private static var icons: [String: NSImage] = [:]
+
     static func name(_ id: String) -> String {
+        if let name = names[id] { return name }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        names[id] = name
+        return name
     }
 
     static func icon(_ id: String) -> NSImage? {
+        if let icon = icons[id] { return icon }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        icons[id] = icon
+        return icon
     }
 }
