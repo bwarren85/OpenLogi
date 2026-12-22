@@ -29,7 +29,7 @@ Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow 
 
 - Mouse settings: DPI with presets, SmartShift (mode, threshold, ratchet force), scroll direction, wheel resolution, smooth scrolling, haptic panel press force (MX Master 4), hold Back/Forward for horizontal scrolling (MX Anywhere 3S). Remapping and per-app profiles come in Phase 4.
 - Camera: live preview, FOV presets (90/78/65°), exposure, colour and focus controls, built-in and saved profiles, resolution and frame rate that also apply to other apps using the camera. HDR is always forced off and never shown.
-- Key light: brightness and colour temperature, by hand or automatically: on with the camera, dark when it stops, with a temperature that follows the time of day. Its controls are in the menu bar panel and its set-once options in Settings; the main window has none.
+- Key light: brightness and colour temperature, by hand or automatically: on with the camera, dark when it stops, with a temperature that follows the time of day and a brightness that follows a room light sensor (read through a shortcut the user made) or the time of day. Its controls are in the menu bar panel and its set-once options in Settings; the main window has none.
 - The menu bar panel has no camera controls and no mouse settings.
 - Native SwiftUI on macOS 26; native controls (switches, sliders, pickers) are kept.
 - Not in scope: other devices, Easy-Switch, Flow, the Actions Ring, Show Mode, an HDR toggle, accounts or telemetry of any kind.

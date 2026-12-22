@@ -15,7 +15,7 @@ No upstream crate and no bridge change: the light is pure Swift in `app/`, with 
 From the brief (§9), plus the answers given in planning:
 
 - Camera profile chips leave the panel (with field of view). They stay on the camera page.
-- One remembered brightness, not one per profile.
+- One remembered brightness, not one per profile. (Changed the same day: see "Brightness Auto and the room sensor".)
 - KVM switches the Brio away mid-stream: treated as a stop; the light goes dark after the grace period.
 - Schedule defaults: day 5600 K, evening 3200 K, 60-minute blends. Blend length is fixed, not a setting.
 - Mouse batteries: always shown, small; a stronger "low" treatment under 15% (the existing red threshold; amber under 30% stays).
@@ -157,6 +157,30 @@ To check on hardware:
 - the panel's place on a second display, at the screen's edge and over a full-screen app;
 - the icon after a login launch, in the same place as before, and the System Settings > Menu Bar switch and Tuck or Thaw still hiding it;
 - the More button and the sliders from the keyboard and VoiceOver.
+
+### Brightness Auto and the room sensor (added 22 Dec 2026)
+
+Brightness gets an Auto mode like the temperature's, in place of the one remembered brightness. At night the user needs about 10%; in full daylight, 90 to 100%.
+
+Decisions:
+- Auto is the default, and the row reads "Auto · 10%". Moving the slider takes over until the light next goes dark, then Auto resumes; an Auto button returns to it sooner. Moving the slider while the light is off still switches it on.
+- **Two switches in Settings turn it off**, because the sensor (an Aqara FP300) is sometimes unreliable. "Adjust brightness automatically" (on by default) off means one remembered level as before: no Auto on the row, no shortcut runs, no changes by the minute. It keeps the level the light last had. "Use the room sensor" (off by default) off means Auto follows only the time of day and the shortcut never runs; its name is kept.
+- **The room sensor comes first**, when it's switched on and a shortcut is named. The user's HomeKit lux sensor sits above the light, facing the window, and reads the same (16 lux) with the light on or off, so the two can't chase each other. MXBar has no HomeKit code: it runs a shortcut the user made ("Room Lux"), which prints `15.999 lx`.
+- MXBar runs the shortcut with `/usr/bin/shortcuts run` when the light comes on in Auto, then once a minute while it stays on in Auto. It never starts a run with the light off. Runs start at least a minute apart, so a light switched off and on again uses the reading it has. A run is ended after 10 seconds and counts as failed. A sensor stuck on a believable value isn't detected; the switch and the slider are for that.
+- The first number in the output is the reading, with a decimal point or comma; the unit is ignored. A lone comma or point with three digits after it counts as a thousands separator only where the Mac's region writes thousands that way, so 1,234 lx isn't read as 1.2.
+- **Lux to brightness** runs through two points set in Settings, evenly by the logarithm of the lux, and holds their brightness outside them: 16 lux gives 10%, 500 lux gives 90%. The 16 is measured; the 500 is a guess, to be calibrated over a few weeks of calls. Whole percent, never below 1.
+- **The time of day is the fallback**: without the sensor, after a failed run, and when the light comes on with no reading less than 5 minutes old. 10% from sunset to sunrise, up to 80% over the 2 hours after sunrise, and back down over the 2 hours before sunset. Sunrise and sunset are the temperature's, including the fixed 07:00 and 19:00. The day and night brightness are settings; the 2 hours aren't.
+- **Gradual changes:** each minute the brightness moves at most 10 points towards Auto's value. It applies in full when the light comes on, when Auto is chosen again, when a setting changes, and at the first reading after a start from the time of day.
+- A light that is already on is re-sent its last brightness, not a new one, when the dongle returns or a call starts.
+- The panel's tooltip and VoiceOver value say whether the room sensor or the time of day sets the brightness. A failing sensor adds nothing else to the panel; Settings shows the last error under the shortcut's name.
+- Saved state from before this change still loads, with the defaults above.
+- The temperature works as before.
+
+New files: `RoomSensor.swift` (pure: the settings, the curve, reading the output) and `ShortcutSensor.swift` (the `RoomSensorReading` protocol and the shortcut runner). The rest extends `SunSchedule`, `KeyLightAutomation`, `KeyLightModel` and the light's panel and Settings views.
+
+To check on the Mac:
+- the shortcut run from inside MXBar, and any permission macOS asks for the first time;
+- Auto through a day of calls, noting the time, the lux and the brightness wanted, to set the 500 lux point and the day brightness.
 
 Still to check on hardware:
 - A: whether macOS asks for Input Monitoring when the signed app opens the dongle (`MXBAR_LIGHT_CHECK=1` in a Debug run).
