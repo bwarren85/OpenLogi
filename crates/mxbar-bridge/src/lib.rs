@@ -481,17 +481,15 @@ mod tests {
                 action: bindings::choice(&Action::MissionControl)
             }
         );
-        let (_, awake) = awake_with_defaults_stored();
-        assert_eq!(panel.controls, awake.controls);
+        assert_eq!(panel.controls, panel_with_defaults_stored().controls);
     }
 
     /// The panel of a mouse whose defaults were saved.
-    fn awake_with_defaults_stored() -> (String, BindingsPanel) {
+    fn panel_with_defaults_stored() -> BindingsPanel {
         let mut config = Config::default();
         let key = "unit:01020304".to_owned();
         bindings::fill_missing_defaults(&mut config, &[(MouseId::Master, key.clone())]);
-        let panel = bindings::panel(&config, &key, MouseId::Master, None);
-        (key, panel)
+        bindings::panel(&config, &key, MouseId::Master, None)
     }
 
     #[test]
