@@ -82,11 +82,11 @@ Defect: Swift can't tell when a listed mouse gains the identity its buttons are 
 **Interfaces:**
 - Produces: `Mouse.has_identity: bool` (Swift: `hasIdentity`), the last field of the record. True when `pointer::target(inventory, mouse, config)` would return a `key`. Derive it from the same inventory field that function reads; don't duplicate its rule, call or share it.
 
-- [ ] **Step 1: failing test** in the `devices.rs` test module: `a_mouse_without_a_key_has_no_identity` (build the inventory the existing tests use, without the identity, assert `!mouse.has_identity`) and `a_mouse_with_a_key_has_an_identity`.
-- [ ] **Step 2:** `cargo test -p mxbar-bridge identity` fails to compile (no such field).
-- [ ] **Step 3: add the field** and fill it in `devices::mice`. Because `Mice` is compared before `on_mice` is sent, an identity arriving now triggers an update.
-- [ ] **Step 4:** tests pass; build the app twice; fix Swift call sites.
-- [ ] **Step 5: commit** `feat(bridge): report whether a mouse has an identity yet`.
+- [x] **Step 1: failing test** in the `devices.rs` test module: `a_mouse_without_a_key_has_no_identity` (build the inventory the existing tests use, without the identity, assert `!mouse.has_identity`) and `a_mouse_with_a_key_has_an_identity`.
+- [x] **Step 2:** `cargo test -p mxbar-bridge identity` fails to compile (no such field).
+- [x] **Step 3: add the field** and fill it in `devices::mice`. Because `Mice` is compared before `on_mice` is sent, an identity arriving now triggers an update.
+- [x] **Step 4:** tests pass; build the app twice; fix Swift call sites.
+- [x] **Step 5: commit** `feat(bridge): report whether a mouse has an identity yet`.
 
 ### Task 3: the bridge reports the agent's permissions
 

@@ -4,10 +4,13 @@
 //! an agent or hardware.
 
 use openlogi_camera::Camera;
+use openlogi_core::config::Config;
 use openlogi_core::device::{
     BatteryInfo, BatteryLevel, BatteryStatus, DeviceInventory, PairedDevice,
 };
 use openlogi_core::hid::route::is_receiver_pid;
+
+use crate::pointer;
 
 /// The MX Master 4. The "for Mac" edition reports its own codename but the
 /// same wireless PID (read from the real mouse; the plain one is upstream's
@@ -144,6 +147,9 @@ pub struct Mouse {
     /// Moves when the mouse reports changing a setting itself (a DPI button,
     /// a SmartShift press): re-read its pointer settings.
     pub settings_revision: u64,
+    /// The mouse has reported what its settings are saved under. Until it
+    /// does, its buttons can be neither read nor written.
+    pub has_identity: bool,
 }
 
 /// The two supported mice. `None` means the agent doesn't know the mouse at all.
@@ -165,14 +171,14 @@ pub struct Brio {
 /// more than once (Bolt and Bluetooth at the same time), the online entry wins.
 #[must_use]
 pub fn mice(inventory: &[DeviceInventory]) -> Mice {
+    let find = |id| locate(inventory, id).map(|found| mouse(inventory, &found, id));
     Mice {
-        master: locate(inventory, MouseId::Master).map(|found| mouse(&found, MouseId::Master)),
-        anywhere: locate(inventory, MouseId::Anywhere)
-            .map(|found| mouse(&found, MouseId::Anywhere)),
+        master: find(MouseId::Master),
+        anywhere: find(MouseId::Anywhere),
     }
 }
 
-fn mouse(found: &Located<'_>, id: MouseId) -> Mouse {
+fn mouse(inventory: &[DeviceInventory], found: &Located<'_>, id: MouseId) -> Mouse {
     let device = found.device;
     let model = id.model();
     let transport = if is_receiver_pid(found.inventory.receiver.product_id) {
@@ -189,6 +195,10 @@ fn mouse(found: &Located<'_>, id: MouseId) -> Mouse {
         online: device.online,
         battery: device.battery.as_ref().map(battery),
         settings_revision: device.settings_revision,
+        // The saved config only chooses which key a mouse gets, so an empty
+        // one answers whether there is one.
+        has_identity: pointer::target(inventory, id, &Config::default())
+            .is_some_and(|target| target.key.is_some()),
     }
 }
 
@@ -230,7 +240,8 @@ pub fn brio(camera: &Camera) -> Brio {
 
 #[cfg(test)]
 mod tests {
-    use openlogi_core::device::{DeviceKind, ReceiverInfo};
+    use openlogi_core::device::{DeviceKind, DeviceModelInfo, DeviceTransports, ReceiverInfo};
+    use openlogi_core::hid::route::DIRECT_DEVICE_INDEX;
 
     use super::*;
 
@@ -363,6 +374,39 @@ mod tests {
 
         assert!(anywhere.online);
         assert_eq!(anywhere.transport, Transport::Bluetooth);
+    }
+
+    /// A Bluetooth Anywhere 3S, keyed only by what the mouse says about itself.
+    fn direct_anywhere(model_info: Option<DeviceModelInfo>) -> DeviceInventory {
+        let mut anywhere = device(Some("MX Anywhere 3S"), None, true);
+        anywhere.slot = DIRECT_DEVICE_INDEX;
+        anywhere.model_info = model_info;
+        entry(0xb037, vec![anywhere])
+    }
+
+    #[test]
+    fn a_mouse_without_a_key_has_no_identity() {
+        let inventory = [direct_anywhere(None)];
+
+        let mouse = mice(&inventory).anywhere.expect("MX Anywhere 3S");
+
+        assert!(!mouse.has_identity);
+    }
+
+    #[test]
+    fn a_mouse_with_a_key_has_an_identity() {
+        let inventory = [direct_anywhere(Some(DeviceModelInfo {
+            entity_count: 1,
+            serial_number: None,
+            unit_id: [1, 2, 3, 4],
+            transports: DeviceTransports::default(),
+            model_ids: [0xb037, 0, 0],
+            extended_model_id: 0,
+        }))];
+
+        let mouse = mice(&inventory).anywhere.expect("MX Anywhere 3S");
+
+        assert!(mouse.has_identity);
     }
 
     #[test]
