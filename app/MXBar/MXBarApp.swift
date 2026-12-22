@@ -57,6 +57,7 @@ struct MXBarApp: App {
                 .environment(model)
                 .environment(floating)
                 .environment(loginItems)
+                .environment(keyLight)
         }
         .defaultSize(width: 1280, height: 820)
         // Opens at launch and when MXBar is opened again; the app delegate
@@ -81,7 +82,6 @@ struct MXBarApp: App {
             SettingsView()
                 .environment(floating)
                 .environment(loginItems)
-                .environment(keyLight)
         }
     }
 }

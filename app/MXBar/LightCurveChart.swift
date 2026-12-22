@@ -1,0 +1,362 @@
+import SwiftUI
+
+/// The day's light as one chart: the curve's height is brightness and its fill
+/// is the colour of the light. It draws the same `level(at:sun:)` the light
+/// follows. Points can be dragged, moved with the arrow keys and deleted.
+struct LightCurveChart: View {
+    let curve: LightCurve
+    let sun: SunTimes
+    /// Minutes after midnight.
+    let now: Double
+    let selected: Int?
+    let select: (Int) -> Void
+    /// A point is being dragged, then let go.
+    let drag: (LightCurve) -> Void
+    let commit: (LightCurve) -> Void
+    /// A step from the keyboard or VoiceOver, to save at once.
+    let adjust: (LightCurve) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Int?
+    @State private var width: CGFloat = 0
+    /// From the pointer to the middle of the point it picked up.
+    @State private var grip: CGSize?
+    /// The curve as last dragged, to save when the point is let go.
+    @State private var dragged: LightCurve?
+
+    private static let height: CGFloat = 210
+    /// Room for the percentages beside the plot.
+    private static let gutter: CGFloat = 42
+    private static let space = "plot"
+
+    var body: some View {
+        let samples = Samples(curve: curve, sun: sun)
+        VStack(alignment: .leading, spacing: 0) {
+            nowTag
+            plot(samples)
+                .frame(height: Self.height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .padding(.trailing, Self.gutter)
+                .overlay(alignment: .topTrailing) { percentages }
+            axis
+                .padding(.top, 8)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Light through the day")
+    }
+
+    private func x(_ minute: Double) -> CGFloat { width * minute / LightCurve.dayMinutes }
+    private func y(_ brightness: Double) -> CGFloat { Self.height * (1 - brightness / 100) }
+
+    // MARK: The plot
+
+    private func plot(_ samples: Samples) -> some View {
+        let area = CurveShape(samples: samples, isClosed: true)
+        let tint = samples.tint
+        return ZStack(alignment: .topLeading) {
+            Group {
+                gridlines(.primary.opacity(0.1))
+                ForEach([sun.sunrise, sun.sunset], id: \.self) { minute in
+                    VerticalLine().stroke(.primary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        .frame(width: 1)
+                        .offset(x: x(minute))
+                }
+                area.fill(tint)
+                    .mask(LinearGradient(colors: [.white.opacity(0.96), .white.opacity(0.76)],
+                                         startPoint: .top, endPoint: .bottom))
+                gridlines(.black.opacity(0.16)).clipShape(area)
+                temperatures(samples)
+                // Pale light needs an edge against a light card.
+                CurveShape(samples: samples, isClosed: false)
+                    .stroke(.black.opacity(0.25), style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
+                CurveShape(samples: samples, isClosed: false)
+                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                Rectangle().fill(.primary)
+                    .frame(width: 1.5)
+                    // Up to the tag above, without making the plot taller.
+                    .padding(.top, -6)
+                    .offset(x: x(now) - 0.75)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            ForEach(curve.placed(sun), id: \.point.id) { placed in
+                handle(placed)
+            }
+            if let selected, let placed = curve.placed(sun).first(where: { $0.point.id == selected }) {
+                values(of: placed)
+            }
+        }
+        .coordinateSpace(.named(Self.space))
+    }
+
+    private func gridlines(_ color: Color) -> some View {
+        ZStack(alignment: .top) {
+            ForEach([0.0, 50, 100], id: \.self) { percent in
+                Rectangle().fill(color).frame(height: 1).offset(y: y(percent) - 0.5)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The temperature by day and by night, where the fill is tall enough and
+    /// the line for now isn't in the way.
+    private func temperatures(_ samples: Samples) -> some View {
+        let night = sun.sunrise > LightCurve.dayMinutes - sun.sunset
+            ? sun.sunrise / 2 : (sun.sunset + LightCurve.dayMinutes) / 2
+        return ForEach([(sun.sunrise + sun.sunset) / 2, night], id: \.self) { minute in
+            let level = curve.level(at: minute, sun: sun)
+            if level.brightness >= 8, sun.sunrise < sun.sunset, abs(x(minute) - x(now)) > 24 {
+                Text(verbatim: "\(level.steppedKelvin) K")
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.black.opacity(0.78))
+                    .fixedSize()
+                    .position(x: x(minute), y: Self.height - 9.5)
+            }
+        }
+    }
+
+    // MARK: Points
+
+    private func handle(_ placed: LightCurve.Placed) -> some View {
+        let point = placed.point, isSelected = point.id == selected
+        return Circle()
+            .fill(LightTint.color(kelvin: Double(point.kelvin)))
+            .frame(width: isSelected ? 13 : 9, height: isSelected ? 13 : 9)
+            .padding(2.5)
+            .background(Color(white: 0.13), in: .circle)
+            .overlay {
+                if isSelected { Circle().stroke(Color.accentColor, lineWidth: 3).padding(-1.5) }
+            }
+            .overlay {
+                if focused == point.id {
+                    Circle().stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-6)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isSelected)
+            .frame(width: 26, height: 26)
+            .contentShape(.circle)
+            .pointerStyle(grip == nil ? .grabIdle : .grabActive)
+            .gesture(dragging(placed))
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused, equals: point.id)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward],
+                        phases: [.down, .repeat]) { press in
+                switch press.key {
+                case .leftArrow: move(placed, by: -LightCurve.placeStep)
+                case .rightArrow: move(placed, by: LightCurve.placeStep)
+                case .upArrow: brighten(point, by: 1)
+                case .downArrow: brighten(point, by: -1)
+                default: delete(point)
+                }
+                return .handled
+            }
+            .onChange(of: focused == point.id) { _, isFocused in
+                if isFocused { select(point.id) }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Light point")
+            .accessibilityValue(point.spoken)
+            .accessibilityHint("Adjusts brightness. Actions move or delete it.")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: brighten(point, by: 5)
+                case .decrement: brighten(point, by: -5)
+                @unknown default: break
+                }
+            }
+            .accessibilityAction { select(point.id) }
+            .accessibilityAction(named: "Move Earlier") { move(placed, by: -LightCurve.placeStep) }
+            .accessibilityAction(named: "Move Later") { move(placed, by: LightCurve.placeStep) }
+            .accessibilityAction(named: "Delete") { delete(point) }
+            .position(x: x(placed.minute), y: y(Double(point.brightness)))
+    }
+
+    private func dragging(_ placed: LightCurve.Placed) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                if value.translation == .zero || grip == nil {
+                    grip = CGSize(width: x(placed.minute) - value.startLocation.x,
+                                  height: y(Double(placed.point.brightness)) - value.startLocation.y)
+                    dragged = nil
+                    focused = placed.point.id
+                    select(placed.point.id)
+                }
+                guard value.translation != .zero, let grip, width > 0 else { return }
+                let minute = (value.location.x + grip.width) / width * LightCurve.dayMinutes
+                let brightness = (1 - (value.location.y + grip.height) / Self.height) * 100
+                var next = curve
+                next.move(placed.point.id, to: LightCurve.snapped(minute, sun: sun), sun: sun)
+                next.setBrightness(Int(max(0, min(100, brightness)).rounded()), of: placed.point.id)
+                guard next != curve else { return }
+                dragged = next
+                drag(next)
+            }
+            .onEnded { _ in
+                if let dragged { commit(dragged) }
+                grip = nil
+                dragged = nil
+            }
+    }
+
+    private func move(_ placed: LightCurve.Placed, by minutes: Double) {
+        change { $0.move(placed.point.id, to: placed.minute + minutes, sun: sun) }
+    }
+
+    private func brighten(_ point: LightCurve.Point, by percent: Int) {
+        change { $0.setBrightness(point.brightness + percent, of: point.id) }
+    }
+
+    private func delete(_ point: LightCurve.Point) { change { $0.remove(point.id) } }
+
+    private func change(_ change: (inout LightCurve) -> Void) {
+        var next = curve
+        change(&next)
+        if next != curve { adjust(next) }
+    }
+
+    /// The selected point's values, beside it on the outside of the day's
+    /// curve, or above it where there's no room.
+    private func values(of placed: LightCurve.Placed) -> some View {
+        let middle = CGPoint(x: x(placed.minute), y: y(Double(placed.point.brightness)))
+        let halfWidth: CGFloat = 54, end = width + Self.gutter
+        let side = middle.x > width / 2 ? middle.x + 64 : middle.x - 64
+        let hasRoom = side - halfWidth >= 0 && side + halfWidth <= end
+        let place = hasRoom ? CGPoint(x: side, y: middle.y)
+            : CGPoint(x: min(end - halfWidth, max(halfWidth, middle.x)), y: middle.y - 25)
+        return Text(verbatim: "\(placed.point.brightness)% · \(placed.point.kelvin) K")
+            .font(.callout)
+            .monospacedDigit()
+            .fixedSize()
+            .chartTag()
+            .position(x: place.x, y: min(Self.height - 11, max(11, place.y)))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: Around it
+
+    private var nowTag: some View {
+        let level = curve.level(at: now, sun: sun)
+        return Text(verbatim: "Now · \(level.percent)% · \(level.steppedKelvin) K")
+            .font(.callout)
+            .monospacedDigit()
+            .fixedSize()
+            .chartTag()
+            .accessibilityLabel("Now, \(level.percent) percent, \(level.steppedKelvin) Kelvin")
+            // Over the line, and never past either end of the chart.
+            .position(x: min(width + Self.gutter - 66, max(66, x(now))), y: 11)
+            .frame(height: 28, alignment: .top)
+    }
+
+    private var percentages: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach([100, 50, 0], id: \.self) { percent in
+                Text("\(percent)%")
+                    .fixedSize()
+                    .offset(y: y(Double(percent)) - 6.5)
+            }
+        }
+        .font(.caption)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .frame(width: Self.gutter - 6, height: Self.height, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+
+    /// Midnight and noon give way to a sunrise or sunset next to them.
+    private var axis: some View {
+        let suns = [x(sun.sunrise), x(sun.sunset)].map { min(width - 8, max(30, $0)) }
+        func hasRoom(_ x: CGFloat) -> Bool { suns.allSatisfy { abs($0 - x) > 50 } }
+        return ZStack {
+            if hasRoom(15) { Text(Self.hour(0)).position(x: 15, y: 7) }
+            if hasRoom(width / 2) { Text("Noon").position(x: width / 2, y: 7) }
+            if hasRoom(width + 6) { Text(Self.hour(0)).position(x: width + 6, y: 7) }
+            sunMark("sunrise.fill", "Sunrise", sun.sunrise).position(x: suns[0], y: 7)
+            sunMark("sunset.fill", "Sunset", sun.sunset).position(x: suns[1], y: 7)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .font(.caption)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .frame(height: 14)
+        // The location row under the chart says the sun's times.
+        .accessibilityHidden(true)
+    }
+
+    private func sunMark(_ symbol: String, _ name: String, _ minute: Double) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+            Text(Self.clock(minute))
+        }
+        .fixedSize()
+        .help(name)
+    }
+
+    private static func date(_ minute: Double) -> Date {
+        Calendar.current.date(bySettingHour: Int(minute) / 60, minute: Int(minute) % 60, second: 0, of: .now) ?? .now
+    }
+
+    static func clock(_ minute: Double) -> String { date(minute).formatted(date: .omitted, time: .shortened) }
+    private static func hour(_ hour: Int) -> String { date(Double(hour * 60)).roughTime() }
+}
+
+private extension View {
+    /// A value over the chart.
+    func chartTag() -> some View {
+        self
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .background(.fill.secondary, in: .capsule)
+            .background(.regularMaterial, in: .capsule)
+    }
+}
+
+/// The curve every few minutes, as drawn.
+private struct Samples: Equatable {
+    let levels: [LightCurve.Level]
+    static let step = 5.0
+
+    init(curve: LightCurve, sun: SunTimes) {
+        levels = stride(from: 0, through: LightCurve.dayMinutes, by: Self.step).map { curve.level(at: $0, sun: sun) }
+    }
+
+    /// The light's colour at each time of day.
+    var tint: LinearGradient {
+        let stops = stride(from: 0, to: levels.count, by: 3).map { index in
+            Gradient.Stop(color: LightTint.color(kelvin: levels[index].kelvin),
+                          location: Double(index) / Double(levels.count - 1))
+        }
+        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+private struct CurveShape: Shape {
+    let samples: Samples
+    let isClosed: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let across = rect.width / CGFloat(samples.levels.count - 1)
+        var path = Path()
+        path.addLines(samples.levels.enumerated().map { index, level in
+            CGPoint(x: rect.minX + CGFloat(index) * across, y: rect.minY + rect.height * (1 - level.brightness / 100))
+        })
+        if isClosed {
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+private struct VerticalLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        }
+    }
+}
