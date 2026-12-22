@@ -109,3 +109,35 @@ Commits use the project's format (`feat(app): …`, `docs: …`) with no AI attr
   - the temperature steps through an evening unnoticed on camera;
   - the main window is unchanged;
   - the user signs off the panel's look.
+
+## Results
+
+Built on 22 Dec 2026; hardware checks and sign-off pending. Nothing has been run on the real light yet.
+
+Checks so far: `scripts/test-app.sh` (129 tests) and a Debug build with no Swift warnings. Nothing under `crates/`, the bridge or `scripts/` changed. The Release build happens at `scripts/install.sh`; it has not been run for this phase.
+
+How it works:
+- `KeyLightDriver` owns the dongle and one send queue; `KeyLightAutomation` holds the rules as a pure state machine; `SunSchedule` gives the Kelvin for a time and place; `KeyLightModel` joins them to the camera (`CameraLive.onStreamingChanged`), the clock and `UserDefaults` (`keyLight.*`).
+- The panel (`MenuPanel`, 360 pt wide) shows the preview, the light controls, one warning line and the mouse batteries. `WhileOnScreen` takes the preview out when the panel's window is hidden, so the camera is let go.
+- Settings has a Key Light section: day and evening temperature, location, channel.
+- The test target compiles the app files named in its membership list in `project.pbxproj`; new testable files are added there.
+
+Choices made while building:
+- The automation defaults to on, and brightness to 50%.
+- A camera stop while the light is off starts no grace period.
+- Quit and sleep only darken a light the camera switched on, and only with the automation on.
+- At launch, a light the camera had lit goes dark after 15 s unless the camera is streaming (covers a crash mid-call).
+- On wake, MXBar feeds the camera's state back in, so a call still running is lit again.
+- A command to the light cancels any slider value still waiting to be sent.
+- The battery line shows any online mouse, including the MX Anywhere 3S, whatever the window lists.
+- "Live" versus "In use by another app" is only read when the preview starts; there is no way to tell them apart later without touching the camera.
+
+Known gaps:
+- Xcode previews loop in `MXBar.xcodeproj`, because every build regenerates the bridge files. The panel renders came from a throwaway project under `target/`.
+- The camera and mouse sliders still don't save a change made by keyboard or VoiceOver (older than this phase).
+- A keyboard step on a light slider can be skipped if another command lands within 50 ms; the next change sends it.
+
+Still to check on hardware:
+- A: whether macOS asks for Input Monitoring when the signed app opens the dongle (`MXBAR_LIGHT_CHECK=1` in a Debug run).
+- B: temperature then brightness on start and the 50 ms gap; drag rate; whether commands need sending twice; the 4 s grace on a preview-to-call handover; a single channel; dark on quit and sleep, and lit again on wake; the camera's light going off each time the panel closes (click outside, click the icon, Open MXBar, Settings); arrow keys and VoiceOver on the light sliders.
+- The panel's look over real video, for sign-off.
