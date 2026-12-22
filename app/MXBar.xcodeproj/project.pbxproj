@@ -95,6 +95,7 @@
 				Formatting.swift,
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
+				KeyLightReport.swift,
 				LoginItems.swift,
 				PanelRetry.swift,
 				PermissionNotice.swift,
