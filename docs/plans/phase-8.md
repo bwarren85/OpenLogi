@@ -118,7 +118,7 @@ Checks so far: `scripts/test-app.sh` (129 tests) and a Debug build with no Swift
 
 How it works:
 - `KeyLightDriver` owns the dongle and one send queue; `KeyLightAutomation` holds the rules as a pure state machine; `SunSchedule` gives the Kelvin for a time and place; `KeyLightModel` joins them to the camera (`CameraLive.onStreamingChanged`), the clock and `UserDefaults` (`keyLight.*`).
-- The panel (`MenuPanel`, 360 pt wide) shows the preview, the light controls, one warning line and the mouse batteries. `WhileOnScreen` takes the preview out when the panel's window is hidden, so the camera is let go.
+- The panel (`MenuPanel`, 360 pt wide) shows the preview, the light controls, one warning line and the mouse batteries. `StatusItem` puts the panel's content in when it opens and takes it out when it closes, so the camera is let go.
 - Settings has a Key Light section: day and evening temperature, location, channel.
 - The test target compiles the app files named in its membership list in `project.pbxproj`; new testable files are added there.
 
@@ -136,6 +136,27 @@ Known gaps:
 - Xcode previews loop in `MXBar.xcodeproj`, because every build regenerates the bridge files. The panel renders came from a throwaway project under `target/`.
 - The camera and mouse sliders still don't save a change made by keyboard or VoiceOver (older than this phase).
 - A keyboard step on a light slider can be skipped if another command lands within 50 ms; the next change sends it.
+
+### Right-click menu (added 22 Dec 2026)
+
+A click on the menu bar icon opens the panel; a right click or Control-click opens a menu with Open MXBar, Settings… and Quit MXBar. The panel's footer is gone, and a More button beside the batteries opens the same menu.
+
+Why AppKit: SwiftUI's `MenuBarExtra` can't tell a right click from a left one. `StatusItem` replaces it with an `NSStatusItem` and a borderless, non-activating `NSPanel`, the kind of window `MenuBarExtra` itself makes. An `NSPopover` would add an arrow and different chrome. The glass, the 16 pt corners, the place under the icon, the item's name (`Item-0`) and its removal behaviour are copied from `MenuBarExtra` as measured on macOS 27.3, so the icon should keep its place.
+
+- On macOS 27 the panel opens and closes through `NSStatusItemExpandedInterfaceDelegate`, as `MenuBarExtra` does. On macOS 26 it uses the button's action.
+- Every way of closing the panel ends in `StatusItem.close()`, which removes the content, so `LivePreview` detaches. `WhileOnScreen` is deleted.
+- `WindowActions`, a `Commands` type, captures `openWindow` and `openSettings` at launch for `AppWindows`. Its command group is empty but must stay: SwiftUI never evaluates a type whose commands are `EmptyCommands`.
+- `applicationShouldTerminateAfterLastWindowClosed` returns false. AppKit asks it each time the panel closes.
+
+Checked with a throwaway app running the real `StatusItem` and `AppWindows` around stand-in content: the content appears and disappears once per opening for every scripted way of closing, and both windows open from the menu and the panel with no window open. Real clicks, the camera and MXBar itself were not run.
+
+To check on hardware:
+- left, right and Control-click on the icon, and a click on it while the panel is open;
+- the Brio's light goes off each time the panel closes: click outside, Escape, the icon, another menu bar icon, More > Open MXBar and Settings;
+- Open MXBar and Settings come to the front from the menu and from More, with the window closed;
+- the panel's place on a second display, at the screen's edge and over a full-screen app;
+- the icon after a login launch, in the same place as before, and the System Settings > Menu Bar switch and Tuck or Thaw still hiding it;
+- the More button and the sliders from the keyboard and VoiceOver.
 
 Still to check on hardware:
 - A: whether macOS asks for Input Monitoring when the signed app opens the dongle (`MXBAR_LIGHT_CHECK=1` in a Debug run).
