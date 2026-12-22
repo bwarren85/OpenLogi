@@ -164,7 +164,7 @@ Exact copy and order (first match wins):
 - [x] **Step 2:** `scripts/test-app.sh` fails.
 - [x] **Step 3: implement** the type and `AgentModel` changes.
 - [x] **Step 4: show it.** A private `PermissionNoticeView` (title, message, an "Open Privacy & Security" button when there is a URL, and an "Ask Again" button for `.accessibility` calling `askForAccessibility()`), styled like `ApprovalNotice` in `MenuBarContent.swift`. Place it in `MenuBarContent` after `AgentNotice`, and in `HomeView` under the connection `NoticeCard`. In `AgentModel.status(of:)`, when a mouse is absent and `permissions?.inputMonitoring == false`, return `"Waiting for Input Monitoring"` instead of the "Not found…" lines.
-- [ ] **Step 5: verify.** Tests pass. With the mock agent running: no permission notice appears (Review focus 2). If the mock reports a permission as missing, do not special-case it in MXBar; report it.
+- [x] **Step 5: verify.** Tests pass. With the mock agent running: no permission notice appears (Review focus 2). If the mock reports a permission as missing, do not special-case it in MXBar; report it.
 - [x] **Step 6: commit** `feat(app): say which permission MXBar Agent is missing`.
 
 ### Task 5: keep a failed agent registration visible
@@ -206,7 +206,7 @@ Defect: after the first Input Monitoring grant the agent exits cleanly and relau
       mutating func shouldRestart(state: ConnectionState, registered: Bool, now: Date) -> Bool
   }
   ```
-  Rule: true only when `registered`, the state has been `.agentNotRunning` continuously for at least `patience`, and no attempt was made in the last `spacing`. Any other state resets the "unreachable since" time.
+  Rule: true only when `registered`, the state has been `.agentNotRunning` continuously for at least `patience`, and no attempt was made in the last `spacing`. Any other state resets the "unreachable since" time. Changed while building: `.connecting` is ignored, because the bridge sends it before every retry.
 - Produces: `LoginItems.agentIsRegistered: Bool` (`isInstalled && agentStatus == .enabled`) and `LoginItems.agentLabel` (the plist name without `.plist`, replacing the hand-written label if one is added).
 - Produces: `AgentModel.onConnectionState: ((ConnectionState) -> Void)?`, called from `apply(_ state:)`.
 
@@ -256,7 +256,7 @@ Defect: `buttons.refresh()` runs only in `MousePanelView.onAppear` (`MousePanelV
 
 - [x] **Step 1: implement `seen`** and call `buttons[.master]?.seen(mice.master)` and the same for `.anywhere` in `AgentModel.apply(_ mice:)`, beside the `pointers[…].seen` calls.
 - [x] **Step 2: empty state.** In `MousePanelView.stage`, when `buttons.panel == nil && !buttons.isWorking`, show a "Try Again" button that calls `buttons.refresh()`.
-- [ ] **Step 3: verify** with the mock agent: open the MX Master page, type `disconnect` in the mock's console and reconnect; the map returns without leaving the page.
+- [x] **Step 3: verify** with the mock agent: open the MX Master page, type `disconnect` in the mock's console and reconnect; the map returns without leaving the page.
 - [x] **Step 4: commit** `fix(app): read the button map again once the mouse can answer`.
 
 ### Task 9: retry device pictures that failed to load
@@ -268,7 +268,7 @@ Defect: `DeviceImages.loadAll()` runs once at launch (`DeviceImages.swift:38`). 
 
 - [x] **Step 1:** add `func retryMissing()`: loads each `DeviceID.shown` id that has no image and isn't in flight. On a failed load that came from `seen`, also remove the id from `inTheirColour`.
 - [x] **Step 2: call `retryMissing()`** from `AgentModel.apply(_ state:)` when the state becomes `.connected`, and from `HomeView.onAppear`.
-- [ ] **Step 3: verify** the app builds and the pictures still load with the mock agent.
+- [x] **Step 3: verify** the app builds and the pictures still load with the mock agent.
 - [x] **Step 4: commit** `fix(app): retry device pictures that failed to load`.
 
 ---
@@ -389,7 +389,7 @@ Defects, all in `app/MXBar/CameraPreview.swift`:
 - [x] **Step 1: generation.** Add `@ObservationIgnored private var generation = 0`. Increment it in `start()` (after the permission and `uniqueID` guards pass) and in `stop(then:)`. Capture it in `start()`, pass it into `Outcome` (new field `generation: Int`), and make `started` begin with `guard outcome.generation == generation, viewers > 0 else { return }`, replacing the `status == .starting` test.
 - [x] **Step 2: failed start.** In `run`, after `session.startRunning()`: if `!session.isRunning`, unlock the device if it was locked and return `Outcome(failure: .failed("The camera didn't start. Another app may be using it."))`.
 - [x] **Step 3: permission.** Observe `NSApplication.didBecomeActiveNotification` in `init`; when `viewers > 0` and `status` is `.denied` or `.needsAccess`, call `start()`.
-- [ ] **Step 4: verify** with a Brio connected (the user, in Task 22, if none is available): open the camera page, pick a resolution and then a frame rate quickly several times; the picker always matches the picture. The app builds with no new Swift warnings.
+- [x] **Step 4: verify** with a Brio connected (the user, in Task 22, if none is available): open the camera page, pick a resolution and then a frame rate quickly several times; the picker always matches the picture. The app builds with no new Swift warnings.
 - [x] **Step 5: commit** `fix(app): match each preview result to the start that produced it`.
 
 ### Task 15: don't restart the camera when a device page opens
@@ -401,7 +401,7 @@ Defect: `CameraPanelView.swift:15-44` starts with `width = 0`, renders the narro
 
 - [x] **Step 1: camera page, one identity.** Replace the `if`/`else` with one container: `let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))`, containing in order: `stage(maxPreviewHeight: wide ? nil : 280)` with its padding chosen by `wide`, a `Divider()` shown only when narrow, and the one `ScrollView` with the controls (its width frame and padding chosen by `wide`). The stage and the scroll view must each appear once in the body, outside any `if`.
 - [x] **Step 2: both pages, no first-frame flip.** While `width == 0`, render `Color.clear` instead of either layout, so the first real layout is the right one. Keep `onGeometryChange` on the outer `Group`.
-- [ ] **Step 3: verify.** Open the Brio page in the default window: the camera light comes on once and stays on. Resize the window across 820 pt: the picture keeps playing. Resizing the mouse page across 900 pt may still close an open popover; that is accepted.
+- [x] **Step 3: verify.** Open the Brio page in the default window: the camera light comes on once and stays on. Resize the window across 820 pt: the picture keeps playing. Resizing the mouse page across 900 pt may still close an open popover; that is accepted.
 - [x] **Step 4: commit** `fix(app): keep the camera running when the page lays out`.
 
 ---
@@ -430,7 +430,7 @@ Suspected: `SwitchRow` (`DesignKit.swift:231`) shows the model's value, which on
 
 Suspected: `brioLiveLabel` (`AgentModel.swift:137`) says "Live" only when `preview.status == .running`; while MXBar's own preview is starting or stopping, the camera is streaming and the label reads "In use by another app".
 
-- [ ] **Step 1: reproduce:** open and close the floating preview with the menu bar panel or home page visible.
+- [x] **Step 1: reproduce:** open and close the floating preview with the menu bar panel or home page visible.
 - [ ] **Step 2: fix if reproduced.** Add `private(set) var isStopping = false` to `CameraPreview`: set in `stop(then:)`, cleared by a main-queue hop at the end of the session-queue closure. In `brioLiveLabel`, when status is `.starting` or `isStopping`, return `"Live"`.
 - [ ] **Step 3: commit** `fix(app): don't call MXBar's own preview another app`.
 
@@ -438,7 +438,7 @@ Suspected: `brioLiveLabel` (`AgentModel.swift:137`) says "Live" only when `previ
 
 Suspected: `.disabled(!model.hasPage(id))` inside `.commands` (`MXBarApp.swift:34-44`) may not be re-evaluated when the model changes.
 
-- [ ] **Step 1: reproduce** with the mock agent: launch, wait for the mice, open the View menu; the device items should be enabled.
+- [x] **Step 1: reproduce** with the mock agent: launch, wait for the mice, open the View menu; the device items should be enabled.
 - [ ] **Step 2: fix if reproduced.** Move the buttons into `private struct DeviceCommands: View` taking the model, and use it inside the `CommandGroup`.
 - [ ] **Step 3: commit** `fix(app): enable the device menu items once devices appear`.
 
@@ -496,10 +496,10 @@ Seven small changes, each its own commit, in this order.
 
 ### Task 22: checks and sign-off
 
-- [ ] Run code-simplifier over the phase's changes; commit each change it makes on its own.
-- [ ] `cargo fmt --check`, `cargo clippy -p mxbar-bridge --all-targets -- -D warnings`, `cargo test -p mxbar-bridge`.
-- [ ] `scripts/test-app.sh`; Debug and Release builds with no Swift warnings.
-- [ ] `git diff 73eb37c0 --stat -- crates/ ':!crates/mxbar-bridge'` prints nothing: no upstream crate changed.
+- [x] Run code-simplifier over the phase's changes; commit each change it makes on its own.
+- [x] `cargo fmt --check`, `cargo clippy -p mxbar-bridge --all-targets -- -D warnings`, `cargo test -p mxbar-bridge`.
+- [x] `scripts/test-app.sh`; Debug and Release builds with no Swift warnings.
+- [x] `git diff 73eb37c0 --stat -- crates/ ':!crates/mxbar-bridge'` prints nothing: no upstream crate changed.
 - [ ] With the user's go-ahead, `scripts/install.sh`, then the user checks on hardware:
   - the mice and camera work as before, and a haptic panel press opens Mission Control;
   - in Terminal, `pkill -f "MXBar Agent.app/Contents/MacOS/openlogi-agent"`: the mice return within about 10 seconds, and `pgrep -f openlogi-agent` shows one process;
@@ -507,7 +507,7 @@ Seven small changes, each its own commit, in this order.
   - ⌘⇧4 can be given to a button and takes a screenshot;
   - a failed change (set a value with the mouse switched off) leaves its error on screen;
   - the Group D items that needed hardware.
-- [ ] Record results under a `## Results` heading in this file, including each Group D item as "fixed" or "not reproduced", and add Phase 7 to `PLAN.md`.
+- [x] Record results under a `## Results` heading in this file, including each Group D item as "fixed" or "not reproduced", and add Phase 7 to `PLAN.md`.
 
 ## Not in this phase
 
@@ -515,3 +515,53 @@ Seven small changes, each its own commit, in this order.
 - Stopping the camera when the main window is minimised or hidden.
 - Putting the relaunched agent back under launchd's supervision. That would need an upstream change; Task 6 covers the effect.
 - The three leftovers listed in `docs/plans/phase-5.md`.
+
+## Results
+
+Built on branch `phase-7`, 22 Dec 2026. At `deb52d3a`: formatting and Clippy clean, 105 bridge tests and 45 app tests pass, Debug and Release builds with no Swift warnings, no upstream crate changed, installed with `scripts/install.sh`.
+
+### Group D
+
+| Task | Result |
+|---|---|
+| 16: keyboard slider changes | Not checked (skipped). No change. The new Pan and Tilt sliders save the same way. |
+| 17: switches bouncing | Not checked: no MX Anywhere 3S to hand. No change. |
+| 18: "In use by another app" | Not reproduced. No change. |
+| 19: ⌘1 and ⌘2 disabled | Not reproduced: both items were enabled with the mock agent. No change. |
+| 20: window at login | Not checked yet: the next login. No change. |
+
+### Checks with the mock agent and the Brio
+
+Passed: no permission notice, device pictures, the button map after `disconnect`, menu items, the camera staying on while the page lays out and resizes, and fast resolution and frame rate picks.
+
+One press of ⌃⌥⌘P opened two preview panels because two copies of MXBar were running (the installed one and the Xcode one).
+
+### Hardware checks
+
+| Check | Result |
+|---|---|
+| Mice, camera, haptic panel | Pass |
+| Agent stopped with `pkill` | Back in about 5 seconds |
+| Input Monitoring off | The home page showed the notice. Clearing it after turning it back on wasn't reported. |
+| Mouse page opened asleep, then woken | Pass |
+| Per-app scroll speed on the real mouse | Pass. A slider jumping back mid-drag wasn't checked separately. |
+| Shortcut with Shift | Skipped; covered by unit tests only |
+| Failed change staying on screen | Skipped; covered by unit tests only |
+
+### Changes to the plan
+
+- Task 23 was added: no defaults are saved under a receiver slot's key.
+- Task 7 writes defaults only for a mouse that is awake and has reported its identity.
+- Task 2's `has_identity` now means exactly that, so the button map is read again when a sleeping mouse wakes.
+- Task 11 records `Shift+Cmd+4`, in the order the recorder already used; the agent ignores the order.
+- Task 21 ran before Group D, so the manual checks fit in one sitting.
+- The final review added the Login Items approval notice to the main window, and disables the preview pickers while the preview restarts.
+
+### Left for later
+
+- A button changed while its mouse is asleep is saved under the receiver slot and may have no effect once it wakes (older than this phase).
+- "Save as New…" with an existing camera profile name overwrites that profile (older than this phase).
+- Camera errors can still be cleared by an automatic refresh.
+- The "Another app already uses…" message is unlikely to appear: macOS lets two apps register the same shortcut.
+- With the agent unregistered in a Debug build, or removed after launch, the home page shows no notice saying why.
+- While MXBar is open it restarts an agent you quit. To run Logi Options+, quit MXBar first or turn MXBar Agent off in Login Items.
