@@ -12,7 +12,7 @@ final class AgentModel {
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
     /// The device page the main window shows, or `nil` for the home page.
-    /// The menu bar panel sets it too.
+    /// The menu bar panel's warning goes home.
     var selection: DeviceID? = AgentModel.launchPage
 
     /// Debug builds open on the page `MXBAR_OPEN` names (`master`, `anywhere`
@@ -157,7 +157,7 @@ extension AgentModel {
         return preview.status == .running ? "Live" : "In use by another app"
     }
 
-    /// The Brio's one-line status for the sidebar and menu bar panel.
+    /// The Brio's one-line status for its home card and page.
     var brioStatus: String {
         [brioLiveLabel, brioProfileName].compactMap(\.self).joined(separator: " · ")
     }

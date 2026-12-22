@@ -77,12 +77,17 @@ final class KeyLightModel {
     func setOn(_ on: Bool) { handle(.setOn(on)) }
 
     /// The brightness slider moved. Saved when it's let go.
-    func dragBrightness(_ percent: Int) { handle(.setBrightness(percent), isDrag: true) }
+    func dragBrightness(_ percent: Int) { handle(.setBrightness(percent), isThrottled: true, saves: false) }
     func commitBrightness(_ percent: Int) { handle(.setBrightness(percent)) }
+    /// A key or VoiceOver moved the slider. There's no letting go, so each
+    /// step is saved; a held key repeats faster than the light can take.
+    func adjustBrightness(_ percent: Int) { handle(.setBrightness(percent), isThrottled: true) }
 
     /// The temperature slider moved. Saved when it's let go.
-    func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isDrag: true) }
+    func dragTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isThrottled: true, saves: false) }
     func commitTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin)) }
+    /// As `adjustBrightness`.
+    func adjustTemperature(_ kelvin: Int) { handle(.setTemperature(kelvin), isThrottled: true) }
 
     /// "Auto": follow the time of day again.
     func useSchedule() { handle(.useSchedule) }
@@ -112,7 +117,8 @@ final class KeyLightModel {
     /// switched on goes dark before this returns.
     func suspend() { handle(.suspending, isLastChance: true) }
 
-    private func handle(_ event: KeyLightAutomation.Event, isDrag: Bool = false, isLastChance: Bool = false) {
+    private func handle(_ event: KeyLightAutomation.Event, isThrottled: Bool = false, saves: Bool = true,
+                        isLastChance: Bool = false) {
         let response = light.handle(event, scheduled: scheduledKelvin)
         switch response.grace {
         case .start: startGrace()
@@ -121,13 +127,13 @@ final class KeyLightModel {
         }
         if isLastChance {
             if !response.commands.isEmpty { driver.sendNow(response.commands) }
-        } else if isDrag, response.commands.count == 1 {
+        } else if isThrottled, response.commands.count == 1 {
             driver.drag(response.commands[0])
         } else if !response.commands.isEmpty {
-            // A drag that switches the light on sends two, and in order.
+            // A slider that switches the light on sends two, and in order.
             driver.send(response.commands)
         }
-        if !isDrag { save(light, Self.lightKey) }
+        if saves { save(light, Self.lightKey) }
         followSchedule()
     }
 

@@ -338,25 +338,6 @@ struct DeviceHeader: View {
     }
 }
 
-/// A connected device's render at menu bar panel size, or its tile until one
-/// is cached. Every device gets the same width, wide enough for the Brio, so
-/// the names line up.
-struct MenuDevicePicture: View {
-    @Environment(AgentModel.self) private var model
-    let id: DeviceID
-
-    var body: some View {
-        Group {
-            if let image = model.images?[id] {
-                DeviceRender(image: image)
-            } else {
-                DeviceTile(id: id, size: 30, isPresent: true)
-            }
-        }
-        .frame(width: 44, height: 34)
-    }
-}
-
 /// A device's Logitech render, scaled to fit. Decorative: the name beside it
 /// carries the meaning.
 struct DeviceRender: View {
@@ -409,6 +390,10 @@ struct NoticeCard: View {
 /// A live slider (one with `drag`) has already set each value as it moved, so
 /// it always commits on release to save it. Any other slider commits only when
 /// the value changed.
+///
+/// The keyboard and VoiceOver can move the slider without a drag, so with no
+/// release to commit. A slider with `adjust` gets those values there, to set
+/// and save at once.
 struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let title: String
     let value: Double
@@ -420,6 +405,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let isWorking: Bool
     let format: (Double) -> String
     let drag: ((Double) -> Void)?
+    let adjust: ((Double) -> Void)?
     let commit: (Double) -> Void
     let showsValue: Bool
     let showsProgress: Bool
@@ -440,6 +426,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
          isAdjustable: Bool = true,
          format: @escaping (Double) -> String,
          drag: ((Double) -> Void)? = nil,
+         adjust: ((Double) -> Void)? = nil,
          commit: @escaping (Double) -> Void,
          @ViewBuilder beforeValue: () -> BeforeValue = { EmptyView() },
          @ViewBuilder afterValue: () -> AfterValue = { EmptyView() }) {
@@ -453,6 +440,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         self.isAdjustable = isAdjustable
         self.format = format
         self.drag = drag
+        self.adjust = adjust
         self.commit = commit
         self.beforeValue = beforeValue()
         self.afterValue = afterValue()
@@ -460,6 +448,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
 
     var body: some View {
         let shown = held ?? value
+        let steps = SliderSteps(range: range, step: step)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(title)
@@ -479,7 +468,11 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
             Slider(value: Binding {
                 shown
             } set: { newValue in
-                let snapped = snap(newValue)
+                if !editing, let adjust {
+                    adjust(steps.snap(newValue, from: shown))
+                    return
+                }
+                let snapped = steps.snap(newValue)
                 held = snapped
                 drag?(snapped)
             }, in: range) { isEditing in
@@ -502,11 +495,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         .onChange(of: value) { _, _ in
             if !editing, !isWorking { held = nil }
         }
-    }
-
-    private func snap(_ raw: Double) -> Double {
-        let steps = ((raw - range.lowerBound) / step).rounded()
-        return min(range.upperBound, range.lowerBound + steps * step)
     }
 }
 

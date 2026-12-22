@@ -50,6 +50,7 @@ private struct KeyLightSliders: View {
                 isWorking: false,
                 format: { "\(Int($0))%" },
                 drag: { light.dragBrightness(Int($0)) },
+                adjust: { light.adjustBrightness(Int($0)) },
                 commit: { light.commitBrightness(Int($0)) })
             SliderRow(
                 title: "Temperature",
@@ -59,6 +60,7 @@ private struct KeyLightSliders: View {
                 isWorking: false,
                 format: { followsTheDay ? "Auto · \(Int($0)) K" : "\(Int($0)) K" },
                 drag: { light.dragTemperature(Int($0)) },
+                adjust: { light.adjustTemperature(Int($0)) },
                 commit: { light.commitTemperature(Int($0)) },
                 beforeValue: {
                     if !followsTheDay {

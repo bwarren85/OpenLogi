@@ -20,7 +20,7 @@ struct MenuPanel: View {
             light: light,
             warning: PanelWarning.first(connection: model.connection, permissions: model.permissions,
                                         loginItems: loginItems),
-            mice: model.panelMice,
+            mice: PanelMouse.connected(model.mouse),
             showProblem: {
                 // The home page has the whole story and the buttons.
                 model.selection = nil
@@ -32,7 +32,9 @@ struct MenuPanel: View {
                 openSettings()
                 NSApplication.shared.activate()
             },
-            video: { LivePreview() })
+            video: {
+                WhileOnScreen { LivePreview() }
+            })
             .environment(model.preview)
             .onAppear { loginItems.refresh() }
     }
@@ -67,21 +69,6 @@ struct PopOut {
     let toggle: () -> Void
 }
 
-/// A connected mouse, for its battery.
-struct PanelMouse: Identifiable {
-    let id: DeviceID
-    let battery: Battery
-
-    /// Enough to tell the two mice apart.
-    var shortName: String {
-        switch id {
-        case .master: "Master 4"
-        case .anywhere: "Anywhere 3S"
-        case .brio: id.displayName
-        }
-    }
-}
-
 extension AgentModel {
     fileprivate var panelCamera: PanelCamera {
         guard let brio else { return .searching }
@@ -95,14 +82,6 @@ extension AgentModel {
         // can tell its own use of the camera from another app's.
         case .running:
             return .picture(status: preview.sharesCamera ? "In use by another app" : brioLiveLabel)
-        }
-    }
-
-    /// The mice that are online and have reported a battery.
-    fileprivate var panelMice: [PanelMouse] {
-        DeviceID.shown.compactMap { id in
-            guard let mouse = mouse(id), mouse.online, let battery = mouse.battery else { return nil }
-            return PanelMouse(id: id, battery: battery)
         }
     }
 }
@@ -314,7 +293,7 @@ private struct MouseBatteries: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(mice) { mouse in
-                MouseBattery(mouse: mouse, isNamed: mice.count > 1)
+                MouseBattery(mouse: mouse, isNamed: mice.needNames)
                 if mouse.id != mice.last?.id {
                     Spacer(minLength: 0)
                 }

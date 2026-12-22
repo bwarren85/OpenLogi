@@ -74,6 +74,18 @@ final class KeyLightModelTests {
         #expect(driver.sent.count == 2)
     }
 
+    /// A key or VoiceOver never lets go of the slider, so nothing else saves.
+    @Test func adjustingIsThrottledAndSaved() {
+        let model = model()
+        model.setOn(true)
+        model.adjustBrightness(41)
+        model.adjustTemperature(4300)
+        #expect(driver.sent.suffix(2) == [.dragged(.brightness(41)), .dragged(.temperature(4300))])
+        let relaunched = self.model()
+        #expect(relaunched.brightness == 41)
+        #expect(relaunched.temperatureMode == .manual(4300))
+    }
+
     @Test func whileOffItShowsWhatSwitchingOnWouldSend() {
         let model = model()
         #expect(model.kelvin == 5600)
