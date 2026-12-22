@@ -16,9 +16,9 @@ struct KeyLightSection: View {
                 if let failure = light.failure {
                     KeyLightProblem(message: failure.message)
                 }
-                Divider()
-                SwitchRow(title: "Turn on with the camera",
-                          isOn: Binding { light.isAutomationOn } set: { light.setAutomation($0) })
+                if let prompt = light.keepPrompt {
+                    KeepLine(prompt: prompt, keep: light.keep, undo: light.undoKeep)
+                }
             } else {
                 HStack {
                     Text("Key Light")
@@ -43,47 +43,69 @@ private struct KeyLightSliders: View {
     var body: some View {
         let autoTemperature = light.temperatureMode == .schedule
         let autoBrightness = light.brightnessMode == .auto
-        VStack(spacing: 10) {
-            SliderRow(
-                title: "Brightness",
-                value: Double(light.brightness),
-                range: KeyLightAutomation.brightnessRange.asDoubles,
-                isWorking: false,
-                format: { autoBrightness ? "Auto · \(Int($0))%" : "\(Int($0))%" },
-                drag: { light.dragBrightness(Int($0)) },
-                adjust: { light.adjustBrightness(Int($0)) },
-                commit: { light.commitBrightness(Int($0)) },
-                beforeValue: {
-                    if !autoBrightness {
-                        AutoButton(subject: "brightness", hint: "Adjusts the brightness by itself again",
-                                   action: light.useAutoBrightness)
-                    }
-                })
-            SliderRow(
-                title: "Temperature",
-                value: Double(light.kelvin),
-                range: KeyLightCommand.temperatureRange.asDoubles,
-                step: Double(KeyLightCommand.temperatureStep),
-                isWorking: false,
-                format: { autoTemperature ? "Auto · \(Int($0)) K" : "\(Int($0)) K" },
-                drag: { light.dragTemperature(Int($0)) },
-                adjust: { light.adjustTemperature(Int($0)) },
-                commit: { light.commitTemperature(Int($0)) },
-                beforeValue: {
-                    if !autoTemperature {
-                        AutoButton(subject: "temperature", hint: "Follows the time of day again",
-                                   action: light.useSchedule)
-                    }
-                })
+        VStack(spacing: 12) {
+            CapsuleSliderRow(
+                value: "\(autoBrightness ? "Auto · " : "")\(light.brightness)%",
+                slider: .brightness(light.brightness, isLit: light.isOn, spokenPrefix: autoBrightness ? "Auto, " : "",
+                                    drag: light.dragBrightness, adjust: light.adjustBrightness,
+                                    commit: light.commitBrightness)) {
+                if !autoBrightness {
+                    AutoButton(subject: "brightness", action: light.useAutoBrightness)
+                }
+            }
+            CapsuleSliderRow(
+                value: "\(autoTemperature ? "Auto · " : "")\(light.kelvin) K",
+                slider: .temperature(light.kelvin, isLit: light.isOn, spokenPrefix: autoTemperature ? "Auto, " : "",
+                                     drag: light.dragTemperature, adjust: light.adjustTemperature,
+                                     commit: light.commitTemperature)) {
+                if !autoTemperature {
+                    AutoButton(subject: "temperature", action: light.useSchedule)
+                }
+            }
         }
-        .tint(light.isOn ? nil : Color.gray)
+    }
+}
+
+/// Offers to make what's set by hand the usual for this time of day, then says
+/// it did and how to take it back.
+private struct KeepLine: View {
+    let prompt: KeyLightModel.KeepPrompt
+    let keep: () -> Void
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 7) {
+            switch prompt {
+            case .offer(let offer, let date):
+                line("clock.arrow.circlepath", offer.question(at: date.roughTime()))
+                Button("Keep", action: keep)
+                    .accessibilityHint("Makes this the usual light for this time of day")
+            case .kept(let offer, let date):
+                line("checkmark.circle.fill", offer.answer(at: date.roughTime()))
+                Button("Undo", action: undo)
+                    .accessibilityHint("Puts the usual light for this time of day back")
+            }
+        }
+        .font(.callout)
+        .controlSize(.small)
+    }
+
+    private func line(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+            Text(text)
+                .monospacedDigit()
+            Spacer(minLength: 8)
+        }
+        .foregroundStyle(.secondary)
     }
 }
 
 /// Hands a slider moved by hand back to Auto.
 private struct AutoButton: View {
     let subject: String
-    let hint: String
+    private let hint = "Follows the time of day again"
     let action: () -> Void
 
     var body: some View {
@@ -114,9 +136,4 @@ private struct KeyLightProblem: View {
         .font(.callout)
         .accessibilityElement(children: .combine)
     }
-}
-
-extension ClosedRange<Int> {
-    /// For a slider, which works in `Double`.
-    var asDoubles: ClosedRange<Double> { Double(lowerBound)...Double(upperBound) }
 }

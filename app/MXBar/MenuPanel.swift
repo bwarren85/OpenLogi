@@ -29,6 +29,7 @@ struct MenuPanel: View {
             video: { LivePreview() })
             .environment(model.preview)
             .onAppear { loginItems.refresh() }
+            .onDisappear { light.panelClosed() }
     }
 }
 

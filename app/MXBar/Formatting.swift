@@ -85,3 +85,18 @@ extension CameraPanel {
         return profile.displayName
     }
 }
+
+extension Date {
+    /// The time to the nearest half hour, in words: "2 pm" or "2:30 pm".
+    func roughTime(calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let minute = calendar.component(.minute, from: self)
+        let rounded = Int((Double(minute) / 30).rounded()) * 30
+        let date = calendar.date(byAdding: .minute, value: rounded - minute, to: self) ?? self
+        // A bare hour only reads as a time with am or pm after it.
+        let usesHalfDays = [.oneToTwelve, .zeroToEleven].contains(locale.hourCycle)
+        var style = rounded % 60 == 0 && usesHalfDays ? FormatStyle.dateTime.hour() : .dateTime.hour().minute()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return date.formatted(style.locale(locale))
+    }
+}
