@@ -10,6 +10,8 @@ struct KeyLightAutomation: Equatable, Sendable {
     }
 
     enum Event: Equatable, Sendable {
+        /// MXBar opened, with the state it last saved.
+        case launched
         case cameraStarted
         case cameraStopped
         /// The grace period ran out.
@@ -28,7 +30,12 @@ struct KeyLightAutomation: Equatable, Sendable {
     }
 
     struct Response: Equatable, Sendable {
-        enum Grace: Equatable, Sendable { case start, cancel }
+        enum Grace: Equatable, Sendable {
+            case start
+            /// The longer one, while the camera is still being found.
+            case startAtLaunch
+            case cancel
+        }
         /// To send in this order.
         var commands: [KeyLightCommand] = []
         /// What to do with the grace timer, if anything.
@@ -49,13 +56,20 @@ struct KeyLightAutomation: Equatable, Sendable {
     private(set) var isLitByCamera = false
     private(set) var isStreaming = false
     private(set) var lastSentKelvin: Int?
-    /// The camera stopped, and the light goes dark unless it starts again.
+    /// The camera stopped, or hasn't been seen since launch, and the light
+    /// goes dark unless it starts.
     private(set) var isGracePending = false
 
     /// `scheduled` is the Kelvin the schedule gives right now.
     @discardableResult
     mutating func handle(_ event: Event, scheduled: Int) -> Response {
         switch event {
+        case .launched:
+            // The call may have ended while MXBar wasn't there to see it.
+            guard automationOn, isOn, isLitByCamera else { return Response() }
+            isGracePending = true
+            return Response(grace: .startAtLaunch)
+
         case .cameraStarted:
             guard !isStreaming else { return Response() }
             isStreaming = true

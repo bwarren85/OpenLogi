@@ -10,6 +10,9 @@ final class KeyLightModel {
     /// How long the camera has to stay stopped before the light goes dark, so
     /// a handover between apps doesn't blink. To be tuned on the real light.
     nonisolated static let gracePeriod: Duration = .seconds(4)
+    /// The same for a light the camera lit before MXBar last stopped. Longer,
+    /// because finding the camera at launch takes a few seconds.
+    nonisolated static let launchGracePeriod: Duration = .seconds(15)
     /// How often to check the schedule while the light follows it.
     nonisolated static let scheduleInterval: Duration = .seconds(60)
 
@@ -23,6 +26,7 @@ final class KeyLightModel {
     @ObservationIgnored private let store: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let gracePeriod: Duration
+    @ObservationIgnored private let launchGracePeriod: Duration
     @ObservationIgnored private let scheduleInterval: Duration
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored private var ticking: Task<Void, Never>?
@@ -42,11 +46,13 @@ final class KeyLightModel {
 
     init(driver: any KeyLightSending, store: UserDefaults = .standard, now: @escaping () -> Date = { .now },
          gracePeriod: Duration = KeyLightModel.gracePeriod,
+         launchGracePeriod: Duration = KeyLightModel.launchGracePeriod,
          scheduleInterval: Duration = KeyLightModel.scheduleInterval) {
         self.driver = driver
         self.store = store
         self.now = now
         self.gracePeriod = gracePeriod
+        self.launchGracePeriod = launchGracePeriod
         self.scheduleInterval = scheduleInterval
         light = Self.load(Self.lightKey, from: store) ?? KeyLightAutomation()
         schedule = Self.load(Self.scheduleKey, from: store) ?? SunSchedule()
@@ -55,7 +61,8 @@ final class KeyLightModel {
         driver.onDongleChange = { [weak self] present in
             if present { self?.handle(.dongleAppeared) }
         }
-        followSchedule()
+        // Changes nothing that's saved.
+        handle(.launched, saves: false)
     }
 
     // MARK: What the views show
@@ -140,7 +147,8 @@ final class KeyLightModel {
     private func handle(_ event: KeyLightAutomation.Event, delivery: Delivery = .ordered, saves: Bool = true) {
         let response = light.handle(event, scheduled: scheduledKelvin)
         switch response.grace {
-        case .start: startGrace()
+        case .start: startGrace(gracePeriod)
+        case .startAtLaunch: startGrace(launchGracePeriod)
         case .cancel: grace?.cancel()
         case nil: break
         }
@@ -164,10 +172,10 @@ final class KeyLightModel {
         handle(.tick)
     }
 
-    private func startGrace() {
+    private func startGrace(_ period: Duration) {
         grace?.cancel()
-        grace = Task { [weak self, gracePeriod] in
-            try? await Task.sleep(for: gracePeriod)
+        grace = Task { [weak self] in
+            try? await Task.sleep(for: period)
             guard !Task.isCancelled else { return }
             self?.handle(.graceElapsed)
         }
