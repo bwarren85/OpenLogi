@@ -459,10 +459,10 @@ Suspected: `AppDelegate` closes the main window with one main-queue hop (`AppLau
 Seven small changes, each its own commit, in this order.
 
 **a. Pan, tilt and reset without a mouse.** `FramingCard` (`CameraPanelView.swift:501`) has only field of view and zoom; pan and tilt exist only as a drag on the preview and reset only as a double-click (`:233-255`).
-- [ ] Move the reset from `FramingGestures.reset` into `CameraModel.resetFraming()` and call that from the gesture.
-- [ ] In `FramingCard`, add `ControlRow(panel: panel, control: .pan)` and `.tilt` (disabled while the picture isn't zoomed in, as the gesture is) and a "Reset Framing" button.
-- [ ] Change the preview's accessibility hint to `Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.`
-- [ ] Commit `feat(app): frame the camera without a mouse`.
+- [x] Move the reset from `FramingGestures.reset` into `CameraModel.resetFraming()` and call that from the gesture.
+- [x] In `FramingCard`, add `ControlRow(panel: panel, control: .pan)` and `.tilt` (disabled while the picture isn't zoomed in, as the gesture is) and a "Reset Framing" button.
+- [x] Change the preview's accessibility hint to `Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.`
+- [x] Commit `feat(app): frame the camera without a mouse`.
 
 **b. Floating preview controls for VoiceOver.** Mirror and Grid exist only while hovering (`FloatingPreview.swift:204`).
 - [ ] On the floating content's `LivePreview`, add `.accessibilityAction(named: "Mirror")` and `.accessibilityAction(named: "Grid")` that toggle the same values as the buttons.

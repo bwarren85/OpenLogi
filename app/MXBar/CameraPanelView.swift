@@ -259,17 +259,14 @@ private struct FramingGestures: ViewModifier {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: showsZoomHint)
-            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset")
+            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.")
     }
 
     private func info(_ control: Control) -> ControlInfo? {
         camera.panel?.controls.first { $0.control == control && $0.max > $0.min }
     }
 
-    private var isZoomed: Bool {
-        guard let zoom = info(.zoom) else { return false }
-        return zoom.current > zoom.min
-    }
+    private var isZoomed: Bool { camera.panel?.isZoomed == true }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
@@ -332,9 +329,7 @@ private struct FramingGestures: ViewModifier {
 
     private func reset() {
         showsZoomHint = false
-        if let zoom = info(.zoom) { camera.commit(.zoom, zoom.default) }
-        if let pan = info(.pan) { camera.commit(.pan, pan.default) }
-        if let tilt = info(.tilt) { camera.commit(.tilt, tilt.default) }
+        camera.resetFraming()
     }
 
     private var panel: CameraPanel? { camera.panel }
@@ -397,6 +392,13 @@ private final class ScrollZoom {
             self?.zoom = nil
             save()
         }
+    }
+}
+
+extension CameraPanel {
+    /// The picture is cropped, so pan and tilt have somewhere to move it.
+    var isZoomed: Bool {
+        controls.contains { $0.control == .zoom && $0.max > $0.min && $0.current > $0.min }
     }
 }
 
@@ -511,6 +513,14 @@ private struct FramingCard: View {
                     .fixedSize()
             }
             ControlRow(panel: panel, control: .zoom)
+            // The Brio's pan and tilt are digital: they only move the picture
+            // once zoomed in.
+            ControlRow(panel: panel, control: .pan)
+                .disabled(!panel.isZoomed)
+            ControlRow(panel: panel, control: .tilt)
+                .disabled(!panel.isZoomed)
+            Button("Reset Framing", action: camera.resetFraming)
+                .controlSize(.small)
         }
     }
 
