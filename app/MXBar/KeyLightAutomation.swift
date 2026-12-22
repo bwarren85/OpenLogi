@@ -41,6 +41,8 @@ struct KeyLightAutomation: Equatable, Sendable {
         case useSchedule
         /// Back to Auto from a brightness set by hand.
         case useAutoBrightness
+        /// Both back to Auto, after what was set by hand became the usual.
+        case resumeAuto
         /// Whether brightness has an Auto at all.
         case setAdjustsBrightness(Bool)
         case setAutomation(Bool)
@@ -140,6 +142,11 @@ struct KeyLightAutomation: Equatable, Sendable {
             brightnessMode = .auto
             return Response(commands: followBrightness(auto))
 
+        case .resumeAuto:
+            temperatureMode = .schedule
+            brightnessMode = .auto
+            return Response(commands: followTemperature(auto) + followBrightness(auto))
+
         case .setAdjustsBrightness(let on):
             guard on != adjustsBrightness else { return Response() }
             adjustsBrightness = on
@@ -215,6 +222,61 @@ struct KeyLightAutomation: Equatable, Sendable {
     private mutating func endGrace() -> Response.Grace? {
         defer { isGracePending = false }
         return isGracePending ? .cancel : nil
+    }
+}
+
+// MARK: Learning
+
+/// Values set by hand that MXBar offers to make the usual ones for this time
+/// of day.
+struct KeepOffer: Equatable, Sendable {
+    enum Difference: String, Sendable {
+        case brighter, dimmer, warmer, cooler
+    }
+
+    /// Percent; `nil` while Auto sets it.
+    let brightness: Int?
+    let kelvin: Int?
+    /// How they differ from the usual. Never empty.
+    let differences: [Difference]
+
+    /// `time` is the time of day in words, such as "2 pm".
+    func question(at time: String) -> String {
+        let words = differences.map(\.rawValue).joined(separator: " and ")
+        let start = words.prefix(1).uppercased() + words.dropFirst() + " than usual"
+        // With both there's no room for the time on the panel's one line.
+        return differences.count > 1 ? start : "\(start) for \(time)"
+    }
+
+    func answer(at time: String) -> String {
+        let values = [brightness.map { "\($0)%" }, kelvin.map { "\($0) K" }].compactMap(\.self)
+        return "Your \(time) is now \(values.joined(separator: " · "))"
+    }
+}
+
+extension KeyLightAutomation {
+    /// How long a value set by hand has to stay put before MXBar offers to
+    /// keep it.
+    static let keepDelay: Duration = .seconds(10)
+    /// The smallest differences worth keeping.
+    static let keepBrightnessDifference = 5
+    static let keepKelvinDifference = 200
+
+    /// Whether to offer to keep what's set by hand, given what the curve says
+    /// and how long since the last change by hand. Everything set by hand is
+    /// kept together, so what's kept is what's on the light.
+    func keepOffer(auto: Auto, steadyFor steady: Duration, after delay: Duration = keepDelay) -> KeepOffer? {
+        guard isOn, steady >= delay else { return nil }
+        let brightness = brightnessMode == .manual ? brightness : nil
+        let kelvin: Int? = if case .manual(let kelvin) = temperatureMode { kelvin } else { nil }
+        var differences: [KeepOffer.Difference] = []
+        if let brightness, abs(brightness - auto.brightness) >= Self.keepBrightnessDifference {
+            differences.append(brightness > auto.brightness ? .brighter : .dimmer)
+        }
+        if let kelvin, abs(kelvin - auto.kelvin) >= Self.keepKelvinDifference {
+            differences.append(kelvin > auto.kelvin ? .cooler : .warmer)
+        }
+        return differences.isEmpty ? nil : KeepOffer(brightness: brightness, kelvin: kelvin, differences: differences)
     }
 }
 
