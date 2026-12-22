@@ -200,7 +200,7 @@ private struct LocationRow: View {
     }
 }
 
-struct CitySearch: View {
+private struct CitySearch: View {
     @Bindable var search: PlaceSearch
     let hasLocation: Bool
     let choose: (SunSchedule.Location?) -> Void

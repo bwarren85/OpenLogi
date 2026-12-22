@@ -71,8 +71,8 @@ struct SunScheduleTests {
         for (hour, percent, kelvin) in [(0, 10, 3200), (7, 10, 3200), (8, 45, 4400), (9, 80, 5600), (12, 80, 5600),
                                         (17, 80, 5600), (18, 45, 4400), (19, 10, 3200), (23, 10, 3200)] {
             let date = try date(2026, 5, 5, hour, in: au)
-            #expect(schedule.brightness(at: date, calendar: au) == percent)
-            #expect(schedule.kelvin(at: date, calendar: au) == kelvin)
+            #expect(schedule.level(at: date, calendar: au).percent == percent)
+            #expect(schedule.level(at: date, calendar: au).steppedKelvin == kelvin)
         }
     }
 
@@ -81,11 +81,11 @@ struct SunScheduleTests {
         let uk = try calendar("Europe/London")
         let schedule = SunSchedule(location: Self.london)
         let sun = try times(Self.london, near: date(2026, month, day, 12, in: uk))
-        #expect(schedule.brightness(at: sun.rise, calendar: uk) == 10)
-        #expect(schedule.brightness(at: sun.rise + 2 * 3600 + 60, calendar: uk) == 80)
-        #expect(schedule.brightness(at: sun.set - 2 * 3600 - 60, calendar: uk) == 80)
-        #expect(schedule.brightness(at: sun.set + 60, calendar: uk) == 10)
-        #expect((44...46).contains(schedule.brightness(at: sun.rise + 3600, calendar: uk)))
+        #expect(schedule.level(at: sun.rise, calendar: uk).percent == 10)
+        #expect(schedule.level(at: sun.rise + 2 * 3600 + 60, calendar: uk).percent == 80)
+        #expect(schedule.level(at: sun.set - 2 * 3600 - 60, calendar: uk).percent == 80)
+        #expect(schedule.level(at: sun.set + 60, calendar: uk).percent == 10)
+        #expect((44...46).contains(schedule.level(at: sun.rise + 3600, calendar: uk).percent))
     }
 
     // MARK: Unusual days
@@ -112,13 +112,13 @@ struct SunScheduleTests {
         let before = try #require(calendar.date(byAdding: .day, value: -1, to: change))
         #expect(calendar.timeZone.secondsFromGMT(for: change) != calendar.timeZone.secondsFromGMT(for: before))
 
-        #expect(SunSchedule().brightness(at: try date(year, month, day, 8, in: calendar), calendar: calendar) == 45)
+        #expect(SunSchedule().level(at: try date(year, month, day, 8, in: calendar), calendar: calendar).percent == 45)
         let schedule = SunSchedule(location: location)
         let moved = schedule.sunTimes(onDayOf: change, calendar: calendar).sunrise
             - schedule.sunTimes(onDayOf: before, calendar: calendar).sunrise
         #expect((56...64).contains(abs(moved)))
         let sun = try times(location, near: change)
-        #expect(schedule.brightness(at: sun.rise, calendar: calendar) == 10)
+        #expect(schedule.level(at: sun.rise, calendar: calendar).percent == 10)
     }
 
     /// The location needn't be in the Mac's time zone.
@@ -129,7 +129,7 @@ struct SunScheduleTests {
         for minutes in stride(from: 0.0, to: 24 * 60, by: 10) {
             let date = start + minutes * 60
             // Each takes the sun of its own calendar day, a few minutes apart.
-            #expect(abs(schedule.brightness(at: date, calendar: uk) - schedule.brightness(at: date, calendar: au)) <= 4)
+            #expect(abs(schedule.level(at: date, calendar: uk).percent - schedule.level(at: date, calendar: au).percent) <= 4)
         }
     }
 

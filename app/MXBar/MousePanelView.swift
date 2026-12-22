@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A mouse's page, laid out like the camera page: the mouse and what each
-/// button does stay in view on the left while the settings
-/// cards scroll on the right. Narrow, everything stacks.
+/// button does stay in view on the left while the settings cards scroll on the
+/// right. Narrow, everything stacks.
 struct MousePanelView: View {
     @Environment(AgentModel.self) private var model
     @Environment(PointerModel.self) private var pointer
@@ -96,7 +96,7 @@ struct MousePanelView: View {
 
 /// The cards of what can be set on a mouse, in one column. Settings it
 /// doesn't have are left out, and so is a card with none.
-struct MouseSettings: View {
+private struct MouseSettings: View {
     let panel: PointerPanel
 
     var body: some View {
