@@ -11,6 +11,7 @@ mod bindings;
 mod camera;
 mod config;
 mod devices;
+mod health;
 mod pointer;
 mod thumb_wheel;
 pub mod uvc;
@@ -24,6 +25,7 @@ use openlogi_camera::Camera;
 use openlogi_core::device::DeviceInventory;
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use openlogi_ipc::{AgentClient, ClientKind};
+use tarpc::context;
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 
@@ -38,6 +40,7 @@ pub use camera::{
     Profile, SlowLink,
 };
 pub use devices::{Battery, Brio, ChargeLevel, Mice, Mouse, MouseId, PowerState, Transport};
+pub use health::AgentPermissions;
 pub use pointer::{
     DpiSetting, ForceSetting, HoldButton, PointerError, PointerPanel, ReportRateSetting,
     ScrollSetting, SmartShiftSetting, WheelHoldSetting, speed_multiplier, thumb_wheel_multiplier,
@@ -82,6 +85,9 @@ pub trait BridgeListener: Send + Sync {
     /// The saved camera settings were written to the Brio again after the
     /// first attempt failed: re-read the camera panel.
     fn on_camera_reapplied(&self);
+    /// What the agent is allowed to do. Sent on each connection's first
+    /// snapshot and whenever it changes.
+    fn on_permissions(&self, permissions: AgentPermissions);
 }
 
 /// The bridge's handle, owned by the app for its lifetime.
@@ -162,6 +168,19 @@ impl Bridge {
             task.abort();
         }
     }
+
+    /// Ask the agent to show macOS's Accessibility prompt for itself. Does
+    /// nothing while disconnected.
+    pub fn request_accessibility_prompt(&self) {
+        if let Some(client) = self.saver.link.client() {
+            self.runtime.spawn(async move {
+                // The next snapshot says whether it was granted.
+                let _ = client
+                    .request_accessibility_prompt(context::current())
+                    .await;
+            });
+        }
+    }
 }
 
 impl Bridge {
@@ -224,7 +243,8 @@ async fn observe_agent(
     }
 }
 
-/// Report the mice whenever they change, until the connection drops.
+/// Report the mice and the agent's permissions whenever they change, until the
+/// connection drops.
 async fn report_mice(
     client: AgentClient,
     listener: &dyn BridgeListener,
@@ -232,9 +252,22 @@ async fn report_mice(
 ) {
     let mut observer = Observer::state(client);
     let mut last: Option<Mice> = None;
+    let mut last_permissions: Option<AgentPermissions> = None;
     // `next` errs once the connection is gone.
     while let Ok(answer) = observer.next().await {
         let Some(observation) = answer else { continue };
+        // Before the mice, so a missing permission is known by the time an
+        // empty list arrives.
+        let status = &observation.snapshot.status;
+        let permissions = health::permissions(
+            status.input_monitoring_granted,
+            status.accessibility_granted,
+            status.hid_open_failures,
+        );
+        if last_permissions != Some(permissions) {
+            listener.on_permissions(permissions);
+            last_permissions = Some(permissions);
+        }
         let mice = devices::mice(&observation.snapshot.inventory);
         lock(inventory).clone_from(&observation.snapshot.inventory);
         if last.as_ref() != Some(&mice) {

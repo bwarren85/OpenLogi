@@ -168,6 +168,8 @@ private final class BridgeEvents: BridgeListener {
         onMain { $0.cameraReapplied() }
     }
 
+    func onPermissions(permissions: AgentPermissions) {}
+
     private func onMain(_ update: @escaping @MainActor (AgentModel) -> Void) {
         let model = model
         DispatchQueue.main.async {
