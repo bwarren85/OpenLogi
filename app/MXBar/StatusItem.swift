@@ -9,16 +9,19 @@ import SwiftUI
 /// glass and place.
 ///
 /// The panel's content exists only while the panel is open. `open()` puts it
-/// in and `close()` takes it out, and every way of closing ends in `close()`,
-/// so the live preview always lets go of the camera.
+/// in, and every way of closing ends in `close()`, which has the live preview
+/// let go of the camera at once and takes the content out, after a short fade
+/// if there is one.
 @MainActor
 final class StatusItem: NSObject {
     private let mark: @MainActor @Sendable () -> MenuBarMark
     private let perform: (StatusMenuEntry) -> Void
-    private var makeContent: () -> NSView = { NSView() }
+    private var makeContent: (PanelPresence) -> NSView = { _ in NSView() }
     private var item: NSStatusItem?
     private lazy var panel = makePanel()
     private var isOpen = false
+    /// The open panel's, or the one fading out.
+    private var presence: PanelPresence?
     /// Clicks in other apps, watched while the panel is open.
     private var clickMonitor: Any?
     private var observations: [NSKeyValueObservation] = []
@@ -39,8 +42,8 @@ final class StatusItem: NSObject {
         self.mark = mark
         self.perform = perform
         super.init()
-        makeContent = { [unowned self] in
-            NSHostingView(rootView: PanelBackground(onResize: { [weak self] in self?.place($0) }) {
+        makeContent = { [unowned self] presence in
+            NSHostingView(rootView: PanelBackground(presence: presence, onResize: { [weak self] in self?.place($0) }) {
                 content { [weak self] in self?.choose($0) }
             })
         }
@@ -113,7 +116,7 @@ final class StatusItem: NSObject {
            StatusMenuEntry.isAsked(by: event.type, event.modifierFlags) {
             showMenu()
         } else if isOpen {
-            close()
+            close(animated: true)
         } else {
             open()
         }
@@ -160,13 +163,24 @@ final class StatusItem: NSObject {
 
     private func open() {
         guard !isOpen, !hasJustClosed, item?.button?.window != nil else { return }
+        // The last one may still be fading out.
+        takeDown()
         isOpen = true
-        let content = makeContent()
+        let presence = PanelPresence()
+        self.presence = presence
+        let content = makeContent(presence)
         panel.contentView = content
         place(content.fittingSize)
+        panel.ignoresMouseEvents = false
+        let fades = PanelMotion.isOn
+        panel.alphaValue = fades ? 0 : 1
         panel.makeKeyAndOrderFront(nil)
         // Something closed it on the way in.
-        guard isOpen else { return panel.orderOut(nil) }
+        guard isOpen else { return takeDown() }
+        if fades {
+            // The shadow was taken from the content at its smaller size.
+            fade(to: 1) { [weak self] in self?.panel.invalidateShadow() }
+        }
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
@@ -179,17 +193,40 @@ final class StatusItem: NSObject {
         }
     }
 
-    /// Close the panel and take its content out. Does nothing when it's closed.
-    private func close() {
+    /// Close the panel, fading it out if `animated`. The camera is let go of
+    /// now, not after the fade. Does nothing when it's closed.
+    private func close(animated: Bool = false) {
         guard isOpen else { return }
         isOpen = false
         closedAt = ProcessInfo.processInfo.systemUptime
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
-        panel.orderOut(nil)
-        panel.contentView = nil
         item?.button?.highlight(false)
         endSession()
+        guard animated, PanelMotion.isOn, panel.isVisible, let presence else { return takeDown() }
+        presence.isClosing = true
+        panel.ignoresMouseEvents = true
+        fade(to: 0) { [weak self] in
+            // Unless it's been opened again since.
+            if self?.presence === presence { self?.takeDown() }
+        }
+    }
+
+    /// Hide the panel and take its content out.
+    private func takeDown() {
+        presence = nil
+        panel.orderOut(nil)
+        panel.contentView = nil
+    }
+
+    private func fade(to alpha: CGFloat, then done: @escaping @MainActor @Sendable () -> Void) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = PanelMotion.duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = alpha
+        } completionHandler: {
+            MainActor.assumeIsolated(done)
+        }
     }
 
     private func closeIfHidden() {
@@ -200,15 +237,16 @@ final class StatusItem: NSObject {
     private func place(_ size: CGSize) {
         guard isOpen, let icon = item?.button?.window,
               let screen = icon.screen ?? NSScreen.main else { return }
-        panel.setFrame(PanelPlacement.frame(size: size, under: icon.frame, within: screen.visibleFrame),
-                       display: true)
+        let frame = PanelPlacement.frame(size: size, under: icon.frame, within: screen.visibleFrame)
+        panel.setFrame(frame, display: true)
+        if frame.width > 0 { presence?.anchor.x = (icon.frame.midX - frame.minX) / frame.width }
     }
 
     private func clickedElsewhere() {
         // A click on the icon closes the panel when it ends. Closing it here
         // as well would leave that click to open it again.
         if let icon = item?.button?.window?.frame, icon.contains(NSEvent.mouseLocation) { return }
-        close()
+        close(animated: true)
     }
 
     /// Close the panel for everything but a click: it was hidden or stopped
@@ -225,18 +263,19 @@ final class StatusItem: NSObject {
             }
         ]
         let workspace = NSWorkspace.shared.notificationCenter
-        let interruptions: [(NotificationCenter, Notification.Name, Any?)] = [
-            (.default, NSWindow.didResignKeyNotification, panel),
-            (.default, NSApplication.didResignActiveNotification, nil),
-            (.default, NSApplication.didHideNotification, nil),
-            (.default, NSApplication.didChangeScreenParametersNotification, nil),
-            (workspace, NSWorkspace.activeSpaceDidChangeNotification, nil),
-            (workspace, NSWorkspace.screensDidSleepNotification, nil),
-            (workspace, NSWorkspace.sessionDidResignActiveNotification, nil)
+        // The first two are how a click somewhere else arrives.
+        let interruptions: [(NotificationCenter, Notification.Name, Any?, fades: Bool)] = [
+            (.default, NSWindow.didResignKeyNotification, panel, true),
+            (.default, NSApplication.didResignActiveNotification, nil, true),
+            (.default, NSApplication.didHideNotification, nil, false),
+            (.default, NSApplication.didChangeScreenParametersNotification, nil, false),
+            (workspace, NSWorkspace.activeSpaceDidChangeNotification, nil, false),
+            (workspace, NSWorkspace.screensDidSleepNotification, nil, false),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, nil, false)
         ]
-        for (center, name, object) in interruptions {
+        for (center, name, object, fades) in interruptions {
             center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated { self?.close(animated: fades) }
             }
         }
     }
@@ -256,7 +295,7 @@ final class StatusItem: NSObject {
         panel.canHide = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
-        panel.onCancel = { [weak self] in self?.close() }
+        panel.onCancel = { [weak self] in self?.close(animated: true) }
         return panel
     }
 }
@@ -283,7 +322,7 @@ extension StatusItem: @MainActor NSStatusItemExpandedInterfaceDelegate {
     }
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
-        close()
+        close(animated: animated)
     }
 }
 
@@ -306,16 +345,42 @@ private final class MenuBarPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
+/// How the panel comes and goes: a fade, growing out of the icon.
+private enum PanelMotion {
+    static let duration: TimeInterval = 0.15
+    /// The size it grows from and shrinks to.
+    static let scale: CGFloat = 0.96
+
+    @MainActor static var isOn: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+}
+
+/// One opening of the panel, for its content to follow.
+@MainActor
+@Observable
+private final class PanelPresence {
+    /// The panel is fading out.
+    var isClosing = false
+    /// The icon's middle, on the panel's top edge.
+    @ObservationIgnored var anchor = UnitPoint.top
+}
+
 /// The glass behind the panel's content, in the shape of the system's own
 /// menu bar panels. Reports its size whenever it changes.
 private struct PanelBackground<Content: View>: View {
+    let presence: PanelPresence
     let onResize: (CGSize) -> Void
     @ViewBuilder let content: Content
+    @State private var hasAppeared = false
 
     var body: some View {
+        let isFullSize = hasAppeared && !presence.isClosing
         content
+            .environment(\.showsLivePreview, !presence.isClosing)
             .glassEffect(.regular, in: .rect(cornerRadius: 16, style: .continuous))
             .onGeometryChange(for: CGSize.self, of: \.size) { onResize($0) }
+            .scaleEffect(isFullSize || !PanelMotion.isOn ? 1 : PanelMotion.scale, anchor: presence.anchor)
+            .animation(.easeOut(duration: PanelMotion.duration), value: isFullSize)
+            .onAppear { hasAppeared = true }
             // While the window catches up with a new height, the top stays put.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
