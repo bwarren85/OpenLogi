@@ -7,6 +7,15 @@ struct KeyLightSettings: View {
 
     var body: some View {
         Section {
+            Toggle("Adjust brightness automatically",
+                   isOn: Binding { light.adjustsBrightness } set: { light.setAdjustsBrightness($0) })
+            Group {
+                BrightnessRow(title: "Day brightness", percent: light.schedule.dayBrightness,
+                              set: light.setDayBrightness)
+                BrightnessRow(title: "Night brightness", percent: light.schedule.nightBrightness,
+                              set: light.setNightBrightness)
+            }
+            .disabled(!light.adjustsBrightness)
             TemperatureRow(title: "Day temperature", kelvin: light.schedule.day, set: light.setDayKelvin)
             TemperatureRow(title: "Evening temperature", kelvin: light.schedule.evening,
                            set: light.setEveningKelvin)
@@ -26,6 +35,7 @@ struct KeyLightSettings: View {
             .font(.callout)
             .foregroundStyle(.secondary)
         }
+        RoomSensorSettings(light: light)
     }
 
     /// The times the schedule is using today, so an entered location can be
@@ -37,7 +47,7 @@ struct KeyLightSettings: View {
         case .staysDown: "The sun doesn't rise today."
         case .rises(let sunrise, let sunset):
             schedule.location == nil
-                ? "Without a location, the temperature follows fixed times: sunrise at \(time(sunrise)) and sunset at \(time(sunset))."
+                ? "Without a location, the light follows fixed times: sunrise at \(time(sunrise)) and sunset at \(time(sunset))."
                 : "Today the sun rises at \(time(sunrise)) and sets at \(time(sunset))."
         }
         return times + " For south or west, enter a negative number."
@@ -62,6 +72,133 @@ private struct TemperatureRow: View {
             format: { "\(Int($0)) K" },
             adjust: { set(Int($0)) },
             commit: { set(Int($0)) })
+    }
+}
+
+/// As `TemperatureRow`. `Accessory` goes before the value.
+private struct BrightnessRow<Accessory: View>: View {
+    let title: String
+    let percent: Int
+    let set: (Int) -> Void
+    @ViewBuilder var accessory: Accessory
+
+    var body: some View {
+        SliderRow(
+            title: title,
+            value: Double(percent),
+            range: KeyLightAutomation.brightnessRange.asDoubles,
+            isWorking: false,
+            format: { "\(Int($0))%" },
+            adjust: { set(Int($0)) },
+            commit: { set(Int($0)) },
+            beforeValue: { accessory })
+    }
+}
+
+extension BrightnessRow where Accessory == EmptyView {
+    init(title: String, percent: Int, set: @escaping (Int) -> Void) {
+        self.init(title: title, percent: percent, set: set) { EmptyView() }
+    }
+}
+
+/// The shortcut that reads the room's light, and the brightness for a dim and
+/// a bright room.
+private struct RoomSensorSettings: View {
+    let light: KeyLightModel
+
+    var body: some View {
+        let sensor = light.roomSensor
+        Section {
+            Toggle("Use the room sensor", isOn: Binding { sensor.isOn } set: { light.setUsesRoomSensor($0) })
+                .disabled(!light.adjustsBrightness)
+            EntryField(title: "Shortcut", prompt: "Name", saved: { light.roomSensor.shortcut },
+                       save: light.setSensorShortcut)
+            if let failure = light.sensorFailure {
+                Text(failure.message + " The brightness follows the time of day.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if sensor.isOn {
+                Group {
+                    LuxPointRow(title: "Dim room", light: light, point: \.dim)
+                    LuxPointRow(title: "Bright room", light: light, point: \.bright)
+                }
+                .disabled(!light.adjustsBrightness)
+            }
+        } header: {
+            Text("Room Sensor")
+        } footer: {
+            Text("The shortcut reads a light sensor and returns its lux. MXBar runs it once a minute while the light is on in Auto, and follows the time of day when there's no reading.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One of the two points between which the room's light sets the brightness.
+private struct LuxPointRow: View {
+    let title: String
+    let light: KeyLightModel
+    let point: WritableKeyPath<LuxCurve, LuxCurve.Point>
+
+    var body: some View {
+        BrightnessRow(title: title, percent: light.roomSensor.curve[keyPath: point].brightness,
+                      set: { percent in change { $0.brightness = percent } }) {
+            HStack(spacing: 4) {
+                EntryField(title: "\(title), lux", saved: { lux }, save: { text in
+                    guard let lux = RoomSensor.lux(in: text), lux > 0 else { return }
+                    change { $0.lux = lux }
+                })
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 64)
+                Text("lux")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var lux: String {
+        light.roomSensor.curve[keyPath: point].lux
+            .formatted(.number.grouping(.never).precision(.fractionLength(0...1)))
+    }
+
+    private func change(_ edit: (inout LuxCurve.Point) -> Void) {
+        var curve = light.roomSensor.curve
+        edit(&curve[keyPath: point])
+        light.setLuxCurve(curve)
+    }
+}
+
+/// A text field whose text is used once it's finished: on Return, on leaving
+/// the field or when the window closes. Text that isn't usable goes back to
+/// what's saved.
+private struct EntryField: View {
+    let title: String
+    var prompt = ""
+    let saved: () -> String
+    let save: (String) -> Void
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(prompt))
+            .focused($isFocused)
+            .onAppear { text = saved() }
+            .onSubmit(finish)
+            .onChange(of: isFocused) { _, focused in
+                if !focused { finish() }
+            }
+            .onDisappear(perform: finish)
+    }
+
+    private func finish() {
+        guard text != saved() else { return }
+        save(text)
+        text = saved()
     }
 }
 
