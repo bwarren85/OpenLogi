@@ -9,7 +9,8 @@ struct LightCurveChart: View {
     /// Minutes after midnight.
     let now: Double
     let selected: Int?
-    let select: (Int) -> Void
+    /// `nil` deselects.
+    let select: (Int?) -> Void
     /// A point is being dragged, then let go.
     let drag: (LightCurve) -> Void
     let commit: (LightCurve) -> Void
@@ -43,8 +44,20 @@ struct LightCurveChart: View {
             axis
                 .padding(.top, 8)
         }
+        // A click anywhere but on a point. Behind them, so it never competes
+        // with their drags.
+        .background {
+            Color.clear
+                .contentShape(.rect)
+                .onTapGesture { select(nil) }
+        }
+        // The keyboard goes with the selection, such as to a point just added.
+        .onChange(of: selected) { _, id in
+            if let id, focused != nil { focused = id }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Light through the day")
+        .accessibilityAction(.escape) { select(nil) }
     }
 
     private func x(_ minute: Double) -> CGFloat { width * minute / LightCurve.dayMinutes }
@@ -132,7 +145,7 @@ struct LightCurveChart: View {
                 if isSelected { Circle().stroke(Color.accentColor, lineWidth: 3).padding(-1.5) }
             }
             .overlay {
-                if focused == point.id {
+                if isSelected, focused == point.id {
                     Circle().stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-6)
                 }
             }
@@ -146,6 +159,8 @@ struct LightCurveChart: View {
             .focused($focused, equals: point.id)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward],
                         phases: [.down, .repeat]) { press in
+                // Focus can be on a point that isn't selected, unseen.
+                guard isSelected else { return .ignored }
                 switch press.key {
                 case .leftArrow: move(placed, by: -LightCurve.placeStep)
                 case .rightArrow: move(placed, by: LightCurve.placeStep)
@@ -155,8 +170,13 @@ struct LightCurveChart: View {
                 }
                 return .handled
             }
+            .onKeyPress(keys: [.space, .return]) { _ in
+                guard !isSelected else { return .ignored }
+                select(point.id)
+                return .handled
+            }
             .onChange(of: focused == point.id) { _, isFocused in
-                if isFocused { select(point.id) }
+                if isFocused, Self.isTabbing { select(point.id) }
             }
             .accessibilityElement()
             .accessibilityLabel("Light point")
@@ -175,6 +195,13 @@ struct LightCurveChart: View {
             .accessibilityAction(named: "Move Later") { move(placed, by: LightCurve.placeStep) }
             .accessibilityAction(named: "Delete") { delete(point) }
             .position(x: x(placed.minute), y: y(Double(point.brightness)))
+    }
+
+    /// The keyboard is moving focus. The window also gives it to a point by
+    /// itself as the page opens, which shouldn't select that one.
+    private static var isTabbing: Bool {
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return false }
+        return event.specialKey == .tab || event.specialKey == .backTab
     }
 
     private func dragging(_ placed: LightCurve.Placed) -> some Gesture {
@@ -257,6 +284,7 @@ struct LightCurveChart: View {
             // Over the line, and never past either end of the chart.
             .position(x: min(width + Self.gutter - 66, max(66, x(now))), y: 11)
             .frame(height: 28, alignment: .top)
+            .allowsHitTesting(false)
     }
 
     private var percentages: some View {
