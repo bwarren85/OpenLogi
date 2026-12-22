@@ -370,11 +370,11 @@ Defect: `rename_profile` (`crates/mxbar-bridge/src/camera/service.rs:183`) check
 - Produces: `CameraError::NameTaken { name: String }`, the enum's last variant, message `There's already a profile called “{name}”.`
 - Produces: a pure helper `fn rename_refusal(existing: impl Iterator<Item = impl AsRef<str>>, from: &str, to: &str) -> Option<CameraError>`: `UnknownProfile` when `from` isn't there, `NameTaken` when `to != from` and `to` is there, otherwise `None`.
 
-- [ ] **Step 1: failing tests:** `renaming_onto_another_profile_is_refused`, `renaming_to_the_same_name_is_allowed`, `renaming_a_missing_profile_is_refused`.
-- [ ] **Step 2:** `cargo test -p mxbar-bridge renam` fails.
-- [ ] **Step 3: implement** and call it in `rename_profile` in place of the `contains_key` check. Check how `CameraModel` turns `CameraError` into text (`describe`) and add the new case if it switches over cases.
-- [ ] **Step 4:** tests pass; build the app twice.
-- [ ] **Step 5: commit** `fix(bridge): refuse renaming a camera profile onto an existing one`.
+- [x] **Step 1: failing tests:** `renaming_onto_another_profile_is_refused`, `renaming_to_the_same_name_is_allowed`, `renaming_a_missing_profile_is_refused`.
+- [x] **Step 2:** `cargo test -p mxbar-bridge renam` fails.
+- [x] **Step 3: implement** and call it in `rename_profile` in place of the `contains_key` check. Check how `CameraModel` turns `CameraError` into text (`describe`) and add the new case if it switches over cases.
+- [x] **Step 4:** tests pass; build the app twice.
+- [x] **Step 5: commit** `fix(bridge): refuse renaming a camera profile onto an existing one`.
 
 ### Task 14: tie each preview result to the start that produced it
 

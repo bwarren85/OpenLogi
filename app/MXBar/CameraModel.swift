@@ -208,6 +208,7 @@ extension CameraError {
         case .ReservedName: "That name belongs to a built-in profile."
         case .UnknownProfile(let name): "There's no saved profile called “\(name)”."
         case .InvalidPreviewMode: "That preview mode isn't valid."
+        case .NameTaken(let name): "There's already a profile called “\(name)”."
         }
     }
 }

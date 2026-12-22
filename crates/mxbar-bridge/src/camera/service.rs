@@ -34,6 +34,8 @@ pub enum CameraError {
     UnknownProfile { name: String },
     #[error("That preview mode isn't valid.")]
     InvalidPreviewMode,
+    #[error("There's already a profile called “{name}”.")]
+    NameTaken { name: String },
 }
 
 impl From<ControlError> for CameraError {
@@ -184,10 +186,9 @@ impl Bridge {
         let to = profile_name(to)?;
         let camera = self.connected_brio()?;
         let key = camera.config_key();
-        if !config::read()?.camera_profiles(&key).contains_key(from) {
-            return Err(CameraError::UnknownProfile {
-                name: from.to_owned(),
-            });
+        let profiles = config::read()?.camera_profiles(&key);
+        if let Some(refusal) = rename_refusal(profiles.keys(), from, &to) {
+            return Err(refusal);
         }
         let config = self.saver.edit(|config| {
             let Some(saved) = config.camera_profiles(&key).remove(from) else {
@@ -361,6 +362,31 @@ fn profile_name(name: &str) -> Result<String, CameraError> {
     Ok(name.to_owned())
 }
 
+/// Why the saved profile `from` can't be renamed to `to`, given the saved
+/// profiles' names. `None` if it can.
+fn rename_refusal(
+    existing: impl Iterator<Item = impl AsRef<str>>,
+    from: &str,
+    to: &str,
+) -> Option<CameraError> {
+    let (mut found, mut taken) = (false, false);
+    for name in existing {
+        found |= name.as_ref() == from;
+        taken |= name.as_ref() == to;
+    }
+    if !found {
+        Some(CameraError::UnknownProfile {
+            name: from.to_owned(),
+        })
+    } else if taken && to != from {
+        Some(CameraError::NameTaken {
+            name: to.to_owned(),
+        })
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,6 +402,31 @@ mod tests {
         assert!(matches!(
             profile_name("default"),
             Err(CameraError::ReservedName)
+        ));
+    }
+
+    #[test]
+    fn renaming_onto_another_profile_is_refused() {
+        let existing = ["Desk", "Night"];
+        assert!(matches!(
+            rename_refusal(existing.iter(), "Desk", "Night"),
+            Some(CameraError::NameTaken { name }) if name == "Night"
+        ));
+    }
+
+    #[test]
+    fn renaming_to_the_same_name_is_allowed() {
+        let existing = ["Desk", "Night"];
+        assert!(rename_refusal(existing.iter(), "Desk", "Desk").is_none());
+        assert!(rename_refusal(existing.iter(), "Desk", "Day").is_none());
+    }
+
+    #[test]
+    fn renaming_a_missing_profile_is_refused() {
+        let existing = ["Desk"];
+        assert!(matches!(
+            rename_refusal(existing.iter(), "Night", "Day"),
+            Some(CameraError::UnknownProfile { name }) if name == "Night"
         ));
     }
 }
