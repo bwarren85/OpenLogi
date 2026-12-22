@@ -164,7 +164,7 @@ Key facts from reading the upstream code:
 
 ## Phase 8: key light and camera-first menu bar panel (added 22 Dec 2026)
 
-- MXBar drives a Neewer GL25B key light through its USB dongle: by hand, with the MX Brio (on when it streams, dark when it stops), and with a colour temperature that follows the time of day.
+- MXBar drives a Neewer GL25B key light through its USB dongle: by hand, with the MX Brio (on when it streams, dark when it stops), and with a colour temperature that follows the time of day and a brightness that follows the room's light.
 - The menu bar panel becomes the live preview and the light, with the mice reduced to their battery levels. Nothing is added to the main window; the light's set-once options go in Settings.
 - Pure Swift in `app/`, with no bridge change (`docs/plans/phase-8.md`; the light's protocol is in `docs/plans/phase-8-brief.md`).
 
@@ -211,7 +211,8 @@ Phase 8 (22 Dec 2026):
 - The menu bar panel is preview, light and mouse battery levels. No mouse rows and no camera controls: field of view and the camera profile chips stay on the camera page.
 - The preview starts as soon as the panel opens, even though that turns on the Brio's LED and, with the automation on, the light. The automation's switch is in the panel.
 - Nothing is added to the main window. Set-once options go in Settings.
-- One remembered brightness, not one per camera profile.
+- Brightness has an Auto mode, on by default, which replaces the one remembered brightness. It follows the room's HomeKit lux sensor when that's switched on, or the time of day (10% at night, 80% by day, 2-hour blends). A brightness set by hand lasts until the light next goes dark. Switches in Settings turn off the sensor, or all of it, which brings back the one remembered brightness. (Details in `docs/plans/phase-8.md`.)
+- The lux sensor is read only by running a shortcut the user made, once a minute while the light is on in Auto. MXBar has no HomeKit code and no other sensor UI.
 - The KVM switching the Brio away mid-stream counts as the camera stopping: the light goes dark after the grace period.
 - Schedule: 5600 K by day, 3200 K in the evening, with fixed 60-minute blends. It also runs when the light is on by hand with the camera off.
 - The location for sun times is typed in, not read from Location Services. Without one, sunrise is 07:00 and sunset 19:00, and Settings says so.
