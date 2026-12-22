@@ -118,7 +118,8 @@ final class GlobalHotKey {
     }
 
     /// Listen for `combo`, or stop listening (`nil`). Returns whether macOS
-    /// accepted it; a combination another app has claimed is refused.
+    /// accepted it. The registration isn't exclusive, so a combination another
+    /// app has registered is accepted too.
     @discardableResult
     func register(_ combo: KeyCombo?) -> Bool {
         if let reference {
