@@ -196,7 +196,8 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
             width: size.width,
             height: size.height)
         guard !NSEqualRects(target.integral, frame.integral) else { return }
-        panel.setFrame(target, display: true, animate: true)
+        panel.setFrame(target, display: true,
+                       animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 }
 
