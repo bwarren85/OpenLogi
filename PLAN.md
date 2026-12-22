@@ -2,7 +2,7 @@
 
 Working title. Rename before Phase 1 if you want something else (the name goes into the bundle ID).
 
-A native SwiftUI macOS app for three Logitech devices, sitting on top of the unchanged OpenLogi agent (github.com/AprilNEA/OpenLogi, MIT/Apache-2.0, forked at v0.9.0, December 2026). Phase 8 adds one key light, which MXBar drives itself.
+A native SwiftUI macOS app for three Logitech devices, sitting on top of the unchanged OpenLogi agent (github.com/AprilNEA/OpenLogi, MIT/Apache-2.0, forked at v0.9.0, December 2026). A key light that belongs to the camera (added in Phase 8) lights the MX Brio's picture; MXBar drives it itself.
 
 ## Devices (the only ones supported)
 
@@ -11,7 +11,8 @@ A native SwiftUI macOS app for three Logitech devices, sitting on top of the unc
 | MX Master 4 for Mac | Logi Bolt receiver on the Alienware AW3926QW KVM hub | Haptic panel is remapped (Mission Control / desktops). Easy-Switch button unused. |
 | MX Anywhere 3S | Bluetooth (sometimes via a USB Bluetooth dongle) | Away-from-home mouse. Paired in macOS Bluetooth settings, so no pairing UI. Bolt would also work through the agent with no extra code, but isn't a target. |
 | MX Brio | USB (assumed on the KVM hub too) | Every KVM switch disconnects and reconnects it. |
-| Neewer GL25B key light | Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`), plugged into the MacBook | Added in Phase 8. Brightness and colour temperature only. It never reports its state. |
+
+The MX Brio's picture is lit by a **Neewer GL25B key light** (added in Phase 8), through a Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`) plugged into the MacBook. It belongs to the camera and isn't a fourth device: brightness and colour temperature only, and it never reports its state.
 
 ## Non-goals
 
@@ -170,6 +171,13 @@ Key facts from reading the upstream code:
 
 **Done when:** a call in any app lights the light and ending it goes dark, the panel's controls drive the light, and the user signs off the panel's look.
 
+## Phase 9: the light belongs to the camera, and a round of polish (added 22 Dec 2026)
+
+- The light's set-once options move from Settings to a Lighting card on the camera page, built around one curve through the day. MXBar offers to keep a level set by hand, so the curve learns.
+- The panel's light controls, the menu bar icon, the floating preview and the mouse page's wording are redrawn (`docs/plans/phase-9.md`).
+
+**Done when:** the light follows the drawn curve, everything set before still applies, the look matches the chosen mockups, and the user signs off.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -223,3 +231,14 @@ Phase 8 (22 Dec 2026):
 - On quit and on sleep, a light the automation switched on goes dark straight away. If that proves unreliable on hardware, it's documented instead.
 - Impeccable is retired. UI work uses `DESIGN.md` and the installed SwiftUI skills.
 - The menu bar icon is AppKit's (`NSStatusItem` and a panel), not `MenuBarExtra`, so a right click can open a menu with Open MXBar, Settings and Quit. The panel's footer became a More button with the same menu.
+
+Phase 9 (22 Dec 2026), which replaces the Phase 8 entries it contradicts:
+
+- MXBar is for three MX devices. The key light is part of the camera's setup, so it has no page or Settings section: everyday controls in the panel, set-once options in the camera page's Lighting card.
+- One curve through the day drives brightness and temperature together: 2 to 8 points, each an offset from sunrise or sunset, joined by a smooth curve that never overshoots. The default is built from the four day and night values used before.
+- "Adjust brightness automatically" is removed. The curve always drives Auto, and a value set by hand still holds until the light next goes dark.
+- "Turn on with the camera" is on by default and lives only in the Lighting card. Switching the light off by hand still holds until the camera next stops.
+- MXBar offers to keep a hand-set value that has been steady for 10 seconds and is well off the curve: one quiet line in the panel, with Undo after keeping.
+- The location comes from a city search. The search text goes to Apple's Maps service; there are no typed coordinates and no Location permission.
+- The menu bar icon shows light, camera and low battery at one fixed width. The floating preview stays MXBar's own window, hidden from screen sharing, with the feel of the system's picture in picture.
+- The mouse page's cards are Pointer, Scrolling, Wheel & Panel and Advanced. Tracking speed stays in DPI and can be typed. The home page stays, with no sidebar.

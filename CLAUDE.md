@@ -1,6 +1,6 @@
 # MXBar: Claude Code instructions
 
-MXBar is a personal fork of OpenLogi (github.com/AprilNEA/OpenLogi). It adds a native SwiftUI macOS app and a Rust bridge on top of the **unchanged** OpenLogi agent, for exactly four devices: MX Master 4 for Mac (Logi Bolt), MX Anywhere 3S (Bluetooth), MX Brio, and a Neewer GL25B key light (through its USB dongle, light control only). The full plan, phases and decisions are in `PLAN.md`. Read it before starting any phase.
+MXBar is a personal fork of OpenLogi (github.com/AprilNEA/OpenLogi). It adds a native SwiftUI macOS app and a Rust bridge on top of the **unchanged** OpenLogi agent, for exactly three MX devices: MX Master 4 for Mac (Logi Bolt), MX Anywhere 3S (Bluetooth) and MX Brio. A Neewer GL25B key light belongs to the camera: it's how the MX Brio's picture is lit, not a device MXBar manages (through its USB dongle, light control only). The full plan, phases and decisions are in `PLAN.md`. Read it before starting any phase.
 
 ## Precedence
 
@@ -12,7 +12,8 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - The bridge connects with `openlogi_ipc::client::connect_as(ClientKind::Gui)` and uses `openlogi_ipc::client::Observer` for observe loops. Never call `declare_client`, `observe`, or compare `PROTOCOL_VERSION` directly (upstream's ast-grep guards forbid it).
 - Config changes go through `openlogi-core` types, then `reload_saved_config_with_verdict` over IPC. Never read or write the TOML from Swift.
 - Camera controls go through `openlogi-camera` via the bridge. The live preview is native AVFoundation in Swift.
-- Scope is the four devices in `PLAN.md`: the three Logitech devices and the Neewer GL25B key light (light control only). Don't add support, UI or settings for anything else.
+- Scope is the three MX devices in `PLAN.md`, and the Neewer GL25B key light that lights the camera's picture (light control only). Don't add support, UI or settings for anything else.
+- The key light has no page, home card or Settings section of its own. Its everyday controls are in the menu bar panel and its set-once options are the Lighting card on the camera page.
 - The key light is pure Swift in `app/`: no bridge or upstream code. Its state lives in `UserDefaults`, never in the agent's TOML. The light never reports its state, so MXBar shows what it last sent and never presents it as read back.
 - Never bundle or launch `openlogi-overlay`. Never write `ShowActionsRing` as a default; the haptic panel default is Mission Control. Don't offer "Actions Ring" in the action picker.
 - Keep the agent's own menu bar item off (`show_in_menu_bar = false`).
@@ -58,4 +59,4 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - **MX Master 4 for Mac**: Bolt receiver on the Alienware KVM hub. Controls: left, right, middle, back, forward, thumb wheel, gesture button, haptic panel (press force adjustable), button behind the wheel. Easy-Switch unused.
 - **MX Anywhere 3S**: Bluetooth only (sometimes through a USB Bluetooth dongle), paired in macOS settings. No pairing UI. Controls: left, right, middle, back, forward, button behind the wheel. No thumb wheel; use hold Back/Forward + wheel for horizontal scroll.
 - **MX Brio**: USB on the KVM hub, so it reconnects on every KVM switch. Re-apply the active profile on reconnect, and force HDR off if `docs/brio-xu.md` has the command. FOV presets 90/78/65° use the vendor command or zoom presets. No Show Mode.
-- **Neewer GL25B key light**: Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`), plugged into the MacBook. Brightness 0–100% and 2900–7000 K only. One-way: nothing is read back or acknowledged. On is "send a brightness", off is brightness 0; never send the power or toggle commands. Protocol in `docs/plans/phase-8-brief.md`.
+- **Neewer GL25B key light** (part of the camera's setup, not a fourth device): Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`), plugged into the MacBook. Brightness 0–100% and 2900–7000 K only. One-way: nothing is read back or acknowledged. On is "send a brightness", off is brightness 0; never send the power or toggle commands. Protocol in `docs/plans/phase-8-brief.md`.
