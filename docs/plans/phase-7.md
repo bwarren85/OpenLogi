@@ -386,11 +386,11 @@ Defects, all in `app/MXBar/CameraPreview.swift`:
 **Files:**
 - Modify: `app/MXBar/CameraPreview.swift`
 
-- [ ] **Step 1: generation.** Add `@ObservationIgnored private var generation = 0`. Increment it in `start()` (after the permission and `uniqueID` guards pass) and in `stop(then:)`. Capture it in `start()`, pass it into `Outcome` (new field `generation: Int`), and make `started` begin with `guard outcome.generation == generation, viewers > 0 else { return }`, replacing the `status == .starting` test.
-- [ ] **Step 2: failed start.** In `run`, after `session.startRunning()`: if `!session.isRunning`, unlock the device if it was locked and return `Outcome(failure: .failed("The camera didn't start. Another app may be using it."))`.
-- [ ] **Step 3: permission.** Observe `NSApplication.didBecomeActiveNotification` in `init`; when `viewers > 0` and `status` is `.denied` or `.needsAccess`, call `start()`.
+- [x] **Step 1: generation.** Add `@ObservationIgnored private var generation = 0`. Increment it in `start()` (after the permission and `uniqueID` guards pass) and in `stop(then:)`. Capture it in `start()`, pass it into `Outcome` (new field `generation: Int`), and make `started` begin with `guard outcome.generation == generation, viewers > 0 else { return }`, replacing the `status == .starting` test.
+- [x] **Step 2: failed start.** In `run`, after `session.startRunning()`: if `!session.isRunning`, unlock the device if it was locked and return `Outcome(failure: .failed("The camera didn't start. Another app may be using it."))`.
+- [x] **Step 3: permission.** Observe `NSApplication.didBecomeActiveNotification` in `init`; when `viewers > 0` and `status` is `.denied` or `.needsAccess`, call `start()`.
 - [ ] **Step 4: verify** with a Brio connected (the user, in Task 22, if none is available): open the camera page, pick a resolution and then a frame rate quickly several times; the picker always matches the picture. The app builds with no new Swift warnings.
-- [ ] **Step 5: commit** `fix(app): match each preview result to the start that produced it`.
+- [x] **Step 5: commit** `fix(app): match each preview result to the start that produced it`.
 
 ### Task 15: don't restart the camera when a device page opens
 

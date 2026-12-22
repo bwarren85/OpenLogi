@@ -61,6 +61,8 @@ final class CameraPreview {
     /// The next start applies `preferred` even if another app is using the
     /// camera, because it was just picked.
     @ObservationIgnored private var picked = false
+    /// Counts starts and stops, so only the latest start's result is taken.
+    @ObservationIgnored private var generation = 0
 
     private enum Keys {
         static let mirrored = "preview.mirrored"
@@ -71,6 +73,13 @@ final class CameraPreview {
         let defaults = UserDefaults.standard
         mirrored = defaults.object(forKey: Keys.mirrored) as? Bool ?? true
         showsGrid = defaults.bool(forKey: Keys.grid)
+        // Camera access is allowed in System Settings, outside MXBar; look
+        // again when the user comes back.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startIfAccessWasMissing() }
+        }
     }
 
     /// A preview came on screen.
@@ -114,6 +123,11 @@ final class CameraPreview {
         }
     }
 
+    private func startIfAccessWasMissing() {
+        guard viewers > 0, status == .denied || status == .needsAccess else { return }
+        start()
+    }
+
     private func restartIfShowing() {
         guard viewers > 0 else { return }
         stop(then: .starting)
@@ -121,6 +135,10 @@ final class CameraPreview {
     }
 
     private func start() {
+        // A pick applies to this start only. If it can't run, a later
+        // automatic one mustn't change another app's format.
+        let picked = picked
+        self.picked = false
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: break
         case .notDetermined:
@@ -135,19 +153,21 @@ final class CameraPreview {
             return
         }
         status = .starting
+        generation += 1
+        let generation = generation
         let preferred = preferred
-        let picked = picked
-        self.picked = false
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
-            DispatchQueue.main.async {
+            var outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
+            outcome.generation = generation
+            DispatchQueue.main.async { [outcome] in
                 MainActor.assumeIsolated { self.started(outcome) }
             }
         }
     }
 
     private func stop(then next: Status) {
+        generation += 1
         status = next
         // The session is only ever touched on `sessionQueue`, which is
         // where this closure runs.
@@ -167,6 +187,8 @@ final class CameraPreview {
     }
 
     private struct Outcome: Sendable {
+        /// The start this is the result of.
+        var generation = 0
         var failure: Status?
         var modes: [PreviewMode] = []
         var active: PreviewMode?
@@ -176,7 +198,7 @@ final class CameraPreview {
 
     private func started(_ outcome: Outcome) {
         // A stop or restart since this start was queued wins.
-        guard status == .starting, viewers > 0 else { return }
+        guard outcome.generation == generation, viewers > 0 else { return }
         modes = outcome.modes
         activeMode = outcome.active
         sharesCamera = outcome.sharesCamera
@@ -217,6 +239,10 @@ final class CameraPreview {
         }
         session.commitConfiguration()
         session.startRunning()
+        guard session.isRunning else {
+            if locked { device.unlockForConfiguration() }
+            return Outcome(failure: .failed("The camera didn't start. Another app may be using it."))
+        }
         // Held until the preview stops; see the type's documentation.
         if locked { lockedDevice = device }
 
