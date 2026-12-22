@@ -17,7 +17,8 @@ final class ButtonsModel {
     private(set) var artUnavailable = false
     private(set) var catalog: [ActionChoice] = []
     /// The last failure, shown until the next change succeeds or is dismissed.
-    private(set) var problem: String?
+    var problem: String? { problemState.message }
+    private var problemState = ProblemState()
     private(set) var isWorking = false
     /// The app profile shown, by bundle id; `nil` for all apps.
     private(set) var app: String?
@@ -62,7 +63,7 @@ final class ButtonsModel {
         run(isWrite: false) { try $0.bindingsPanel(mouse: $1, app: app) }
     }
 
-    func dismissProblem() { problem = nil }
+    func dismissProblem() { problemState.dismiss() }
 
     func show(app: String?) {
         guard app != self.app else { return }
@@ -73,7 +74,8 @@ final class ButtonsModel {
     /// Start a profile for the app at `url`, or show it if it has one.
     func addApp(at url: URL) {
         guard let id = Bundle(url: url)?.bundleIdentifier else {
-            problem = "That app has no bundle identifier, so it can't have its own buttons."
+            problemState.failed(
+                "That app has no bundle identifier, so it can't have its own buttons.", isWrite: true)
             return
         }
         if !apps.contains(id) { addedApps.append(id) }
@@ -162,12 +164,15 @@ final class ButtonsModel {
         isWorking = calls > 0
         switch result {
         case .success(let panel):
+            // Before the guard: a change succeeded even if its profile is no
+            // longer the one shown.
+            problemState.succeeded(isWrite: isWrite)
             // A reply for a profile no longer shown is stale.
             guard panel.app == app else { return }
             self.panel = panel
-            problem = nil
         case .failure(let error):
-            problem = (error as? BindingError)?.message ?? error.localizedDescription
+            let message = (error as? BindingError)?.message ?? error.localizedDescription
+            problemState.failed(message, isWrite: isWrite)
             if isWrite, calls == 0 { refresh() }
         }
     }

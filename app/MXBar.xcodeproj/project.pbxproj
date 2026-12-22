@@ -96,6 +96,7 @@
 				GlobalHotKey.swift,
 				LoginItems.swift,
 				PermissionNotice.swift,
+				ProblemState.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;
 		};

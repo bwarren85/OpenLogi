@@ -317,11 +317,11 @@ Defect: a failed write sets `problem`, then the automatic re-read succeeds and s
   }
   ```
 
-- [ ] **Step 1: failing tests:** `a_read_does_not_clear_a_failed_change` (`failed("x", isWrite: true)`, `succeeded(isWrite: false)`, message is `"x"`); `a_change_clears_it`; `a_read_clears_a_failed_read`; `dismiss_clears_it`; `a_failed_read_replaces_nothing_newer` (a write failure followed by a read failure keeps the write's message).
-- [ ] **Step 2:** `scripts/test-app.sh` fails.
-- [ ] **Step 3: implement,** and use it in both models: `problem` becomes a computed `String?` over a stored `ProblemState`. In `PointerModel.applyScroll` (`:142`) the success path calls `succeeded(isWrite: false)`.
-- [ ] **Step 4:** tests pass.
-- [ ] **Step 5: commit** `fix(app): keep a failed change's error until it's dismissed`.
+- [x] **Step 1: failing tests:** `a_read_does_not_clear_a_failed_change` (`failed("x", isWrite: true)`, `succeeded(isWrite: false)`, message is `"x"`); `a_change_clears_it`; `a_read_clears_a_failed_read`; `dismiss_clears_it`; `a_failed_read_replaces_nothing_newer` (a write failure followed by a read failure keeps the write's message).
+- [x] **Step 2:** `scripts/test-app.sh` fails.
+- [x] **Step 3: implement,** and use it in both models: `problem` becomes a computed `String?` over a stored `ProblemState`. In `PointerModel.applyScroll` (`:142`) the success path calls `succeeded(isWrite: false)`.
+- [x] **Step 4:** tests pass.
+- [x] **Step 5: commit** `fix(app): keep a failed change's error until it's dismissed`.
 
 ### Task 11: record shortcuts that use Shift with a digit or symbol
 
