@@ -7,10 +7,13 @@ private final class FakePlaces: PlaceSearching {
     var asked: [String] = []
     var location: SunSchedule.Location?
     var fails = false
+    /// What happens while a picked city is being looked up.
+    var onLocate: () -> Void = {}
     struct Offline: Error {}
 
     func suggest(for text: String) { asked.append(text) }
     func location(of suggestion: PlaceSuggestion) async throws -> SunSchedule.Location? {
+        onLocate()
         if fails { throw Offline() }
         return location
     }
@@ -28,7 +31,7 @@ struct PlaceSearchTests {
         #expect(search.state == .idle)
         search.text = " Sydn "
         #expect(source.asked == ["Sydn"])
-        #expect(search.state == .searching)
+        #expect(search.state == .searching(showing: []))
         source.onSuggestions?("Sydn", .success([Self.sydney]))
         #expect(search.state == .found([Self.sydney]))
         search.text = ""
@@ -42,13 +45,43 @@ struct PlaceSearchTests {
         #expect(source.asked == ["New"])
     }
 
-    @Test func resultsStayUpWhileTheNextOnesComeAndLateOnesAreIgnored() {
+    /// So a quick Return doesn't pick a city for what was typed before.
+    @Test func onlyResultsForTheTextAsItIsCanBePicked() {
+        #expect(search.city(at: 0) == nil)
+        search.text = "Syd"
+        #expect(search.city(at: 0) == nil)
+        source.onSuggestions?("Syd", .success([Self.sydney]))
+        #expect(search.city(at: 0) == Self.sydney)
+        #expect(search.city(at: 1) == nil)
+        search.text = "Lon"
+        #expect(search.cities == [Self.sydney])
+        #expect(search.city(at: 0) == nil)
+        let london = PlaceSuggestion(title: "London", subtitle: "England")
+        source.onSuggestions?("Lon", .success([london]))
+        #expect(search.city(at: 0) == london)
+    }
+
+    @Test func goingBackToAnEarlierTextWaitsForItsResults() {
         search.text = "Syd"
         source.onSuggestions?("Syd", .success([Self.sydney]))
         search.text = "Sydx"
-        #expect(search.state == .found([Self.sydney]))
+        search.text = "Syd"
+        #expect(source.asked == ["Syd", "Sydx", "Syd"])
+        #expect(search.city(at: 0) == nil)
+        source.onSuggestions?("Syd", .success([Self.sydney]))
+        #expect(search.city(at: 0) == Self.sydney)
+    }
+
+    @Test func oldResultsStayUpWhileTheNextOnesComeAndLateOnesAreIgnored() {
+        search.text = "Syd"
+        source.onSuggestions?("Syd", .success([Self.sydney]))
+        search.text = "Sydx"
+        #expect(search.state == .searching(showing: [Self.sydney]))
+        search.text = "Sydxy"
+        #expect(search.state == .searching(showing: [Self.sydney]))
+        search.text = "Sydx"
         source.onSuggestions?("Syd", .success([]))
-        #expect(search.state == .found([Self.sydney]))
+        #expect(search.state == .searching(showing: [Self.sydney]))
         source.onSuggestions?("Sydx", .success([]))
         #expect(search.state == .noMatches)
         search.text = ""
@@ -69,5 +102,15 @@ struct PlaceSearchTests {
         source.fails = true
         #expect(await search.locate(Self.sydney) == nil)
         #expect(search.state == .failed)
+    }
+
+    @Test(arguments: [false, true])
+    func typingOnDropsACityStillBeingLookedUp(fails: Bool) async {
+        source.location = SunSchedule.Location(latitude: -33.87, longitude: 151.21, name: "Sydney")
+        source.fails = fails
+        search.text = "Syd"
+        source.onLocate = { [search] in search.text = "Lon" }
+        #expect(await search.locate(Self.sydney) == nil)
+        #expect(search.state == .searching(showing: []))
     }
 }
