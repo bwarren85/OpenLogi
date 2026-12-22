@@ -158,7 +158,7 @@ final class KeyLightModelTests {
         try await wait { model.keepPrompt == .offer(offer, at: time) }
         driver.sent = []
         model.keep()
-        #expect(model.keepPrompt == .kept(offer, at: time))
+        #expect(model.keepPrompt == .kept(offer, at: time, isWholeNight: false))
         #expect(model.brightnessMode == .auto)
         #expect(model.brightness == 95)
         #expect(model.schedule.level(at: time).percent == 95)
@@ -186,6 +186,24 @@ final class KeyLightModelTests {
         model.commitBrightness(20)
         try await wait { model.keepPrompt != nil }
         #expect(model.keepPrompt != nil)
+    }
+
+    @Test func aKeptNightIsSaidAndUndoPutsBothEndsBack() async throws {
+        let model = model(keepDelay: .milliseconds(20))
+        time += 11 * 3600 // 23:00
+        model.commitBrightness(15)
+        let offer = KeepOffer(brightness: 15, kelvin: nil, differences: [.brighter])
+        try await wait { model.keepPrompt == .offer(offer, at: time) }
+        driver.sent = []
+        model.keep()
+        #expect(model.keepPrompt == .kept(offer, at: time, isWholeNight: true))
+        #expect(model.schedule.curve == LightCurve(nightBrightness: 15))
+        #expect(model.brightnessMode == .auto)
+        #expect(driver.sent.isEmpty)
+        model.undoKeep()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(self.model().schedule.curve == LightCurve())
+        #expect(model.brightness == 15)
     }
 
     @Test func undoAfterTheLightWentDarkOnlyPutsTheCurveBack() async throws {

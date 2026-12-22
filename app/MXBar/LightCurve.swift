@@ -182,21 +182,66 @@ struct LightCurve: Equatable, Sendable {
 
     /// The curve after keeping a level set by hand at `minute`; `nil` is a
     /// value the curve still gave. It moves the nearest point there when
-    /// that's close by, or when the curve is full, and adds one otherwise.
+    /// that's close by, or when the curve is full, and adds one otherwise. A
+    /// level night stays level: both its ends take what's kept.
     func keeping(brightness: Int?, kelvin: Int?, at minute: Double, sun: SunTimes) -> LightCurve {
         let usual = level(at: minute, sun: sun)
         var kept = self
-        let id: Int
-        if let nearest = nearest(to: minute, sun: sun), let place = self.minute(of: nearest.id, sun: sun),
-           !canAdd || Self.distance(place, minute) <= Self.keepRadius {
-            id = nearest.id
-            kept.place(id, at: minute, sun: sun)
-        } else {
-            id = kept.insert(usual, at: minute, sun: sun)
+        func set(_ id: Int) {
+            kept.setBrightness(brightness ?? usual.percent, of: id)
+            kept.setKelvin(kelvin ?? usual.steppedKelvin, of: id)
         }
-        kept.setBrightness(brightness ?? usual.percent, of: id)
-        kept.setKelvin(kelvin ?? usual.steppedKelvin, of: id)
+        if keepsWholeNight(at: minute, sun: sun) {
+            let night = night(sun)
+            // After dark but just outside it, the night starts or ends here.
+            if !night.contains(minute), let end = pointToMove(to: minute, sun: sun) {
+                kept.place(end, at: minute, sun: sun)
+            }
+            set(night.start.point.id)
+            set(night.end.point.id)
+        } else if let id = pointToMove(to: minute, sun: sun) {
+            kept.place(id, at: minute, sun: sun)
+            set(id)
+        } else {
+            set(kept.insert(usual, at: minute, sun: sun))
+        }
         return kept
+    }
+
+    /// Whether keeping a level at `minute` changes the whole night. It does
+    /// when the night is level and `minute` is in it, or when the sun is down
+    /// and keeping would move one of its ends, which would leave it uneven.
+    func keepsWholeNight(at minute: Double, sun: SunTimes) -> Bool {
+        let night = night(sun)
+        guard night.isLevel else { return false }
+        if night.contains(minute) { return true }
+        guard Self.wrapped(minute - sun.sunrise) >= sun.dayLength,
+              let moved = pointToMove(to: minute, sun: sun) else { return false }
+        return moved == night.start.point.id || moved == night.end.point.id
+    }
+
+    /// The stretch over midnight, from the day's last point to its first.
+    private struct Night {
+        let start: Placed
+        let end: Placed
+
+        var isLevel: Bool {
+            start.point.brightness == end.point.brightness && start.point.kelvin == end.point.kelvin
+        }
+
+        func contains(_ minute: Double) -> Bool { minute >= start.minute || minute <= end.minute }
+    }
+
+    private func night(_ sun: SunTimes) -> Night {
+        let placed = placed(sun)
+        return Night(start: placed[placed.count - 1], end: placed[0])
+    }
+
+    /// The point a level kept at `minute` moves; `nil` when it adds one.
+    private func pointToMove(to minute: Double, sun: SunTimes) -> Int? {
+        guard let nearest = nearest(to: minute, sun: sun), let place = self.minute(of: nearest.id, sun: sun),
+              !canAdd || Self.distance(place, minute) <= Self.keepRadius else { return nil }
+        return nearest.id
     }
 
     /// Where there's most room for another point.

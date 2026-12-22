@@ -80,8 +80,8 @@ private struct KeepLine: View {
                 line("clock.arrow.circlepath", offer.question(at: date.roughTime()))
                 Button("Keep", action: keep)
                     .accessibilityHint("Makes this the usual light for this time of day")
-            case .kept(let offer, let date):
-                line("checkmark.circle.fill", offer.answer(at: date.roughTime()))
+            case .kept(let offer, let date, let isWholeNight):
+                line("checkmark.circle.fill", offer.answer(at: date.roughTime(), isWholeNight: isWholeNight))
                 Button("Undo", action: undo)
                     .accessibilityHint("Puts the usual light for this time of day back")
             }
