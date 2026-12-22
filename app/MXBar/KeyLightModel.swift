@@ -184,6 +184,10 @@ final class KeyLightModel {
         setCurve(curve, delivery: .throttled)
     }
 
+    /// Back to the curve MXBar starts with. The location, the channel and the
+    /// camera's switch stay.
+    func resetCurve() { commitCurve(LightCurve(), as: .reset) }
+
     private func setCurve(_ curve: LightCurve, delivery: Delivery = .ordered, saves: Bool = true) {
         // Undoing an earlier Keep would undo this too.
         forgetKept()

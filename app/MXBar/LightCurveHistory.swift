@@ -4,7 +4,7 @@ import Observation
 /// One kind of change to the light's curve, and the point it was to.
 enum LightCurveEdit: Equatable {
     case movePoint(Int), changeBrightness(Int), changeTemperature(Int)
-    case addPoint, deletePoint, keep, undoKeep
+    case addPoint, deletePoint, reset, keep, undoKeep
 
     /// After "Undo" in the Edit menu.
     var title: String {
@@ -14,6 +14,7 @@ enum LightCurveEdit: Equatable {
         case .changeTemperature: "Change Temperature"
         case .addPoint: "Add Point"
         case .deletePoint: "Delete Point"
+        case .reset: "Reset Curve"
         case .keep: "Keep Light"
         case .undoKeep: "Restore Curve"
         }

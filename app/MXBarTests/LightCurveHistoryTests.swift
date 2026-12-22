@@ -104,6 +104,26 @@ final class LightCurveHistoryTests {
         #expect(model.schedule.curve == LightCurve())
     }
 
+    @Test func resetGoesBackToTheStartingCurveAndCanBeUndone() throws {
+        let sydney = try #require(SunSchedule.Location(checking: -33.8688, 151.2093, name: "Sydney"))
+        model.setLocation(sydney)
+        model.setChannel(.one(3))
+        model.setAutomation(false)
+        var changed = curve(30)
+        changed.remove(0)
+        model.commitCurve(changed, as: .deletePoint)
+        model.resetCurve()
+        #expect(model.schedule.curve == LightCurve(day: 5600, evening: 3200, dayBrightness: 80, nightBrightness: 10))
+        #expect(savedCurve == LightCurve())
+        #expect(model.schedule.location == sydney)
+        #expect(model.channel == .one(3))
+        #expect(!model.isAutomationOn)
+        #expect(manager.undoActionName == "Reset Curve")
+        manager.undo()
+        #expect(model.schedule.curve == changed)
+        #expect(savedCurve == changed)
+    }
+
     @Test func theLightAndWhatIsSavedFollow() {
         model.setOn(true)
         model.commitCurve(curve(30), as: .movePoint(1))
