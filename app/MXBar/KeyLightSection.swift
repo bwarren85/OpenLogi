@@ -42,16 +42,24 @@ private struct KeyLightSliders: View {
 
     var body: some View {
         let followsTheDay = light.temperatureMode == .schedule
+        let followsTheRoom = light.brightnessMode == .auto
         VStack(spacing: 10) {
             SliderRow(
                 title: "Brightness",
                 value: Double(light.brightness),
                 range: KeyLightAutomation.brightnessRange.asDoubles,
                 isWorking: false,
-                format: { "\(Int($0))%" },
+                format: { followsTheRoom ? "Auto · \(Int($0))%" : "\(Int($0))%" },
+                note: followsTheRoom ? light.brightnessSource.note : nil,
                 drag: { light.dragBrightness(Int($0)) },
                 adjust: { light.adjustBrightness(Int($0)) },
-                commit: { light.commitBrightness(Int($0)) })
+                commit: { light.commitBrightness(Int($0)) },
+                beforeValue: {
+                    if !followsTheRoom, light.adjustsBrightness {
+                        AutoButton(subject: "brightness", hint: "Adjusts the brightness by itself again",
+                                   action: light.useAutoBrightness)
+                    }
+                })
             SliderRow(
                 title: "Temperature",
                 value: Double(light.kelvin),
@@ -64,18 +72,30 @@ private struct KeyLightSliders: View {
                 commit: { light.commitTemperature(Int($0)) },
                 beforeValue: {
                     if !followsTheDay {
-                        Button("Auto", action: light.useSchedule)
-                            .controlSize(.small)
-                            // Keeps the row the height of its text, so nothing
-                            // moves when the button comes and goes.
-                            .padding(.vertical, -4)
-                            .help("Follow the time of day again")
-                            .accessibilityLabel("Auto temperature")
-                            .accessibilityHint("Follows the time of day again")
+                        AutoButton(subject: "temperature", hint: "Follows the time of day again",
+                                   action: light.useSchedule)
                     }
                 })
         }
         .tint(light.isOn ? nil : Color.gray)
+    }
+}
+
+/// Hands a slider moved by hand back to Auto.
+private struct AutoButton: View {
+    let subject: String
+    let hint: String
+    let action: () -> Void
+
+    var body: some View {
+        Button("Auto", action: action)
+            .controlSize(.small)
+            // Keeps the row the height of its text, so nothing moves when the
+            // button comes and goes.
+            .padding(.vertical, -4)
+            .help(hint)
+            .accessibilityLabel("Auto \(subject)")
+            .accessibilityHint(hint)
     }
 }
 
@@ -94,6 +114,16 @@ private struct KeyLightProblem: View {
         }
         .font(.callout)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension KeyLightAutomation.Auto.Source {
+    /// Follows "Auto · 42%" in VoiceOver, so it's not a sentence.
+    var note: String {
+        switch self {
+        case .roomSensor: "Set by the room sensor"
+        case .timeOfDay: "Set by the time of day"
+        }
     }
 }
 
