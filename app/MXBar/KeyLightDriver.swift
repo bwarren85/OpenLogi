@@ -17,8 +17,8 @@ protocol KeyLightSending: AnyObject {
     /// Told when the dongle is plugged in (`true`) or pulled out.
     var onDongleChange: ((Bool) -> Void)? { get set }
 
-    /// Send these in order, for switches and automation. They replace slider
-    /// values of the same kind that are still waiting.
+    /// Send these in order, for switches and automation. They replace every
+    /// slider value still waiting, of either kind.
     func send(_ commands: [KeyLightCommand])
     /// Send these before returning, for quitting and sleep. Gives up waiting
     /// after a moment, so neither is held up.
@@ -78,7 +78,7 @@ final class KeyLightDriver: KeyLightSending {
     deinit { dongle.stop() }
 
     func send(_ commands: [KeyLightCommand]) {
-        for command in commands { throttle.drop(command.kind) }
+        throttle.dropAll()
         submit(commands)
     }
 

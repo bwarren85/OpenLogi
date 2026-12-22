@@ -40,15 +40,17 @@ struct KeyLightThrottleTests {
         #expect(brightness == .wait(.milliseconds(40)))
     }
 
-    /// A switch-off mustn't be followed by a slider value from before it.
-    @Test mutating func aDroppedMoveIsNeverSent() {
+    /// A switch-off mustn't be followed by a slider value from before it, of
+    /// either kind.
+    @Test mutating func droppedMovesAreNeverSent() {
         throttle.offer(.brightness(10))
         throttle.offer(.temperature(4300))
-        throttle.drop(.brightness)
-        let first = next(at: 0)
-        let rest = next(at: 100)
-        #expect(first == .send(.temperature(4300)))
-        #expect(rest == nil)
+        throttle.dropAll()
+        let dropped = next(at: 100)
+        throttle.offer(.brightness(20))
+        let later = next(at: 100)
+        #expect(dropped == nil)
+        #expect(later == .send(.brightness(20)))
     }
 
     @Test mutating func aSteadyDragStaysWithinTheRateAndEndsOnItsLastValue() {
