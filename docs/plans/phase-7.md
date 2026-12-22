@@ -399,10 +399,10 @@ Defect: `CameraPanelView.swift:15-44` starts with `width = 0`, renders the narro
 **Files:**
 - Modify: `app/MXBar/CameraPanelView.swift`, `app/MXBar/MousePanelView.swift`
 
-- [ ] **Step 1: camera page, one identity.** Replace the `if`/`else` with one container: `let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))`, containing in order: `stage(maxPreviewHeight: wide ? nil : 280)` with its padding chosen by `wide`, a `Divider()` shown only when narrow, and the one `ScrollView` with the controls (its width frame and padding chosen by `wide`). The stage and the scroll view must each appear once in the body, outside any `if`.
-- [ ] **Step 2: both pages, no first-frame flip.** While `width == 0`, render `Color.clear` instead of either layout, so the first real layout is the right one. Keep `onGeometryChange` on the outer `Group`.
+- [x] **Step 1: camera page, one identity.** Replace the `if`/`else` with one container: `let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 0))`, containing in order: `stage(maxPreviewHeight: wide ? nil : 280)` with its padding chosen by `wide`, a `Divider()` shown only when narrow, and the one `ScrollView` with the controls (its width frame and padding chosen by `wide`). The stage and the scroll view must each appear once in the body, outside any `if`.
+- [x] **Step 2: both pages, no first-frame flip.** While `width == 0`, render `Color.clear` instead of either layout, so the first real layout is the right one. Keep `onGeometryChange` on the outer `Group`.
 - [ ] **Step 3: verify.** Open the Brio page in the default window: the camera light comes on once and stays on. Resize the window across 820 pt: the picture keeps playing. Resizing the mouse page across 900 pt may still close an open popover; that is accepted.
-- [ ] **Step 4: commit** `fix(app): keep the camera running when the page lays out`.
+- [x] **Step 4: commit** `fix(app): keep the camera running when the page lays out`.
 
 ---
 
