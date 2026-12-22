@@ -29,6 +29,8 @@ final class ButtonsModel {
     @ObservationIgnored private let queue: DispatchQueue
     @ObservationIgnored private var calls = 0
     @ObservationIgnored private var loadingArt = false
+    /// A read was asked for, so `seen` may retry it.
+    @ObservationIgnored private var wanted = false
 
     init(bridge: Bridge, mouse: MouseId) {
         self.bridge = bridge
@@ -42,7 +44,18 @@ final class ButtonsModel {
         return saved + addedApps.filter { !saved.contains($0) }
     }
 
+    /// The agent reported this mouse: retry a read that left no panel, now
+    /// that the mouse can answer.
+    func seen(_ mouse: Mouse?) {
+        guard let mouse else {
+            panel = nil
+            return
+        }
+        if wanted, panel == nil, calls == 0, mouse.hasIdentity { refresh() }
+    }
+
     func refresh() {
+        wanted = true
         if catalog.isEmpty { catalog = bridge.actionCatalog() }
         loadArt()
         let app = app

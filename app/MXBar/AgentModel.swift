@@ -121,6 +121,8 @@ final class AgentModel {
         self.mice = mice
         pointers[.master]?.seen(mice.master)
         pointers[.anywhere]?.seen(mice.anywhere)
+        buttons[.master]?.seen(mice.master)
+        buttons[.anywhere]?.seen(mice.anywhere)
         appScroll?.mouseSeen(online: mice.master?.online == true)
         if mice.master != nil { images?.seen(.master) }
         if mice.anywhere != nil { images?.seen(.anywhere) }
