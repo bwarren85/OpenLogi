@@ -50,6 +50,7 @@ private struct ThroughTheDay: View {
     let light: KeyLightModel
     let date: Date
     @Binding var selection: Int?
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         let curve = light.schedule.curve
@@ -58,6 +59,12 @@ private struct ThroughTheDay: View {
         let selected = selection.flatMap(curve.point)
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(title: "Through the day") {
+                Button("Undo", systemImage: "arrow.uturn.backward", action: light.curveHistory.undo)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .disabled(!light.curveHistory.canUndo)
+                    .help("Undo the last change to the curve")
+                    .accessibilityLabel("Undo Curve Change")
                 Button("Add Point", systemImage: "plus") { add(at: now, sun: sun) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -77,6 +84,9 @@ private struct ThroughTheDay: View {
             }
         }
         .onExitCommand { selection = nil }
+        .onChange(of: undoManager, initial: true) { _, manager in
+            if let manager { light.curveHistory.use(manager) }
+        }
         // A deleted point's number can be given to another later.
         .onChange(of: selected == nil) { _, isGone in
             if isGone { selection = nil }
@@ -89,7 +99,7 @@ private struct ThroughTheDay: View {
         var curve = light.schedule.curve
         guard let id = curve.add(at: now, sun: sun) ?? curve.add(at: curve.middleOfWidestGap(sun), sun: sun)
         else { return }
-        light.commitCurve(curve)
+        light.commitCurve(curve, as: .addPoint)
         selection = id
     }
 }
@@ -120,7 +130,7 @@ private struct PointEditor: View {
                     .accessibilityValue(point.place)
                     .help("Move this point later or earlier")
                 Button("Delete Point", systemImage: "trash") {
-                    change(light.commitCurve) { $0.remove(point.id) }
+                    change({ light.commitCurve($0, as: .deletePoint) }) { $0.remove(point.id) }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
@@ -130,13 +140,13 @@ private struct PointEditor: View {
             CapsuleSliderRow(value: "\(point.brightness)%", slider: .brightness(
                 point.brightness,
                 drag: { setBrightness($0, light.dragCurve) },
-                adjust: { setBrightness($0, light.adjustCurve) },
-                commit: { setBrightness($0, light.commitCurve) })) {}
+                adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
+                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {}
             CapsuleSliderRow(value: "\(point.kelvin) K", slider: .temperature(
                 point.kelvin,
                 drag: { setKelvin($0, light.dragCurve) },
-                adjust: { setKelvin($0, light.adjustCurve) },
-                commit: { setKelvin($0, light.commitCurve) })) {}
+                adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
+                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {}
         }
         .padding(12)
         .background(.fill.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
@@ -145,7 +155,7 @@ private struct PointEditor: View {
     }
 
     private func move(to minute: Double) {
-        change(light.adjustCurve) { $0.move(point.id, to: minute, sun: sun) }
+        change({ light.adjustCurve($0, as: .movePoint(point.id)) }) { $0.move(point.id, to: minute, sun: sun) }
     }
 
     private func setBrightness(_ percent: Int, _ send: (LightCurve) -> Void) {

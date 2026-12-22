@@ -103,6 +103,7 @@
 				KeyLightReport.swift,
 				KeyLightThrottle.swift,
 				LightCurve.swift,
+				LightCurveHistory.swift,
 				LoginItems.swift,
 				MenuBarIcon.swift,
 				PanelMouse.swift,

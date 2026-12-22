@@ -23,6 +23,8 @@ final class KeyLightModel {
     private(set) var channel: KeyLightChannel
     /// The panel's line about making what's set by hand the usual.
     private(set) var keepPrompt: KeepPrompt?
+    /// Undo and redo for the curve, in the window that shows it.
+    let curveHistory = LightCurveHistory()
 
     enum KeepPrompt: Equatable {
         /// Offered, with the time it would be kept for.
@@ -88,6 +90,12 @@ final class KeyLightModel {
         if savedCurve == nil {
             save(schedule.curve, Self.curveKey)
             if let location = schedule.location { save(location, Self.locationKey) }
+        }
+        curveHistory.swap = { [weak self] curve in
+            guard let self else { return curve }
+            let replaced = schedule.curve
+            setCurve(curve)
+            return replaced
         }
         driver.channel = channel
         driver.onDongleChange = { [weak self] present in
@@ -160,10 +168,21 @@ final class KeyLightModel {
 
     /// A point is being dragged. A light in Auto follows, and it's saved when
     /// the point is let go.
-    func dragCurve(_ curve: LightCurve) { setCurve(curve, delivery: .throttled, saves: false) }
-    func commitCurve(_ curve: LightCurve) { setCurve(curve) }
+    func dragCurve(_ curve: LightCurve) {
+        curveHistory.dragging(from: schedule.curve)
+        setCurve(curve, delivery: .throttled, saves: false)
+    }
+
+    func commitCurve(_ curve: LightCurve, as edit: LightCurveEdit) {
+        curveHistory.record(edit, from: schedule.curve, to: curve)
+        setCurve(curve)
+    }
+
     /// As `adjustBrightness`.
-    func adjustCurve(_ curve: LightCurve) { setCurve(curve, delivery: .throttled) }
+    func adjustCurve(_ curve: LightCurve, as edit: LightCurveEdit) {
+        curveHistory.record(edit, from: schedule.curve, to: curve, runTime: now())
+        setCurve(curve, delivery: .throttled)
+    }
 
     private func setCurve(_ curve: LightCurve, delivery: Delivery = .ordered, saves: Bool = true) {
         // Undoing an earlier Keep would undo this too.
@@ -205,6 +224,7 @@ final class KeyLightModel {
             brightness: offer.brightness, kelvin: offer.kelvin,
             at: SunSchedule.minute(of: now), sun: schedule.sunTimes(onDayOf: now))
         save(schedule.curve, Self.curveKey)
+        if let curveBeforeKeep { curveHistory.record(.keep, from: curveBeforeKeep, to: schedule.curve) }
         keepPrompt = .kept(offer, at: now)
         handle(.resumeAuto)
     }
@@ -214,6 +234,7 @@ final class KeyLightModel {
     func undoKeep() {
         guard case .kept(let offer, _) = keepPrompt, let curve = curveBeforeKeep else { return }
         forgetKept()
+        curveHistory.record(.undoKeep, from: schedule.curve, to: curve)
         schedule.curve = curve
         save(curve, Self.curveKey)
         if light.isOn {
