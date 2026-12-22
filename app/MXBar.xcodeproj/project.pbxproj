@@ -96,6 +96,7 @@
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
 				LoginItems.swift,
+				PanelRetry.swift,
 				PermissionNotice.swift,
 				ProblemState.swift,
 			);

@@ -147,8 +147,9 @@ pub struct Mouse {
     /// Moves when the mouse reports changing a setting itself (a DPI button,
     /// a SmartShift press): re-read its pointer settings.
     pub settings_revision: u64,
-    /// The mouse has reported what its settings are saved under. Until it
-    /// does, its buttons can be neither read nor written.
+    /// The mouse is awake and has reported its own serial or unit id. Until
+    /// then its button mappings may be read from its receiver slot's entry
+    /// rather than its own, so read them again once this turns true.
     pub has_identity: bool,
 }
 
@@ -198,7 +199,7 @@ fn mouse(inventory: &[DeviceInventory], found: &Located<'_>, id: MouseId) -> Mou
         // The saved config only chooses which key a mouse gets, so an empty
         // one answers whether there is one.
         has_identity: pointer::target(inventory, id, &Config::default())
-            .is_some_and(|target| target.key.is_some()),
+            .is_some_and(|target| target.takes_defaults()),
     }
 }
 
@@ -384,8 +385,19 @@ mod tests {
         entry(0xb037, vec![anywhere])
     }
 
+    fn model_info() -> DeviceModelInfo {
+        DeviceModelInfo {
+            entity_count: 1,
+            serial_number: None,
+            unit_id: [1, 2, 3, 4],
+            transports: DeviceTransports::default(),
+            model_ids: [0xb037, 0, 0],
+            extended_model_id: 0,
+        }
+    }
+
     #[test]
-    fn a_mouse_without_a_key_has_no_identity() {
+    fn an_unidentified_mouse_has_no_identity() {
         let inventory = [direct_anywhere(None)];
 
         let mouse = mice(&inventory).anywhere.expect("MX Anywhere 3S");
@@ -394,19 +406,28 @@ mod tests {
     }
 
     #[test]
-    fn a_mouse_with_a_key_has_an_identity() {
-        let inventory = [direct_anywhere(Some(DeviceModelInfo {
-            entity_count: 1,
-            serial_number: None,
-            unit_id: [1, 2, 3, 4],
-            transports: DeviceTransports::default(),
-            model_ids: [0xb037, 0, 0],
-            extended_model_id: 0,
-        }))];
+    fn an_awake_identified_mouse_has_an_identity() {
+        let inventory = [direct_anywhere(Some(model_info()))];
 
         let mouse = mice(&inventory).anywhere.expect("MX Anywhere 3S");
 
         assert!(mouse.has_identity);
+    }
+
+    #[test]
+    fn a_bolt_mouse_has_an_identity_only_when_awake_and_identified() {
+        let has_identity = |online, info| {
+            let mut master = device(Some("MX Master 4"), Some(0xb042), online);
+            master.model_info = info;
+            let mut inventory = [entry(BOLT_RECEIVER, vec![master])];
+            inventory[0].receiver.unique_id = Some("receiver".to_owned());
+            mice(&inventory).master.expect("MX Master 4").has_identity
+        };
+
+        assert!(has_identity(true, Some(model_info())));
+        // Either way it still resolves to its receiver slot's key.
+        assert!(!has_identity(false, Some(model_info())));
+        assert!(!has_identity(true, None));
     }
 
     #[test]

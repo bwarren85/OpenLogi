@@ -35,6 +35,7 @@ final class ButtonsModel {
     @ObservationIgnored private var loadingArt = false
     /// A read was asked for, so `seen` may retry it.
     @ObservationIgnored private var wanted = false
+    @ObservationIgnored private var retry = PanelRetry()
 
     init(bridge: Bridge, mouse: MouseId) {
         self.bridge = bridge
@@ -48,14 +49,13 @@ final class ButtonsModel {
         return saved + addedApps.filter { !saved.contains($0) }
     }
 
-    /// The agent reported this mouse: retry a read that left no panel, now
-    /// that the mouse can answer.
+    /// The agent reported this mouse: read it again if it just woke, or if a
+    /// read left no panel (see `PanelRetry`).
     func seen(_ mouse: Mouse?) {
-        guard let mouse else {
-            panel = nil
-            return
-        }
-        if wanted, panel == nil, calls == 0, mouse.hasIdentity { refresh() }
+        let read = retry.shouldRead(
+            hasIdentity: mouse?.hasIdentity == true, hasPanel: panel != nil, isReading: calls > 0)
+        if mouse == nil { panel = nil }
+        if wanted, read { refresh() }
     }
 
     func refresh() {
