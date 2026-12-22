@@ -487,8 +487,8 @@ Seven small changes, each its own commit, in this order.
 - [x] Commit `fix(app): name the reset, auto and action controls for VoiceOver`.
 
 **g. Reduce Motion on the corner snap.**
-- [ ] In `snapToNearestCorner`, pass `animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`.
-- [ ] Commit `fix(app): snap the floating preview without animation under Reduce Motion`.
+- [x] In `snapToNearestCorner`, pass `animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`.
+- [x] Commit `fix(app): snap the floating preview without animation under Reduce Motion`.
 
 ---
 
