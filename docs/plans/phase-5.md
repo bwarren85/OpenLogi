@@ -70,4 +70,14 @@ Restarting MenuBarAgent didn't rebuild the entry. What fixed it was removing MXB
 
 To keep it fixed, MXBar Agent must never draw its own icon. The bridge turns `show_in_menu_bar` off when it's created, before MXBar registers the agent, and again on every connect. (Upstream's default is on.)
 
+### Icon missing again, 22 Dec
+
+A Debug build with the installed app's bundle ID was opened for testing at 10:20:14. MenuBarAgent logged `Started to track application .bundle(com.bwarren85.mxbar)`. At 10:20:20 the list changed as Tuck accessed it, with no click on Tuck logged, and the Debug build's icon went. Every launch of any copy after that logged `isAllowed: false`, including the installed app when `scripts/install.sh` restarted it, so the reinstall looked like the cause. The icon came back at 11:36:29, after the list had changed again and MXBar was reopened.
+
+Debug builds now have their own bundle ID, `com.bwarren85.mxbar.debug`, so they get their own entry. Opening one twice left the installed app's icon in place and the list unchanged. Never run a second copy with the installed app's ID; that includes Release builds in `target/`.
+
+Not known: why Tuck switched MXBar off, and why opening Tuck didn't show it again. If it happens with no test copy involved, start there. To see macOS's decisions:
+
+    /usr/bin/log show --last 1h --info --predicate 'process == "MenuBarAgent" AND eventMessage CONTAINS "isAllowed"'
+
 Reference: github.com/boringbar/chest, `docs/APPROACH.md`.
