@@ -18,7 +18,11 @@ struct MousePanelView: View {
 
     var body: some View {
         Group {
-            if width >= Self.wideWidth {
+            // Nothing until the page is measured, so the first layout is the
+            // right one.
+            if width == 0 {
+                Color.clear
+            } else if width >= Self.wideWidth {
                 HStack(spacing: 0) {
                     stage
                         .padding([.leading, .vertical], 24)

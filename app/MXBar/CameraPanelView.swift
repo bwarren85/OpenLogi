@@ -16,33 +16,40 @@ struct CameraPanelView: View {
 
     var body: some View {
         Group {
-            if width >= Self.wideWidth {
-                HStack(alignment: .top, spacing: 16) {
-                    stage(maxPreviewHeight: nil)
-                        .padding([.leading, .vertical], 24)
-                    ScrollView {
-                        VStack(spacing: 16) { controls }
-                            .padding([.trailing, .vertical], 24)
-                    }
-                    .frame(width: Self.controlsWidth + 24)
-                    .frame(minHeight: 0, maxHeight: .infinity)
-                }
+            // Nothing until the page is measured, so the first layout is the
+            // right one.
+            if width == 0 {
+                Color.clear
             } else {
-                VStack(spacing: 0) {
-                    stage(maxPreviewHeight: 280)
-                        .padding([.horizontal, .top], 24)
-                        .padding(.bottom, 12)
-                    Divider()
-                    ScrollView {
-                        VStack(spacing: 16) { controls }
-                            .padding(24)
-                    }
-                    .frame(minHeight: 0, maxHeight: .infinity)
-                }
+                page(wide: width >= Self.wideWidth)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .toolbar(removing: .title)
+    }
+
+    /// One container whose layout changes with the width, so the preview keeps
+    /// its identity, and the camera keeps running, when the window is resized.
+    private func page(wide: Bool) -> some View {
+        let layout = wide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            stage(maxPreviewHeight: wide ? nil : 280)
+                .padding([.leading, .top], 24)
+                .padding(.trailing, wide ? 0 : 24)
+                .padding(.bottom, wide ? 24 : 12)
+            if !wide {
+                Divider()
+            }
+            ScrollView {
+                VStack(spacing: 16) { controls }
+                    .padding([.trailing, .vertical], 24)
+                    .padding(.leading, wide ? 0 : 24)
+            }
+            .frame(width: wide ? Self.controlsWidth + 24 : nil)
+            .frame(minHeight: 0, maxHeight: .infinity)
+        }
     }
 
     /// The part that doesn't scroll: header, any problem, and the preview.
