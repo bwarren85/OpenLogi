@@ -118,7 +118,7 @@ final class KeyLightModelTests {
     @Test func aChangedCurveAppliesAtOnce() {
         let model = model()
         model.setOn(true)
-        model.commitCurve(curve(model.schedule.curve, brightness: 30))
+        model.commitCurve(curve(model.schedule.curve, brightness: 30), as: .movePoint(1))
         #expect(driver.sent.last == .ordered([.brightness(30)]))
     }
 
@@ -130,10 +130,10 @@ final class KeyLightModelTests {
         model.dragCurve(dragged)
         #expect(driver.sent.suffix(2) == [.dragged(.temperature(5000)), .dragged(.brightness(30))])
         #expect(self.model().schedule.curve == LightCurve())
-        model.commitCurve(dragged)
+        model.commitCurve(dragged, as: .movePoint(1))
         #expect(self.model().schedule.curve == dragged)
         let stepped = curve(dragged, brightness: 31, kelvin: 5000)
-        model.adjustCurve(stepped)
+        model.adjustCurve(stepped, as: .changeBrightness(1))
         #expect(driver.sent.last == .dragged(.brightness(31)))
         #expect(self.model().schedule.curve == stepped)
     }
@@ -143,7 +143,7 @@ final class KeyLightModelTests {
         model.setOn(true)
         var curve = model.schedule.curve
         curve.setBrightness(5, of: 0)
-        model.commitCurve(curve)
+        model.commitCurve(curve, as: .movePoint(1))
         #expect(driver.sent.count == 1)
     }
 
@@ -214,7 +214,7 @@ final class KeyLightModelTests {
 
     @Test func undoIsThereUntilThePanelClosesOrTheCurveChanges() async throws {
         let model = model(keepDelay: .milliseconds(20))
-        for (percent, end) in [(95, { model.panelClosed() }), (30, { model.commitCurve(LightCurve()) })] {
+        for (percent, end) in [(95, { model.panelClosed() }), (30, { model.commitCurve(LightCurve(), as: .movePoint(1)) })] {
             model.commitBrightness(percent)
             try await wait { model.keepPrompt != nil }
             model.keep()
@@ -303,7 +303,7 @@ final class KeyLightModelTests {
         let curve = curve(first.schedule.curve, brightness: 60, kelvin: 6000)
         first.commitBrightness(70)
         first.setAutomation(false)
-        first.commitCurve(curve)
+        first.commitCurve(curve, as: .movePoint(1))
         first.setLocation(place)
         first.setChannel(channel)
         driver.channel = .all
@@ -330,7 +330,7 @@ final class KeyLightModelTests {
             location: .init(latitude: -33.8, longitude: 151.2)))
         first.setLocation(nil)
         let edited = curve(first.schedule.curve, brightness: 20)
-        first.commitCurve(edited)
+        first.commitCurve(edited, as: .movePoint(1))
         // The old values are still there, and aren't read again.
         #expect(model().schedule == SunSchedule(curve: edited))
     }

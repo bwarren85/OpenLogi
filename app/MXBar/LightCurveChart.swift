@@ -13,9 +13,9 @@ struct LightCurveChart: View {
     let select: (Int?) -> Void
     /// A point is being dragged, then let go.
     let drag: (LightCurve) -> Void
-    let commit: (LightCurve) -> Void
+    let commit: (LightCurve, LightCurveEdit) -> Void
     /// A step from the keyboard or VoiceOver, to save at once.
-    let adjust: (LightCurve) -> Void
+    let adjust: (LightCurve, LightCurveEdit) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Int?
@@ -227,7 +227,7 @@ struct LightCurveChart: View {
                 drag(next)
             }
             .onEnded { _ in
-                if let dragged { commit(dragged) }
+                if let dragged { commit(dragged, .movePoint(placed.point.id)) }
                 grip = nil
                 dragStart = nil
                 dragged = nil
@@ -235,19 +235,19 @@ struct LightCurveChart: View {
     }
 
     private func move(_ placed: LightCurve.Placed, by minutes: Double) {
-        change { $0.move(placed.point.id, to: placed.minute + minutes, sun: sun) }
+        change(.movePoint(placed.point.id)) { $0.move(placed.point.id, to: placed.minute + minutes, sun: sun) }
     }
 
     private func brighten(_ point: LightCurve.Point, by percent: Int) {
-        change { $0.setBrightness(point.brightness + percent, of: point.id) }
+        change(.changeBrightness(point.id)) { $0.setBrightness(point.brightness + percent, of: point.id) }
     }
 
-    private func delete(_ point: LightCurve.Point) { change { $0.remove(point.id) } }
+    private func delete(_ point: LightCurve.Point) { change(.deletePoint) { $0.remove(point.id) } }
 
-    private func change(_ change: (inout LightCurve) -> Void) {
+    private func change(_ edit: LightCurveEdit, _ change: (inout LightCurve) -> Void) {
         var next = curve
         change(&next)
-        if next != curve { adjust(next) }
+        if next != curve { adjust(next, edit) }
     }
 
     /// The selected point's values, off the other points and the line where
