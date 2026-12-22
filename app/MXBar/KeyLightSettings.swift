@@ -88,6 +88,8 @@ private struct LocationRows: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 if !Task.isCancelled { apply() }
             }
+            // Closing the window ends that pause early.
+            .onDisappear(perform: apply)
         TextField("Longitude", text: $entry.longitude, prompt: Text("Degrees"))
             .monospacedDigit()
             .onSubmit(apply)
