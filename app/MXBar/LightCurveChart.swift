@@ -21,6 +21,8 @@ struct LightCurveChart: View {
     @State private var width: CGFloat = 0
     /// From the pointer to the middle of the point it picked up.
     @State private var grip: CGSize?
+    /// Where that drag began.
+    @State private var dragStart: CGPoint?
     /// The curve as last dragged, to save when the point is let go.
     @State private var dragged: LightCurve?
 
@@ -178,14 +180,16 @@ struct LightCurveChart: View {
     private func dragging(_ placed: LightCurve.Placed) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                if value.translation == .zero || grip == nil {
+                // One that comes back to where it began is still the same drag.
+                if grip == nil || value.translation == .zero && value.startLocation != dragStart {
+                    dragStart = value.startLocation
                     grip = CGSize(width: x(placed.minute) - value.startLocation.x,
                                   height: y(Double(placed.point.brightness)) - value.startLocation.y)
                     dragged = nil
                     focused = placed.point.id
                     select(placed.point.id)
                 }
-                guard value.translation != .zero, let grip, width > 0 else { return }
+                guard value.translation != .zero || dragged != nil, let grip, width > 0 else { return }
                 let minute = (value.location.x + grip.width) / width * LightCurve.dayMinutes
                 let brightness = (1 - (value.location.y + grip.height) / Self.height) * 100
                 var next = curve
@@ -198,6 +202,7 @@ struct LightCurveChart: View {
             .onEnded { _ in
                 if let dragged { commit(dragged) }
                 grip = nil
+                dragStart = nil
                 dragged = nil
             }
     }
