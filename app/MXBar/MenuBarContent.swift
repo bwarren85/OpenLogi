@@ -126,21 +126,9 @@ struct AgentSetupNoticeView: View {
     let message: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.yellow)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("MXBar Agent couldn't be set up")
-                Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Open Login Items") { loginItems.openLoginItemsSettings() }
-                    .controlSize(.small)
-            }
+        ActionNotice(title: "MXBar Agent couldn't be set up", message: message) {
+            Button("Open Login Items") { loginItems.openLoginItemsSettings() }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 10)
     }
 }
 
@@ -152,24 +140,37 @@ struct PermissionNoticeView: View {
     let notice: PermissionNotice
 
     var body: some View {
+        ActionNotice(title: notice.title, message: notice.message) {
+            HStack(spacing: 8) {
+                if let url = notice.settingsURL {
+                    Button("Open Privacy & Security") { openURL(url) }
+                }
+                if notice.kind == .accessibility {
+                    Button("Ask Again") { model.askForAccessibility() }
+                }
+            }
+        }
+    }
+}
+
+/// A warning with the buttons that fix it.
+private struct ActionNotice<Actions: View>: View {
+    let title: String
+    let message: String
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)
             VStack(alignment: .leading, spacing: 6) {
-                Text(notice.title)
-                Text(notice.message)
+                Text(title)
+                Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    if let url = notice.settingsURL {
-                        Button("Open Privacy & Security") { openURL(url) }
-                    }
-                    if notice.kind == .accessibility {
-                        Button("Ask Again") { model.askForAccessibility() }
-                    }
-                }
-                .controlSize(.small)
+                actions
+                    .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
