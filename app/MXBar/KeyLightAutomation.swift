@@ -65,9 +65,6 @@ struct KeyLightAutomation: Equatable, Sendable {
     /// Off is the switch's job, so the slider stops at 1.
     static let brightnessRange = 1...100
 
-    /// The most Auto changes the brightness each minute, in points.
-    static let brightnessStep = 10
-
     /// The level last used while the light was on, in percent. Without Auto,
     /// the light comes on at it again.
     private(set) var brightness = 50
@@ -116,13 +113,7 @@ struct KeyLightAutomation: Equatable, Sendable {
             isGracePending = false
             return Response(commands: goDark())
 
-        case .tick:
-            var gradual = auto
-            gradual.brightness = auto.brightness.clamped(
-                to: brightness - Self.brightnessStep...brightness + Self.brightnessStep)
-            return Response(commands: followTemperature(auto) + followBrightness(gradual))
-
-        case .autoChanged:
+        case .tick, .autoChanged:
             return Response(commands: followTemperature(auto) + followBrightness(auto))
 
         case .setOn(true):
