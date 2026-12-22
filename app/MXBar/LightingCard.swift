@@ -55,8 +55,7 @@ private struct ThroughTheDay: View {
         let curve = light.schedule.curve
         let sun = light.schedule.sunTimes(onDayOf: date)
         let now = SunSchedule.minute(of: date)
-        // Until one is picked, the one the light is nearest to now.
-        let selected = selection.flatMap(curve.point) ?? curve.nearest(to: now, sun: sun)
+        let selected = selection.flatMap(curve.point)
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(title: "Through the day") {
                 Button("Add Point", systemImage: "plus") { add(at: now, sun: sun) }
@@ -71,7 +70,16 @@ private struct ThroughTheDay: View {
             if let selected {
                 PointEditor(light: light, point: selected, sun: sun)
                     .padding(.top, 4)
+            } else {
+                Text("Click a point to change it, or drag it.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
+        }
+        .onExitCommand { selection = nil }
+        // A deleted point's number can be given to another later.
+        .onChange(of: selected == nil) { _, isGone in
+            if isGone { selection = nil }
         }
     }
 
