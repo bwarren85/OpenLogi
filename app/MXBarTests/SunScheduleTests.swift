@@ -109,6 +109,53 @@ struct SunScheduleTests {
         #expect(schedule.kelvin(at: try date(2026, 5, 5, 0, in: uk), calendar: uk) == 2900)
     }
 
+    // MARK: Brightness
+
+    @Test func brightnessBlendsForTwoHoursAfterSunriseAndBeforeSunset() throws {
+        let uk = try calendar("Europe/London")
+        let schedule = SunSchedule()
+        for (hour, minute, percent) in [(0, 0, 10), (7, 0, 10), (8, 0, 45), (9, 0, 80), (12, 0, 80),
+                                        (17, 0, 80), (18, 0, 45), (18, 30, 28), (19, 0, 10), (23, 0, 10)] {
+            #expect(schedule.brightness(at: try date(2026, 5, 5, hour, minute, in: uk), calendar: uk) == percent)
+        }
+    }
+
+    @Test func brightnessUsesTheLocationsSun() throws {
+        let uk = try calendar("Europe/London")
+        let schedule = SunSchedule(dayBrightness: 60, nightBrightness: 20, location: Self.london)
+        let sun = try times(Self.london, near: date(2026, 3, 1, 12, in: uk))
+        #expect(schedule.brightness(at: sun.rise, calendar: uk) == 20)
+        #expect(schedule.brightness(at: sun.rise + 3600, calendar: uk) == 40)
+        #expect(schedule.brightness(at: sun.set - 2 * 3600, calendar: uk) == 60)
+        #expect(schedule.brightness(at: sun.set, calendar: uk) == 20)
+    }
+
+    /// 0 would be off.
+    @Test func brightnessStaysWithinOneToAHundred() throws {
+        let uk = try calendar("Europe/London")
+        let schedule = SunSchedule(dayBrightness: 140, nightBrightness: 0)
+        #expect(schedule.brightness(at: try date(2026, 5, 5, 12, in: uk), calendar: uk) == 100)
+        #expect(schedule.brightness(at: try date(2026, 5, 5, 0, in: uk), calendar: uk) == 1)
+    }
+
+    // MARK: Saving
+
+    /// As saved before brightness had a schedule.
+    @Test func anOlderSavedScheduleGetsTheDefaultBrightness() throws {
+        let saved = #"{"day":6000,"evening":3000,"location":{"latitude":51.5,"longitude":-0.1}}"#
+        let schedule = try JSONDecoder().decode(SunSchedule.self, from: Data(saved.utf8))
+        #expect(schedule == SunSchedule(day: 6000, evening: 3000, dayBrightness: 80, nightBrightness: 10,
+                                        location: Self.near))
+        let bare = try JSONDecoder().decode(SunSchedule.self, from: Data(#"{"day":5600,"evening":3200}"#.utf8))
+        #expect(bare == SunSchedule())
+    }
+
+    @Test func aSavedScheduleComesBackWhole() throws {
+        let schedule = SunSchedule(day: 6000, evening: 3000, dayBrightness: 70, nightBrightness: 5,
+                                   location: Self.near)
+        #expect(try JSONDecoder().decode(SunSchedule.self, from: JSONEncoder().encode(schedule)) == schedule)
+    }
+
     // MARK: Unusual days
 
     @Test func polarDayHoldsTheDayValueAndPolarNightTheEvenings() throws {
@@ -117,6 +164,8 @@ struct SunScheduleTests {
         for hour in 0..<24 {
             #expect(schedule.kelvin(at: try date(2026, 6, 21, hour, in: norway), calendar: norway) == 5600)
             #expect(schedule.kelvin(at: try date(2026, 12, 21, hour, in: norway), calendar: norway) == 3200)
+            #expect(schedule.brightness(at: try date(2026, 6, 21, hour, in: norway), calendar: norway) == 80)
+            #expect(schedule.brightness(at: try date(2026, 12, 21, hour, in: norway), calendar: norway) == 10)
         }
     }
 
