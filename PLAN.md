@@ -153,6 +153,14 @@ Key facts from reading the upstream code:
 
 **Done when:** a game's scroll settings apply in the game and the normal ones return afterwards, including after a crash or a KVM switch. Signed off 22 Dec 2026.
 
+## Phase 7: first-install reliability and review fixes (added 22 Dec 2026)
+
+- A fresh clone builds with the install and test scripts.
+- MXBar says which permission its agent is missing, restarts a stopped agent and writes a new mouse's default buttons.
+- The bugs from the 22 Dec review, and accessibility fixes (`docs/plans/phase-7.md`).
+
+**Done when:** a new install says plainly what it is waiting for and the review's bugs are fixed. Installed 22 Dec 2026; sign-off pending. Still to check: the window at login, and switch bounce on the MX Anywhere 3S.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
