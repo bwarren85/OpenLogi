@@ -321,6 +321,37 @@ struct KeyLightAutomationTests {
         #expect(light.temperatureMode == .schedule)
     }
 
+    /// On wake MXBar says again whether the camera is streaming.
+    @Test mutating func aCallThatOutlastsSleepIsLitAgain() {
+        on(.cameraStarted)
+        on(.suspending)
+        let wake = on(.cameraStarted)
+        #expect(wake.commands == Self.on)
+        on(.cameraStopped)
+        let elapsed = on(.graceElapsed)
+        #expect(elapsed.commands == [.brightness(0)])
+    }
+
+    @Test mutating func aCallThatEndedInSleepStaysDark() {
+        on(.cameraStarted)
+        on(.suspending)
+        let wake = on(.cameraStopped)
+        #expect(wake == Self.nothing)
+        #expect(!light.isOn)
+    }
+
+    @Test mutating func wakingSendsNothingWhenSleepDarkenedNothing() {
+        on(.suspending)
+        let idle = on(.cameraStopped)
+        on(.cameraStarted)
+        on(.setOn(false))
+        on(.suspending)
+        let switchedOff = on(.cameraStarted)
+        #expect(idle == Self.nothing)
+        #expect(switchedOff == Self.nothing)
+        #expect(!light.isOn)
+    }
+
     @Test mutating func quittingInTheGracePeriodDoesntWaitForIt() {
         on(.cameraStarted)
         on(.cameraStopped)

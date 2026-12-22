@@ -125,6 +125,8 @@ struct KeyLightAutomation: Equatable, Sendable {
 
         case .suspending:
             guard automationOn, isOn, isLitByCamera else { return Response() }
+            // So a call that's still going after sleep lights it again.
+            isStreaming = false
             return Response(commands: goDark(), grace: endGrace())
         }
     }
