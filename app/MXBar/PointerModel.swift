@@ -149,7 +149,8 @@ extension PointerModel: ScrollDriver {
             // user only needs to know about the rest.
             switch error {
             case .Asleep, .NotFound, .NotConnected: break
-            case .Device, .Config: problemState.failed(error.message, isWrite: true)
+            // Not a user's change either, so a later success clears it.
+            case .Device, .Config: problemState.failed(error.message, isWrite: false)
             }
             throw error
         }
