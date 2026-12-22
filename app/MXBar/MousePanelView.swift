@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A mouse's page, laid out like the camera page: the mouse and what each
-/// button does stay in view on the left while the pointer, haptic and
-/// scrolling cards scroll on the right. Narrow, everything stacks.
+/// button does stay in view on the left while the settings
+/// cards scroll on the right. Narrow, everything stacks.
 struct MousePanelView: View {
     @Environment(AgentModel.self) private var model
     @Environment(PointerModel.self) private var pointer
@@ -76,14 +76,14 @@ struct MousePanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// The pointer, haptic and scrolling cards.
+    /// The settings cards, led by the app's own while one has a profile open.
     @ViewBuilder private var settings: some View {
         if id == .master, let app = buttons.app, let appScroll = model.appScroll {
             AppScrollCard(app: app, model: appScroll)
                 .id(app)
         }
         if let panel = pointer.panel {
-            cards(panel)
+            MouseSettings(panel: panel)
         } else if pointer.isWorking {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -92,20 +92,18 @@ struct MousePanelView: View {
             .padding(.leading, 4)
         }
     }
+}
 
-    /// The settings cards, in one column.
-    @ViewBuilder private func cards(_ panel: PointerPanel) -> some View {
+/// The cards of what can be set on a mouse, in one column. Settings it
+/// doesn't have are left out, and so is a card with none.
+struct MouseSettings: View {
+    let panel: PointerPanel
+
+    var body: some View {
         PointerCard(panel: panel)
-        if let force = panel.force {
-            HapticCard(force: force, online: panel.online)
-        }
-        if let smartshift = panel.smartshift {
-            WheelCard(setting: smartshift, online: panel.online)
-        }
         ScrollingCard(panel: panel)
-        if let hold = panel.wheelHold {
-            HorizontalScrollCard(hold: hold)
-        }
+        WheelCard(panel: panel)
+        AdvancedCard(panel: panel)
     }
 }
 
@@ -139,19 +137,21 @@ private struct PointerCard: View {
     let panel: PointerPanel
 
     var body: some View {
-        if panel.dpi != nil || panel.pointerSpeed != nil || panel.reportRate != nil {
+        if panel.dpi != nil || panel.pointerSpeed != nil {
             SettingsCard(title: "Pointer") {
                 if let dpi = panel.dpi {
+                    let steps = SliderSteps(range: Double(dpi.min)...Double(dpi.max), step: Double(max(dpi.step, 1)))
                     SettingSlider(
                         title: "Tracking speed",
                         value: Double(dpi.current),
-                        range: Double(dpi.min)...Double(dpi.max),
-                        step: Double(max(dpi.step, 1)),
+                        range: steps.range,
+                        step: steps.step,
                         format: { "\(Int($0)) DPI" },
-                        commit: { pointer.setDpi(UInt16($0)) })
+                        commit: { pointer.setDpi(UInt16($0)) },
+                        typed: { steps.typed($0, unit: "DPI") })
                     DpiPresetsRow(dpi: dpi)
-                }
-                if let speed = panel.pointerSpeed {
+                } else if let speed = panel.pointerSpeed {
+                    // The DPI is the pointer's speed on a mouse that has one.
                     SettingSlider(
                         title: "Pointer speed",
                         value: Double(speed),
@@ -159,19 +159,6 @@ private struct PointerCard: View {
                         step: 1,
                         format: { "\(Int($0.rounded()))%" },
                         commit: { pointer.setPointerSpeed(Float($0)) })
-                }
-                if let rate = panel.reportRate, rate.supported.count > 1 {
-                    SettingRow(title: "Report rate") {
-                        Picker("Report rate", selection: Binding {
-                            rate.current
-                        } set: { pointer.setReportRate($0) }) {
-                            ForEach(rate.supported, id: \.self) { hertz in
-                                Text(hertz.reportRateLabel).tag(hertz)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                    }
                 }
             }
             .disabled(!panel.online)
@@ -217,55 +204,7 @@ private struct DpiPresetsRow: View {
     }
 }
 
-// MARK: Haptic panel
-
-private struct HapticCard: View {
-    @Environment(PointerModel.self) private var pointer
-    let force: ForceSetting
-    let online: Bool
-
-    var body: some View {
-        SettingsCard(title: "Haptic panel",
-                     note: "How hard you press the panel on the side of the mouse before it clicks.") {
-            SettingSlider(
-                title: "Press force",
-                value: Double(force.current),
-                range: Double(force.min)...Double(force.max),
-                step: 1,
-                format: { describe($0) },
-                commit: { pointer.setPressForce(UInt16($0.rounded())) },
-                reset: force.current == force.default ? nil : { pointer.setPressForce(force.default) })
-        }
-        .disabled(!online)
-    }
-
-    /// The force as a share of the range between lightest and firmest.
-    private func describe(_ value: Double) -> String {
-        let span = Double(force.max) - Double(force.min)
-        guard span > 0 else { return "—" }
-        if Int(value.rounded()) == Int(force.default) { return "Default" }
-        let percent = Int(((value - Double(force.min)) / span * 100).rounded())
-        return "\(percent)%"
-    }
-}
-
-// MARK: Scroll wheel
-
-/// The wheel's own behaviour, stored on the mouse.
-private struct WheelCard: View {
-    let setting: SmartShiftSetting
-    let online: Bool
-
-    var body: some View {
-        SettingsCard(title: "Scroll wheel",
-                     note: setting.ratchet
-                        ? "SmartShift lets the wheel spin freely when you flick it faster than the speed above, then clicks back to ratchet."
-                        : nil) {
-            SmartShiftRows(setting: setting)
-        }
-        .disabled(!online)
-    }
-}
+// MARK: Scrolling
 
 /// How scrolling feels on this Mac.
 private struct ScrollingCard: View {
@@ -273,26 +212,38 @@ private struct ScrollingCard: View {
     let panel: PointerPanel
 
     var body: some View {
-        SettingsCard(title: "Scrolling", note: "Scroll speed applies to both mice.") {
+        SettingsCard(title: "Scrolling", note: note) {
             speedSlider(title: "Scroll speed", position: panel.scroll.speed, commit: pointer.setScrollSpeed)
             if let thumb = panel.thumbWheelSpeed {
                 // Its right end is the mouse's own speed: the agent can't go faster.
                 speedSlider(title: "Thumb wheel speed", position: thumb, normal: 100,
                             multiplier: thumbWheelMultiplier, commit: pointer.setThumbWheelSpeed)
             }
-            SwitchRow(title: "Reverse scroll direction", isOn: Binding {
-                panel.scroll.inverted
-            } set: { pointer.setScrollInverted($0) }, isWorking: pointer.isWorking)
-            if let high = panel.scroll.highResolution {
-                SwitchRow(title: "High-resolution scrolling", isOn: Binding {
-                    high
-                } set: { pointer.setHighResolutionScroll($0) }, isWorking: pointer.isWorking)
-                .disabled(!panel.online)
-            }
-            SwitchRow(title: "Smooth scrolling", isOn: Binding {
+            SwitchRow(title: "Smooth", isOn: Binding {
                 panel.scroll.smooth
             } set: { pointer.setSmoothScroll($0) }, isWorking: pointer.isWorking)
+            SwitchRow(title: "Reverse direction", isOn: Binding {
+                panel.scroll.inverted
+            } set: { pointer.setScrollInverted($0) }, isWorking: pointer.isWorking)
+            if let hold = panel.wheelHold {
+                SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
+                    hold.back
+                } set: { pointer.setWheelHold(.back, on: $0) }, isWorking: pointer.isWorking)
+                SwitchRow(title: "Hold Forward to scroll sideways", isOn: Binding {
+                    hold.forward
+                } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
+            }
         }
+    }
+
+    private var note: String? {
+        let notes = [
+            // Only worth saying while the app shows both.
+            DeviceID.shown.contains(.anywhere) ? "Scroll speed applies to both mice." : nil,
+            panel.wheelHold == nil ? nil
+                : "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.",
+        ].compactMap(\.self)
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
     /// A 0–100 slider labelled as a multiple of normal speed. Normal sits at
@@ -332,12 +283,12 @@ private struct AppScrollCard: View {
                           format: { String(format: "%.1f×", speedMultiplier(position: Float($0))) },
                           commit: { speed in change { $0.speed = Float(speed) } })
             }
-            row("Smooth scrolling", value: scroll.smooth,
+            row("Smooth", value: scroll.smooth,
                 choices: [(true, "On"), (false, "Off")]) { smooth in
                 change { $0.smooth = smooth }
             }
-            row("Wheel mode", value: scroll.wheel,
-                choices: [(.ratchet, "Ratchet"), (.smartShift, "SmartShift"), (.freeSpin, "Free spin")]) { wheel in
+            row("Scroll wheel", value: scroll.wheel,
+                choices: WheelMode.choices.map { ($0, $0.title) }) { wheel in
                 change { $0.wheel = wheel }
             }
         }
@@ -366,38 +317,85 @@ private struct AppScrollCard: View {
     }
 }
 
-private struct SmartShiftRows: View {
+// MARK: Wheel and panel
+
+/// How the wheel turns and how hard the thumb panel presses, stored on the
+/// mouse.
+private struct WheelCard: View {
+    @Environment(PointerModel.self) private var pointer
+    let panel: PointerPanel
+
+    var body: some View {
+        if panel.smartshift != nil || panel.force != nil {
+            SettingsCard(title: title) {
+                if let smartshift = panel.smartshift {
+                    WheelRows(setting: smartshift)
+                }
+                if let force = panel.force {
+                    SettingSlider(
+                        title: "Thumb panel firmness",
+                        value: Double(force.current),
+                        range: Double(force.min)...Double(force.max),
+                        step: 1,
+                        format: { describe($0, of: force) },
+                        commit: { pointer.setPressForce(UInt16($0.rounded())) },
+                        reset: force.current == force.default ? nil : { pointer.setPressForce(force.default) })
+                    .help("How hard you press the thumb panel before it clicks")
+                }
+            }
+            .disabled(!panel.online)
+        }
+    }
+
+    /// Only the MX Master 4 has the panel.
+    private var title: String {
+        if panel.force == nil { return "Wheel" }
+        return panel.smartshift == nil ? "Panel" : "Wheel & Panel"
+    }
+
+    /// The force as a share of the range between lightest and firmest.
+    private func describe(_ value: Double, of force: ForceSetting) -> String {
+        let span = Double(force.max) - Double(force.min)
+        guard span > 0 else { return "—" }
+        if Int(value.rounded()) == Int(force.default) { return "Default" }
+        let percent = Int(((value - Double(force.min)) / span * 100).rounded())
+        return "\(percent)%"
+    }
+}
+
+private struct WheelRows: View {
     @Environment(PointerModel.self) private var pointer
     let setting: SmartShiftSetting
     @State private var modeWrite = PendingWrite()
 
     var body: some View {
-        SettingRow(title: "Wheel mode") {
-            HStack(spacing: 6) {
-                modeWrite.spinner(isWorking: pointer.isWorking)
-                Picker("Wheel mode", selection: Binding {
-                    setting.ratchet
-                } set: { ratchet in
-                    modeWrite.begin()
-                    write { $0.ratchet = ratchet }
-                }) {
-                    Text("Ratchet").tag(true)
-                    Text("Free spin").tag(false)
+        let mode = WheelMode(setting)
+        VStack(alignment: .leading, spacing: 6) {
+            SettingRow(title: "Scroll wheel") {
+                HStack(spacing: 6) {
+                    modeWrite.spinner(isWorking: pointer.isWorking)
+                    Picker("Scroll wheel", selection: Binding {
+                        mode
+                    } set: { mode in
+                        modeWrite.begin()
+                        pointer.setSmartShift(mode.applied(to: setting))
+                    }) {
+                        ForEach(WheelMode.choices, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityHint(mode.detail)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
             }
+            Text(mode.detail)
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
         .onChange(of: pointer.isWorking) { _, working in modeWrite.update(isWorking: working) }
-        if setting.ratchet {
-            SwitchRow(title: "SmartShift", isOn: Binding {
-                setting.smart
-            } set: { smart in
-                write { $0.smart = smart }
-            }, isWorking: pointer.isWorking)
+        if mode == .smartShift {
             SettingSlider(
-                title: "Free spin above",
+                title: "Flick speed to spin",
                 value: Double(setting.threshold),
                 range: Double(setting.thresholdMin)...Double(setting.thresholdMax),
                 step: 1,
@@ -408,18 +406,17 @@ private struct SmartShiftRows: View {
                 reset: setting.threshold == setting.thresholdDefault ? nil : {
                     write { $0.threshold = setting.thresholdDefault }
                 })
-            .disabled(!setting.smart)
-            if let torque = setting.torque {
-                SettingSlider(
-                    title: "Ratchet force",
-                    value: Double(torque),
-                    range: 1...100,
-                    step: 1,
-                    format: { "\(Int($0.rounded()))%" },
-                    commit: { force in
-                        write { $0.torque = UInt8(force.rounded()) }
-                    })
-            }
+        }
+        if mode != .freeSpin, let torque = setting.torque {
+            SettingSlider(
+                title: "Click strength",
+                value: Double(torque),
+                range: 1...100,
+                step: 1,
+                format: { "\(Int($0.rounded()))%" },
+                commit: { force in
+                    write { $0.torque = UInt8(force.rounded()) }
+                })
         }
     }
 
@@ -431,27 +428,47 @@ private struct SmartShiftRows: View {
     }
 }
 
-private struct HorizontalScrollCard: View {
+// MARK: Advanced
+
+/// What's set once, if ever.
+private struct AdvancedCard: View {
     @Environment(PointerModel.self) private var pointer
-    let hold: WheelHoldSetting
+    let panel: PointerPanel
+    @AppStorage("mouse.showsAdvanced") private var isExpanded = false
 
     var body: some View {
-        SettingsCard(title: "Horizontal scrolling",
-                     note: "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.") {
-            SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
-                hold.back
-            } set: { pointer.setWheelHold(.back, on: $0) }, isWorking: pointer.isWorking)
-            SwitchRow(title: "Hold Forward to scroll sideways", isOn: Binding {
-                hold.forward
-            } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
+        let rate = panel.reportRate.flatMap { $0.supported.count > 1 ? $0 : nil }
+        if panel.scroll.highResolution != nil || rate != nil {
+            DisclosureCard(title: "Advanced", isExpanded: $isExpanded) {
+                if let high = panel.scroll.highResolution {
+                    SwitchRow(title: "Finer scroll steps", isOn: Binding {
+                        high
+                    } set: { pointer.setHighResolutionScroll($0) }, isWorking: pointer.isWorking)
+                    .disabled(!panel.online)
+                }
+                if let rate {
+                    SettingRow(title: "Report rate") {
+                        Picker("Report rate", selection: Binding {
+                            rate.current
+                        } set: { pointer.setReportRate($0) }) {
+                            ForEach(rate.supported, id: \.self) { hertz in
+                                Text(hertz.reportRateLabel).tag(hertz)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    .disabled(!panel.online)
+                }
+            }
         }
     }
 }
 
 // MARK: Rows
 
-/// A slider that writes when let go, with a spinner until the mouse's answer
-/// arrives and an optional Reset button beside the value.
+/// A slider that writes when let go, with a spinner if the mouse is slow to
+/// answer and an optional Reset button beside the value.
 private struct SettingSlider: View {
     @Environment(PointerModel.self) private var pointer
     let title: String
@@ -460,12 +477,14 @@ private struct SettingSlider: View {
     let step: Double
     let format: (Double) -> String
     let commit: (Double) -> Void
+    /// Reads a value from text, for one that can be typed.
+    var typed: ((String) -> Double?)?
     var reset: (() -> Void)?
 
     var body: some View {
         SliderRow(title: title, value: value, range: range, step: step,
                   isWorking: pointer.isWorking, showsProgress: true,
-                  format: format, commit: commit) {
+                  format: format, commit: commit, typed: typed) {
             if let reset {
                 Button("Reset", action: reset)
                     .buttonStyle(.borderless)

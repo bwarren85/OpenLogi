@@ -178,14 +178,7 @@ struct SettingsCard<Content: View>: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 4)
-            Group(subviews: content) { rows in
-                ForEach(rows) { row in
-                    if row.id != rows.first?.id {
-                        Divider()
-                    }
-                    row.padding(.vertical, 6)
-                }
-            }
+            HairlineRows { content }
             if let note {
                 Text(note)
                     .font(.callout)
@@ -196,6 +189,61 @@ struct SettingsCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14)
+    }
+}
+
+/// Rows split by hairlines, for inside a card.
+private struct HairlineRows<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Group(subviews: content) { rows in
+            ForEach(rows) { row in
+                if row.id != rows.first?.id {
+                    Divider()
+                }
+                row.padding(.vertical, 6)
+            }
+        }
+    }
+}
+
+/// A settings card that opens and closes from its title, for what's set once.
+struct DisclosureCard<Content: View>: View {
+    let title: String
+    @Binding var isExpanded: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.forward")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 12)
+                    Text(title)
+                        .font(.headline)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+            .accessibilityAddTraits(.isHeader)
+            if isExpanded {
+                HairlineRows { content }
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14)
+        .clipped()
     }
 }
 
@@ -243,7 +291,8 @@ struct SwitchRow: View {
 }
 
 /// One control's change, from the user making it until the model's writes
-/// finish, so only the control that changed shows a spinner.
+/// finish, so only the control that changed shows a spinner, and only if it
+/// takes a while.
 struct PendingWrite {
     private var isPending = false
 
@@ -253,10 +302,28 @@ struct PendingWrite {
         if !isWorking { isPending = false }
     }
 
-    @ViewBuilder func spinner(isWorking: Bool) -> some View {
+    @MainActor @ViewBuilder func spinner(isWorking: Bool) -> some View {
         if isPending, isWorking {
-            ProgressView().controlSize(.mini)
+            WriteSpinner()
         }
+    }
+}
+
+/// A small spinner for a write in flight, from the moment it starts. Most
+/// finish before it would show, and showing it for those is only a flicker.
+struct WriteSpinner: View {
+    static let delay: Duration = .seconds(0.3)
+    @State private var isSlow = false
+
+    var body: some View {
+        ProgressView()
+            .controlSize(.mini)
+            .opacity(isSlow ? 1 : 0)
+            .accessibilityHidden(!isSlow)
+            .task {
+                try? await Task.sleep(for: Self.delay)
+                if !Task.isCancelled { isSlow = true }
+            }
     }
 }
 
@@ -381,6 +448,9 @@ struct NoticeCard: View {
 /// The keyboard and VoiceOver can move the slider without a drag, so with no
 /// release to commit. A slider with `adjust` gets those values there, to set
 /// and save at once.
+///
+/// With `typed`, which reads a value from text, the value can be clicked and
+/// typed over.
 struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let title: String
     let value: Double
@@ -394,6 +464,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     let drag: ((Double) -> Void)?
     let adjust: ((Double) -> Void)?
     let commit: (Double) -> Void
+    let typed: ((String) -> Double?)?
     let showsValue: Bool
     let showsProgress: Bool
     let isAdjustable: Bool
@@ -415,6 +486,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
          drag: ((Double) -> Void)? = nil,
          adjust: ((Double) -> Void)? = nil,
          commit: @escaping (Double) -> Void,
+         typed: ((String) -> Double?)? = nil,
          @ViewBuilder beforeValue: () -> BeforeValue = { EmptyView() },
          @ViewBuilder afterValue: () -> AfterValue = { EmptyView() }) {
         self.title = title
@@ -429,6 +501,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         self.drag = drag
         self.adjust = adjust
         self.commit = commit
+        self.typed = typed
         self.beforeValue = beforeValue()
         self.afterValue = afterValue()
     }
@@ -441,10 +514,16 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
                 Text(title)
                 Spacer(minLength: 8)
                 if showsProgress, held != nil, !editing, isWorking {
-                    ProgressView().controlSize(.mini)
+                    WriteSpinner()
                 }
                 beforeValue
-                if showsValue {
+                if let typed {
+                    TypeableValue(title: title, text: format(shown), read: typed) { value in
+                        guard value != shown else { return }
+                        held = value
+                        commit(value)
+                    }
+                } else if showsValue {
                     Text(format(shown))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -482,6 +561,83 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         .onChange(of: value) { _, _ in
             if !editing, !isWorking { held = nil }
         }
+    }
+}
+
+/// A value that turns into a text field when it's clicked. Return sets what
+/// was typed; Escape, or going anywhere else, leaves it as it was.
+struct TypeableValue: View {
+    let title: String
+    let text: String
+    /// The value in what was typed, or `nil` if there isn't one.
+    let read: (String) -> Double?
+    let commit: (Double) -> Void
+
+    @State private var draft: String?
+    @State private var hovering = false
+    @FocusState private var isFocused: Bool
+    @AccessibilityFocusState private var isSpoken: Bool
+
+    var body: some View {
+        if let draft {
+            TextField(title, text: Binding { draft } set: { self.draft = $0 })
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .labelsHidden()
+                .frame(width: 84)
+                // No taller than the text it stands in for.
+                .padding(.vertical, -3)
+                .focused($isFocused)
+                .onAppear { isFocused = true }
+                .onSubmit(submit)
+                .onExitCommand(perform: stop)
+                .onChange(of: isFocused) { _, isFocused in
+                    if !isFocused { self.draft = nil }
+                }
+                .accessibilityHint("Return sets it, Escape cancels")
+        } else {
+            Button {
+                draft = text
+            } label: {
+                Text(text)
+                    .monospacedDigit()
+                    .foregroundStyle(hovering ? .primary : .secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
+                                in: .rect(cornerRadius: 5, style: .continuous))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            // The text stays in line with the values in other rows.
+            .padding(.horizontal, -6)
+            .padding(.vertical, -2)
+            .onHover { hovering = $0 }
+            .pointerStyle(.horizontalText)
+            .help("Click to type a value")
+            .accessibilityLabel(title)
+            .accessibilityValue(text)
+            .accessibilityHint("Type a value")
+            .accessibilityFocused($isSpoken)
+        }
+    }
+
+    private func submit() {
+        guard let draft, let value = read(draft) else {
+            NSSound.beep()
+            isFocused = true
+            return
+        }
+        commit(value)
+        stop()
+    }
+
+    private func stop() {
+        draft = nil
+        hovering = false
+        isSpoken = true
     }
 }
 
