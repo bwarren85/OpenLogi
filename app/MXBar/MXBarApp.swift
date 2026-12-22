@@ -29,6 +29,8 @@ struct MXBarApp: App {
         model.cameraLive.onStreamingChanged = { keyLight.cameraChanged(isStreaming: $0) }
         _keyLight = State(initialValue: keyLight)
         appDelegate.onSuspend = { keyLight.suspend() }
+        // The camera may have streamed all through sleep, with no new start.
+        appDelegate.onWake = { keyLight.cameraChanged(isStreaming: model.cameraLive.isStreaming) }
         #if DEBUG
         KeyLightCheck.runIfAsked(with: driver)
         #endif
