@@ -130,7 +130,7 @@ What the last four commits did:
 Differences from the plan, and choices made while building:
 - Where the sun doesn't rise or doesn't set that day, the curve uses the fixed 7:00 and 19:00. The card says so.
 - Keep takes everything set by hand together, so what's kept is what's on the light, even if only one value is far from the curve.
-- Keeping a value at night adds a point there, so the night is no longer flat: the curve rises to it and falls again.
+- Keeping a value at night added a point there, so the night was no longer flat. Changed after review, below.
 - Undo puts the curve back but leaves the light as it was set by hand. The same value isn't offered again until something else is set.
 - After Keep the line reads "Your 2 pm is now 90%", with Undo, not just "Kept".
 - City results show the region under the name, not the sun's times. The times show once a city is picked.
@@ -141,8 +141,6 @@ Differences from the plan, and choices made while building:
 
 Known gaps:
 - Pointer speed has no control on a mouse with a DPI, as decided. One set there before this phase still applies and can't be seen or changed in MXBar.
-- The Lighting card is on the camera's page, which opens only while the Brio is connected, so the light's options can't be changed without it.
-- Return in the city search picks from the last results while newer ones are still on their way.
 - The camera and mouse sliders still don't save a change made by keyboard or VoiceOver (older than this phase). The light's do.
 
 Still to check on screen and hardware:
@@ -153,3 +151,24 @@ Still to check on screen and hardware:
 - Mice: typing 1100 sets 1100 DPI; Clicks, Smart and Spins on the real wheel; every former setting is still reachable, apart from pointer speed as above.
 - VoiceOver and the keyboard on everything new: the capsule sliders, the chart's points, the Keep line, the city search, the typed DPI, the Advanced card and the floating preview's actions.
 - Open from Phase 8: a real call, sleep and wake, and quitting with the light on.
+
+### After review (23 Dec 2026)
+
+The owner tried the installed build. The floating preview, the menu bar icon, the mouse page and having no blurred last frame were all signed off. These changes followed; `scripts/test-app.sh` passes with 249 tests.
+
+| What changed | Commit |
+|---|---|
+| A point on the light curve can be deselected, and none is selected at first | `9ed9c3ae` |
+| Undo and redo for the curve, and the Delete key deletes a point | `85e06181`, `584df710` |
+| Reset Curve… | `d5e7717e` |
+| The city search picks only from results for the text as it is; older ones stay up dimmed | `1a578faf` |
+| The Brio's page opens without the camera, with a notice and the Lighting card | `1b7c2341` |
+| Keep after dark moves the whole of a level night instead of adding a point | `0f571713` |
+
+How Keep works at night:
+- The night is the stretch over midnight, from the day's last point to its first. It's level when both have the same brightness and temperature.
+- With the sun down and one of those points within 45 minutes, that point also moves to the current time, so the light doesn't change and the night stays level.
+- Before sunset the older rule still applies. A Keep in the last 45 minutes of the day can therefore move the night's first point and leave the night uneven.
+- A curve of two points at one level has no separate day, so a Keep at night changes all of it.
+
+Still to check: the new page and the dimmed city results on screen, and a KVM switch while the page is open. None of it has been rendered. The off-screen render script, `target/panel-preview/Real/build.sh`, puts real windows on the screen (`Seats.swift` and `Float.swift`), so it was left alone; fix that before it's used again.
