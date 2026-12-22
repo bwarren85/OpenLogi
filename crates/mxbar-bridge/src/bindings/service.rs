@@ -6,7 +6,7 @@ use openlogi_core::config::{Config, ConfigError};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
-    defaults_to_save, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
+    defaults_to_save, fill_missing_defaults, panel, reset, set_action, set_gesture_mode, shortcut,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock, pointer};
@@ -77,9 +77,12 @@ impl Bridge {
         let (target, key) = self.binding_target(mouse, &config)?;
         let missing = defaults_to_save(&mut config, &target, &key, mouse);
         if !missing.is_empty() {
-            config = self
-                .saver
-                .edit_and_wait(|config| write_defaults(config, &key, &missing))?;
+            // Against the config as it's saved, which may hold a binding
+            // stored since the read above.
+            let targets = [(mouse, key.clone())];
+            config = self.saver.edit_and_wait(|config| {
+                fill_missing_defaults(config, &targets);
+            })?;
         }
         Ok(panel(&config, &key, mouse, app))
     }
