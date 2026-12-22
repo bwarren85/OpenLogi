@@ -1,6 +1,6 @@
 # MXBar: Claude Code instructions
 
-MXBar is a personal fork of OpenLogi (github.com/AprilNEA/OpenLogi). It adds a native SwiftUI macOS app and a Rust bridge on top of the **unchanged** OpenLogi agent, for exactly three devices: MX Master 4 for Mac (Logi Bolt), MX Anywhere 3S (Bluetooth), and MX Brio. The full plan, phases and decisions are in `PLAN.md`. Read it before starting any phase.
+MXBar is a personal fork of OpenLogi (github.com/AprilNEA/OpenLogi). It adds a native SwiftUI macOS app and a Rust bridge on top of the **unchanged** OpenLogi agent, for exactly four devices: MX Master 4 for Mac (Logi Bolt), MX Anywhere 3S (Bluetooth), MX Brio, and a Neewer GL25B key light (through its USB dongle, light control only). The full plan, phases and decisions are in `PLAN.md`. Read it before starting any phase.
 
 ## Precedence
 
@@ -12,7 +12,8 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - The bridge connects with `openlogi_ipc::client::connect_as(ClientKind::Gui)` and uses `openlogi_ipc::client::Observer` for observe loops. Never call `declare_client`, `observe`, or compare `PROTOCOL_VERSION` directly (upstream's ast-grep guards forbid it).
 - Config changes go through `openlogi-core` types, then `reload_saved_config_with_verdict` over IPC. Never read or write the TOML from Swift.
 - Camera controls go through `openlogi-camera` via the bridge. The live preview is native AVFoundation in Swift.
-- Scope is the three devices in `PLAN.md`. Don't add support, UI or settings for anything else.
+- Scope is the four devices in `PLAN.md`: the three Logitech devices and the Neewer GL25B key light (light control only). Don't add support, UI or settings for anything else.
+- The key light is pure Swift in `app/`: no bridge or upstream code. Its state lives in `UserDefaults`, never in the agent's TOML. The light never reports its state, so MXBar shows what it last sent and never presents it as read back.
 - Never bundle or launch `openlogi-overlay`. Never write `ShowActionsRing` as a default; the haptic panel default is Mission Control. Don't offer "Actions Ring" in the action picker.
 - Keep the agent's own menu bar item off (`show_in_menu_bar = false`).
 - Only change the camera's active format while another app is using it when the user picks a resolution in MXBar. Never on launch, on reconnect, or as a side effect.
@@ -33,7 +34,7 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - Start each phase in plan mode. Save the agreed plan to `docs/plans/phase-N.md` before writing code, and before handing execution to a smaller model.
 - One commit per fix or step, conventional commit format (`feat(app): …`, `fix(bridge): …`, `docs: …`), so any change can be rolled back on its own. No AI attribution in commits.
 - Use Context7 for current UniFFI, SwiftUI, AVFoundation and CoreMediaIO docs rather than relying on memory.
-- Use Impeccable for UI work (Phases 1–4). Run code-simplifier before each phase's review checkpoint.
+- UI work follows `DESIGN.md` and uses the installed SwiftUI skills (`swiftui-macos`, `swiftui-specialist`, `liquid-glass`, the accessibility specialists). Run code-simplifier before each phase's review checkpoint.
 - Verify narrowly while iterating (`cargo check -p mxbar-bridge`, focused tests, an Xcode build of the target). Run the broader checks once at phase end.
 
 ## Build facts
@@ -57,3 +58,4 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - **MX Master 4 for Mac**: Bolt receiver on the Alienware KVM hub. Controls: left, right, middle, back, forward, thumb wheel, gesture button, haptic panel (press force adjustable), button behind the wheel. Easy-Switch unused.
 - **MX Anywhere 3S**: Bluetooth only (sometimes through a USB Bluetooth dongle), paired in macOS settings. No pairing UI. Controls: left, right, middle, back, forward, button behind the wheel. No thumb wheel; use hold Back/Forward + wheel for horizontal scroll.
 - **MX Brio**: USB on the KVM hub, so it reconnects on every KVM switch. Re-apply the active profile on reconnect, and force HDR off if `docs/brio-xu.md` has the command. FOV presets 90/78/65° use the vendor command or zoom presets. No Show Mode.
+- **Neewer GL25B key light**: Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`), plugged into the MacBook. Brightness 0–100% and 2900–7000 K only. One-way: nothing is read back or acknowledged. On is "send a brightness", off is brightness 0; never send the power or toggle commands. Protocol in `docs/plans/phase-8-brief.md`.

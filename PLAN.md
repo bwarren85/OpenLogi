@@ -2,7 +2,7 @@
 
 Working title. Rename before Phase 1 if you want something else (the name goes into the bundle ID).
 
-A native SwiftUI macOS app for three Logitech devices, sitting on top of the unchanged OpenLogi agent (github.com/AprilNEA/OpenLogi, MIT/Apache-2.0, forked at v0.9.0, December 2026).
+A native SwiftUI macOS app for three Logitech devices, sitting on top of the unchanged OpenLogi agent (github.com/AprilNEA/OpenLogi, MIT/Apache-2.0, forked at v0.9.0, December 2026). Phase 8 adds one key light, which MXBar drives itself.
 
 ## Devices (the only ones supported)
 
@@ -11,6 +11,7 @@ A native SwiftUI macOS app for three Logitech devices, sitting on top of the unc
 | MX Master 4 for Mac | Logi Bolt receiver on the Alienware AW3926QW KVM hub | Haptic panel is remapped (Mission Control / desktops). Easy-Switch button unused. |
 | MX Anywhere 3S | Bluetooth (sometimes via a USB Bluetooth dongle) | Away-from-home mouse. Paired in macOS Bluetooth settings, so no pairing UI. Bolt would also work through the agent with no extra code, but isn't a target. |
 | MX Brio | USB (assumed on the KVM hub too) | Every KVM switch disconnects and reconnects it. |
+| Neewer GL25B key light | Neewer 2.4G USB dongle (vendor `0x0581`, product `0x011D`), plugged into the MacBook | Added in Phase 8. Brightness and colour temperature only. It never reports its state. |
 
 ## Non-goals
 
@@ -161,6 +162,14 @@ Key facts from reading the upstream code:
 
 **Done when:** a new install says plainly what it is waiting for and the review's bugs are fixed. Installed 22 Dec 2026; sign-off pending. Still to check: the window at login, and switch bounce on the MX Anywhere 3S.
 
+## Phase 8: key light and camera-first menu bar panel (added 22 Dec 2026)
+
+- MXBar drives a Neewer GL25B key light through its USB dongle: by hand, with the MX Brio (on when it streams, dark when it stops), and with a colour temperature that follows the time of day.
+- The menu bar panel becomes the live preview and the light, with the mice reduced to their battery levels. Nothing is added to the main window; the light's set-once options go in Settings.
+- Pure Swift in `app/`, with no bridge change (`docs/plans/phase-8.md`; the light's protocol is in `docs/plans/phase-8-brief.md`).
+
+**Done when:** a call in any app lights the light and ending it goes dark, the panel's controls drive the light, and the user signs off the panel's look.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -184,7 +193,7 @@ Key facts from reading the upstream code:
 - Auto-framing is dropped (after Phase 4). The camera's pan and tilt move only in whole-degree hops, and a hop test on the MX Brio looked too jumpy for calls. Smooth framing needs a virtual camera, which needs a paid Apple developer account; it's in the backlog. Packaging is Phase 5 again.
 
 - SwiftUI app over the unchanged OpenLogi agent, via a UniFFI Rust bridge. `openlogi api` (JSON CLI) is too thin.
-- Device scope: MX Master 4 for Mac (Bolt), MX Anywhere 3S, MX Brio. No other devices.
+- Device scope: MX Master 4 for Mac (Bolt), MX Anywhere 3S, MX Brio. No other devices. (Phase 8 adds the Neewer GL25B key light.)
 - Drop Easy-Switch, Flow, Unifying, the receiver picker, the Actions Ring overlay, Show Mode, and the HDR toggle.
 - Upstream GPUI GUI is dropped entirely by Phase 5.
 - HDR is forced off on reconnect if the command is found.
@@ -193,3 +202,22 @@ Key facts from reading the upstream code:
 - Auto-framing dropped: see the first entry above.
 - No Apple Developer Program for now: sign with the free Personal Team certificate. Notarisation moves to the backlog until a work Mac needs it.
 - No Logitech product images: Logitech's Assets License only allows them for promoting Logitech products by authorised sellers. The user chose SF Symbols (or MXBar's own drawings) over photographing the devices. The GitHub fork is public, so anything committed is published.
+
+Phase 8 (22 Dec 2026):
+
+- Key light control and automation are built into MXBar, not a separate app. The light is pure Swift, with its state in `UserDefaults`.
+- The colour temperature follows the time of day. No tuning from the camera's picture: the light and the camera would keep correcting each other.
+- On is "send a brightness" and off is brightness 0. The toggle command (`0x85`) and the power command (`0x81`) aren't used, so nothing can drift out of step with a light that never reports its state.
+- The menu bar panel is preview, light and mouse battery levels. No mouse rows and no camera controls: field of view and the camera profile chips stay on the camera page.
+- The preview starts as soon as the panel opens, even though that turns on the Brio's LED and, with the automation on, the light. The automation's switch is in the panel.
+- Nothing is added to the main window. Set-once options go in Settings.
+- One remembered brightness, not one per camera profile.
+- The KVM switching the Brio away mid-stream counts as the camera stopping: the light goes dark after the grace period.
+- Schedule: 5600 K by day, 3200 K in the evening, with fixed 60-minute blends. It also runs when the light is on by hand with the camera off.
+- The location for sun times is typed in, not read from Location Services. Without one, sunrise is 07:00 and sunset 19:00, and Settings says so.
+- Mouse batteries always show, small: amber under 30%, with a stronger low treatment under 15%. A mouse is named only when two are connected.
+- Moving the brightness slider while the light is off switches it on. Moving the temperature slider while it's off only saves the value for the next switch-on.
+- A temperature set by hand lasts until the light next goes dark, then Auto resumes. An "Auto" button returns to it sooner.
+- When the dongle is plugged in and MXBar last left the light on, it re-sends the temperature and brightness once. If it last left it dark, it sends nothing.
+- On quit and on sleep, a light the automation switched on goes dark straight away. If that proves unreliable on hardware, it's documented instead.
+- Impeccable is retired. UI work uses `DESIGN.md` and the installed SwiftUI skills.

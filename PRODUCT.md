@@ -8,26 +8,29 @@ macos
 
 ## Users
 
-One person: the owner, at a desk with a KVM switch between two computers. MXBar is a personal tool, never distributed. Day to day they glance at the menu bar for battery levels and the camera's state, open the camera page or floating preview before calls to check framing and pick a profile, and set the mice up once, opening the window only occasionally afterwards.
+One person: the owner, at a desk with a KVM switch between two computers. MXBar is a personal tool, never distributed. Day to day they open the menu bar panel when about to go into a call, or during one, to see how they look and adjust the key light. They notice there when a mouse's battery is low. The camera, once framed, and the mice are set up once, and the window is opened only occasionally afterwards.
 
 ## Product Purpose
 
-A native macOS app for exactly three Logitech devices (MX Master 4 for Mac, MX Anywhere 3S, MX Brio) that replaces Logi Options+ on this Mac. It sits on the unchanged OpenLogi agent for the mice and talks to the camera directly. Success is that Options+ is never needed: settings stick across sleep and KVM switches, and checking the camera before a call takes one click from the menu bar.
+A native macOS app for exactly three Logitech devices (MX Master 4 for Mac, MX Anywhere 3S, MX Brio) and one key light (Neewer GL25B). It replaces Logi Options+ on this Mac, and the light's own app. It sits on the unchanged OpenLogi agent for the mice and talks to the camera and the light directly. Success is that neither vendor app is needed: settings stick across sleep and KVM switches, the light comes on with the camera, and checking the picture and the light before a call takes one click from the menu bar.
 
 ## Positioning
 
-Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow and heavy, needs an account to unlock features, sends telemetry, and has no menu bar access to a quick camera preview or settings. MXBar is local-only (no account, no telemetry), fast, scoped to these three devices, and lives in the menu bar with a floating camera preview and a global shortcut.
+Options+ does the job and its pages are tabbed sensibly, but it is clunky, slow and heavy, needs an account to unlock features, sends telemetry, and has no menu bar access to a quick camera preview or settings. MXBar is local-only (no account, no telemetry), fast, scoped to these four devices, and lives in the menu bar with a floating camera preview and a global shortcut.
 
 ## Operating Context
 
-- Menu bar extra plus a main window that opens on a home page of the three devices, a floating always-on-top camera preview (hidden from screen capture), and a Settings window.
+- Menu bar panel (live camera preview, key light controls, mouse battery levels) plus a main window that opens on a home page of the three Logitech devices, a floating always-on-top camera preview (hidden from screen capture), and a Settings window.
 - The Brio and the Bolt receiver sit on the KVM hub, so devices disconnect and reconnect on every switch; mice also sleep. Asleep, disconnected and agent-not-running are everyday states, not edge cases.
 - The camera may be in use by FaceTime or another call app while MXBar shows its preview.
+- The key light's USB dongle plugs into the MacBook and can be unplugged. The light never reports its state, so MXBar shows what it last sent.
 
 ## Capabilities and Constraints
 
 - Mouse settings: DPI with presets, SmartShift (mode, threshold, ratchet force), scroll direction, wheel resolution, smooth scrolling, haptic panel press force (MX Master 4), hold Back/Forward for horizontal scrolling (MX Anywhere 3S). Remapping and per-app profiles come in Phase 4.
 - Camera: live preview, FOV presets (90/78/65°), exposure, colour and focus controls, built-in and saved profiles, resolution and frame rate that also apply to other apps using the camera. HDR is always forced off and never shown.
+- Key light: brightness and colour temperature, by hand or automatically: on with the camera, dark when it stops, with a temperature that follows the time of day. Its controls are in the menu bar panel and its set-once options in Settings; the main window has none.
+- The menu bar panel has no camera controls and no mouse settings.
 - Native SwiftUI on macOS 26; native controls (switches, sliders, pickers) are kept.
 - Not in scope: other devices, Easy-Switch, Flow, the Actions Ring, Show Mode, an HDR toggle, accounts or telemetry of any kind.
 
@@ -42,8 +45,8 @@ None needed: there is no marketing surface. Do not invent device imagery, testim
 
 ## Product Principles
 
-1. Glanceable first: the menu bar answers "is everything connected and charged, and how do I look?" without opening a window.
+1. Glanceable first: the menu bar answers "how do I look?" without opening a window. Mouse battery levels stay there so a dying mouse isn't a surprise.
 2. Fast and light: nothing waits on decoration; a little purposeful animation is welcome, heavy motion is not.
-3. Honest state: always show what the device actually reports, including asleep, disconnected and in-use states.
-4. Only what these three devices need: no generic device chrome, no upsells, no accounts.
+3. Honest state: always show what the device actually reports, including asleep, disconnected and in-use states. The key light reports nothing, so show what MXBar last sent and never imply more.
+4. Only what these four devices need: no generic device chrome, no upsells, no accounts.
 5. Better than a plain settings form, still unmistakably a Mac app.
