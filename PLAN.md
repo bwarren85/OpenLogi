@@ -176,7 +176,7 @@ Key facts from reading the upstream code:
 - The light's set-once options move from Settings to a Lighting card on the camera page, built around one curve through the day. MXBar offers to keep a level set by hand, so the curve learns.
 - The panel's light controls, the menu bar icon, the floating preview and the mouse page's wording are redrawn (`docs/plans/phase-9.md`).
 
-**Done when:** the light follows the drawn curve, everything set before still applies, the look matches the chosen mockups, and the user signs off.
+**Done when:** the light follows the drawn curve, everything set before still applies, the look matches the chosen mockups, and the user signs off. Built 23 Dec 2026; install, hardware checks and sign-off pending (Results in `docs/plans/phase-9.md`).
 
 ## Optional / backlog
 
