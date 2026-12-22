@@ -12,11 +12,15 @@ extension ConnectionState {
         }
     }
 
-    /// What to do about it, for the window's banner. `nil` while things are fine.
-    var recovery: String? {
+    /// What to do about it, for the window's banner. `nil` while things are
+    /// fine, and for an agent that isn't registered: MXBar can't start that
+    /// one, and the Login Items notices say why.
+    func recovery(agentIsRegistered: Bool) -> String? {
         switch self {
         case .connecting, .connected: nil
-        case .agentNotRunning: "MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items."
+        case .agentNotRunning: agentIsRegistered
+            ? "MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items."
+            : nil
         case .agentOutdated, .appOutdated: "Run scripts/install.sh to update both."
         case .failed: "MXBar keeps retrying."
         }

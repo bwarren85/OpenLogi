@@ -92,6 +92,12 @@ final class LoginItems {
         isInstalled && agentStatus == .requiresApproval
     }
 
+    /// `agentProblem`, unless the agent is only waiting for approval, which
+    /// has a notice of its own.
+    var agentSetupProblem: String? {
+        agentNeedsApproval ? nil : agentProblem
+    }
+
     func openLoginItemsSettings() {
         SMAppService.openSystemSettingsLoginItems()
     }

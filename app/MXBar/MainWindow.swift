@@ -52,15 +52,18 @@ private struct HomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HomeHeader()
-                if let recovery = model.connection.recovery {
+                if let recovery = model.connection.recovery(agentIsRegistered: loginItems.agentIsRegistered) {
                     NoticeCard(title: model.connection.summary, message: recovery,
                                systemImage: "exclamationmark.triangle.fill", tint: .yellow)
                 }
-                if let problem = loginItems.agentProblem {
+                if let problem = loginItems.agentSetupProblem {
                     AgentSetupNoticeView(message: problem)
                 }
                 if let notice = model.permissions?.notice {
                     PermissionNoticeView(notice: notice)
+                }
+                if loginItems.agentNeedsApproval {
+                    ApprovalNotice()
                 }
             }
             // Where a device page's header sits, so it doesn't move.
@@ -77,7 +80,10 @@ private struct HomeView: View {
             }
             .defaultScrollAnchor(.center)
         }
-        .onAppear { model.images?.retryMissing() }
+        .onAppear {
+            model.images?.retryMissing()
+            loginItems.refresh()
+        }
         // No toolbar band: the page reads as one surface, like a device page.
         .scrollEdgeEffectHidden(true, for: .top)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)

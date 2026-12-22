@@ -15,7 +15,7 @@ struct MenuBarContent: View {
             if !model.connection.isConnected {
                 AgentNotice(state: model.connection)
             }
-            if let problem = loginItems.agentProblem {
+            if let problem = loginItems.agentSetupProblem {
                 AgentSetupNoticeView(message: problem)
             }
             if let notice = model.permissions?.notice {
@@ -77,6 +77,7 @@ struct MenuBarContent: View {
 
 /// Why the mice can't be shown, and what to do.
 private struct AgentNotice: View {
+    @Environment(LoginItems.self) private var loginItems
     let state: ConnectionState
 
     var body: some View {
@@ -85,7 +86,7 @@ private struct AgentNotice: View {
                 .foregroundStyle(.yellow)
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.summary)
-                if let recovery = state.recovery {
+                if let recovery = state.recovery(agentIsRegistered: loginItems.agentIsRegistered) {
                     Text(recovery)
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -98,8 +99,9 @@ private struct AgentNotice: View {
     }
 }
 
-/// macOS is waiting for the user to allow MXBar's login items.
-private struct ApprovalNotice: View {
+/// macOS is waiting for the user to allow MXBar's login items. The window's
+/// home page shows it too.
+struct ApprovalNotice: View {
     @Environment(LoginItems.self) private var loginItems
 
     var body: some View {
