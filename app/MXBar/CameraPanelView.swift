@@ -263,7 +263,7 @@ private struct FramingGestures: ViewModifier {
     }
 
     private func info(_ control: Control) -> ControlInfo? {
-        camera.panel?.controls.first { $0.control == control && $0.max > $0.min }
+        camera.panel?.adjustable(control)
     }
 
     private var isZoomed: Bool { camera.panel?.isZoomed == true }
@@ -396,9 +396,16 @@ private final class ScrollZoom {
 }
 
 extension CameraPanel {
+    /// `control`'s state, if the camera has it and its range leaves anything
+    /// to adjust.
+    func adjustable(_ control: Control) -> ControlInfo? {
+        controls.first { $0.control == control && $0.max > $0.min }
+    }
+
     /// The picture is cropped, so pan and tilt have somewhere to move it.
     var isZoomed: Bool {
-        controls.contains { $0.control == .zoom && $0.max > $0.min && $0.current > $0.min }
+        guard let zoom = adjustable(.zoom) else { return false }
+        return zoom.current > zoom.min
     }
 }
 
