@@ -7,18 +7,6 @@ struct KeyLightSettings: View {
 
     var body: some View {
         Section {
-            Toggle("Adjust brightness automatically",
-                   isOn: Binding { light.adjustsBrightness } set: { light.setAdjustsBrightness($0) })
-            Group {
-                BrightnessRow(title: "Day brightness", percent: light.schedule.dayBrightness,
-                              set: light.setDayBrightness)
-                BrightnessRow(title: "Night brightness", percent: light.schedule.nightBrightness,
-                              set: light.setNightBrightness)
-            }
-            .disabled(!light.adjustsBrightness)
-            TemperatureRow(title: "Day temperature", kelvin: light.schedule.day, set: light.setDayKelvin)
-            TemperatureRow(title: "Evening temperature", kelvin: light.schedule.evening,
-                           set: light.setEveningKelvin)
             LocationRows(light: light)
             Picker("Channel", selection: Binding { light.channel } set: { light.setChannel($0) }) {
                 ForEach(KeyLightChannel.allCases, id: \.self) { channel in
@@ -42,54 +30,16 @@ struct KeyLightSettings: View {
     private var sunTimes: String {
         let schedule = light.schedule
         let times = switch schedule.sun(onDayOf: .now) {
+        case nil: "Without a location, the light follows fixed times: sunrise at 7:00 and sunset at 19:00."
         case .staysUp: "The sun doesn't set today."
         case .staysDown: "The sun doesn't rise today."
         case .rises(let sunrise, let sunset):
-            schedule.location == nil
-                ? "Without a location, the light follows fixed times: sunrise at \(time(sunrise)) and sunset at \(time(sunset))."
-                : "Today the sun rises at \(time(sunrise)) and sets at \(time(sunset))."
+            "Today the sun rises at \(time(sunrise)) and sets at \(time(sunset))."
         }
         return times + " For south or west, enter a negative number."
     }
 
     private func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-}
-
-/// Set when the slider is let go, so a light that's on changes once.
-private struct TemperatureRow: View {
-    let title: String
-    let kelvin: Int
-    let set: (Int) -> Void
-
-    var body: some View {
-        SliderRow(
-            title: title,
-            value: Double(kelvin),
-            range: KeyLightCommand.temperatureRange.asDoubles,
-            step: Double(KeyLightCommand.temperatureStep),
-            isWorking: false,
-            format: { "\(Int($0)) K" },
-            adjust: { set(Int($0)) },
-            commit: { set(Int($0)) })
-    }
-}
-
-/// As `TemperatureRow`.
-private struct BrightnessRow: View {
-    let title: String
-    let percent: Int
-    let set: (Int) -> Void
-
-    var body: some View {
-        SliderRow(
-            title: title,
-            value: Double(percent),
-            range: KeyLightAutomation.brightnessRange.asDoubles,
-            isWorking: false,
-            format: { "\(Int($0))%" },
-            adjust: { set(Int($0)) },
-            commit: { set(Int($0)) })
-    }
 }
 
 /// The location for sun times, held here until it's a whole one.

@@ -21,10 +21,6 @@ import SwiftUI
     }, mice: [.preview(.master, 62)])
 }
 
-#Preview("B Brightness without Auto", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview { $0.setAdjustsBrightness(false) }, mice: [.preview(.master, 62)])
-}
-
 #Preview("C Light off", traits: .sizeThatFitsLayout) {
     PreviewPanel(light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
 }

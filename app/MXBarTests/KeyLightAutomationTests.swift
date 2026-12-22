@@ -246,38 +246,6 @@ struct KeyLightAutomationTests {
         #expect(response.commands == Self.on)
     }
 
-    // MARK: Brightness Auto switched off
-
-    @Test mutating func withoutAutoTheBrightnessIsOneRememberedLevel() {
-        on(.setAdjustsBrightness(false))
-        on(.setBrightness(70))
-        on(.setOn(false))
-        #expect(light.brightnessMode == .manual)
-        let lit = on(.cameraStarted, brightness: 10)
-        let tick = on(.tick, brightness: 10)
-        let auto = on(.useAutoBrightness, brightness: 10)
-        #expect(lit.commands == [.temperature(4300), .brightness(70)])
-        #expect(tick == Self.nothing)
-        #expect(auto == Self.nothing)
-    }
-
-    @Test mutating func withoutAutoTheTemperatureStillFollowsTheDay() {
-        on(.setAdjustsBrightness(false))
-        on(.setOn(true))
-        let tick = on(.tick, scheduled: 4200, brightness: 10)
-        #expect(tick.commands == [.temperature(4200)])
-    }
-
-    @Test mutating func switchingAutoOffKeepsTheLevelAndOnAppliesItInFull() {
-        on(.setOn(true))
-        let off = on(.setAdjustsBrightness(false), brightness: 90)
-        #expect(off == Self.nothing)
-        #expect(light.brightness == 40)
-        let back = on(.setAdjustsBrightness(true), brightness: 90)
-        #expect(back.commands == [.brightness(90)])
-        #expect(light.brightnessMode == .auto)
-    }
-
     // MARK: Temperature
 
     @Test mutating func theTemperatureSliderIsManualAndSendsInSteps() {
@@ -497,14 +465,22 @@ struct KeyLightAutomationTests {
         #expect(response.commands == [.brightness(0)])
     }
 
-    @Test mutating func theBrightnessModeAndItsSwitchAreSaved() throws {
+    @Test mutating func theBrightnessModeIsSaved() throws {
         on(.setBrightness(70))
         try relaunch()
         #expect(light.brightnessMode == .manual)
-        on(.setAdjustsBrightness(false))
-        try relaunch()
-        #expect(!light.adjustsBrightness)
-        #expect(light.brightnessMode == .manual)
+    }
+
+    /// As saved when brightness could go without an Auto: one level, always by
+    /// hand. A light that's on keeps its level until it goes dark.
+    @Test(arguments: [true, false])
+    mutating func anOlderLightWithoutAutoGoesBackToIt(isOn: Bool) throws {
+        let saved = #"{"brightness":35,"brightnessMode":{"manual":{}},"adjustsBrightness":false,"isOn":\#(isOn),"temperatureMode":{"schedule":{}},"automationOn":true,"isLitByCamera":false}"#
+        light = try JSONDecoder().decode(KeyLightAutomation.self, from: Data(saved.utf8))
+        #expect(light.brightness == 35)
+        #expect(light.brightnessMode == (isOn ? .manual : .auto))
+        on(.setOn(false))
+        #expect(light.brightnessMode == .auto)
     }
 
     /// As saved before brightness had an Auto.
@@ -513,7 +489,6 @@ struct KeyLightAutomationTests {
         light = try JSONDecoder().decode(KeyLightAutomation.self, from: Data(saved.utf8))
         #expect(light.brightness == 35)
         #expect(light.brightnessMode == .auto)
-        #expect(light.adjustsBrightness)
         #expect(light.isOn)
         #expect(light.temperatureMode == .manual(5000))
         #expect(!light.automationOn)
