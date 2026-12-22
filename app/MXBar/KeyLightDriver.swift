@@ -3,6 +3,8 @@ import IOKit.hid
 import Observation
 import os
 
+private let log = Logger(subsystem: "com.bwarren85.mxbar", category: "KeyLight")
+
 /// What the light's model needs from the driver, so tests can stand in for it.
 @MainActor
 protocol KeyLightSending: AnyObject {
@@ -60,15 +62,14 @@ final class KeyLightDriver: KeyLightSending {
 
     private(set) var isDonglePresent = false
     private(set) var failure: KeyLightFailure?
-    @ObservationIgnored var channel: KeyLightChannel
+    @ObservationIgnored var channel = KeyLightChannel.all
     @ObservationIgnored var onDongleChange: ((Bool) -> Void)?
 
     @ObservationIgnored private let dongle = KeyLightDongle(gap: KeyLightDriver.reportGap)
     @ObservationIgnored private var throttle = KeyLightThrottle(interval: KeyLightDriver.dragInterval)
     @ObservationIgnored private var dragging: Task<Void, Never>?
 
-    init(channel: KeyLightChannel = .all) {
-        self.channel = channel
+    init() {
         dongle.start { [weak self] present, failure in
             self?.dongleChanged(present: present, failure: failure)
         }
@@ -159,7 +160,6 @@ private final class KeyLightDongle: @unchecked Sendable {
 
     private static let vendorID = 0x0581
     private static let productID = 0x011D
-    private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "KeyLight")
 
     private let queue = DispatchQueue(label: "mxbar.keylight", qos: .userInitiated)
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -207,7 +207,7 @@ private final class KeyLightDongle: @unchecked Sendable {
         let sent = DispatchSemaphore(value: 0)
         queue.async { sent.signal() }
         if sent.wait(timeout: .now() + limit) == .timedOut {
-            Self.log.error("Gave up waiting for the last reports")
+            log.error("Gave up waiting for the last reports")
         }
     }
 
@@ -235,7 +235,7 @@ private final class KeyLightDongle: @unchecked Sendable {
             device, kIOHIDReportTypeOutput, CFIndex(keyLightReportID), report, report.count)
         lastReport = .now
         guard code != kIOReturnSuccess else { return .sent }
-        Self.log.error("Send failed: \(KeyLightFailure.hex(code), privacy: .public)")
+        log.error("Send failed: \(KeyLightFailure.hex(code), privacy: .public)")
         return .failed(.send(code))
     }
 
@@ -254,7 +254,7 @@ private final class KeyLightDongle: @unchecked Sendable {
     private func open(_ device: IOHIDDevice) -> KeyLightFailure? {
         let code = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
         isOpen = code == kIOReturnSuccess
-        Self.log.notice("Dongle open returned \(KeyLightFailure.hex(code), privacy: .public)")
+        log.notice("Dongle open returned \(KeyLightFailure.hex(code), privacy: .public)")
         return isOpen ? nil : .open(code)
     }
 
@@ -275,8 +275,6 @@ private final class KeyLightDongle: @unchecked Sendable {
 /// dongle has one owner; `KeyLightModel` doesn't know about these two sends.
 @MainActor
 enum KeyLightCheck {
-    private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "KeyLight")
-
     static func runIfAsked(with driver: KeyLightDriver) {
         guard ProcessInfo.processInfo.environment["MXBAR_LIGHT_CHECK"] != nil else { return }
         Task {

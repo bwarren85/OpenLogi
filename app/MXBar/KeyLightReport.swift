@@ -9,6 +9,7 @@ enum KeyLightCommand: Equatable, Sendable {
 
     static let brightnessRange = 0...100
     static let temperatureRange = 2900...7000
+    static let temperatureStep = 100
 
     fileprivate var id: UInt8 {
         switch self {
@@ -28,7 +29,7 @@ enum KeyLightCommand: Equatable, Sendable {
 
     /// The nearest temperature the light can show.
     static func steppedKelvin(_ kelvin: Int) -> Int {
-        (kelvin.clamped(to: temperatureRange) + 50) / 100 * 100
+        (kelvin.clamped(to: temperatureRange) + temperatureStep / 2) / temperatureStep * temperatureStep
     }
 }
 
@@ -72,7 +73,7 @@ func keyLightReport(for command: KeyLightCommand, channel: KeyLightChannel) -> [
     return bytes + [UInt8](repeating: 0, count: 64 - bytes.count)
 }
 
-private extension Int {
+extension Int {
     func clamped(to range: ClosedRange<Int>) -> Int {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }

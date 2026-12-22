@@ -89,7 +89,7 @@ struct KeyLightAutomation: Equatable, Sendable {
             return Response(commands: goDark(), grace: endGrace())
 
         case .setBrightness(let percent):
-            brightness = min(max(percent, Self.brightnessRange.lowerBound), Self.brightnessRange.upperBound)
+            brightness = percent.clamped(to: Self.brightnessRange)
             return Response(commands: isOn ? [.brightness(brightness)] : light(scheduled))
 
         case .setTemperature(let kelvin):
