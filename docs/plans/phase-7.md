@@ -273,6 +273,25 @@ Defect: `DeviceImages.loadAll()` runs once at launch (`DeviceImages.swift:38`). 
 
 ---
 
+### Task 23: don't save defaults under a receiver slot
+
+Added 22 Dec 2026, found while reviewing Task 7. Defect: `bindings_panel` (`crates/mxbar-bridge/src/bindings/service.rs`) still writes MXBar's defaults when the page of a sleeping or unidentified mouse opens. Its key is then the receiver slot's, and that entry later out-ranks the mouse's own.
+
+**Files:**
+- Modify: `crates/mxbar-bridge/src/bindings/service.rs`, `crates/mxbar-bridge/src/lib.rs` (and `bindings.rs` or `pointer.rs` if the shared rule moves there), tests
+
+**Interfaces:**
+- One owner for "may MXBar save defaults for this mouse": awake (`online`) and `identified`, used by both `bindings_panel` and Task 7's `defaultable_mice`.
+- A mouse that fails the rule: nothing is saved, and the returned panel still shows MXBar's defaults (never Actions Ring) for controls with nothing stored.
+
+- [x] **Step 1: failing tests** for the rule's use by the panel path: an asleep or unidentified mouse gets no saved defaults, and its panel still shows Mission Control on the haptic panel; an awake, identified mouse is saved as before.
+- [x] **Step 2:** the tests fail.
+- [x] **Step 3: implement.**
+- [x] **Step 4:** `cargo test -p mxbar-bridge`, `cargo clippy -p mxbar-bridge --all-targets -- -D warnings`.
+- [x] **Step 5: commit** `fix(bridge): don't save default buttons under a receiver slot`.
+
+---
+
 ## Group C: everyday bugs
 
 ### Task 10: keep a failed change's error on screen

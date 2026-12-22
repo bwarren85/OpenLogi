@@ -292,16 +292,14 @@ async fn report_mice(
     }
 }
 
-/// Each awake, identified mouse with the key `config` saves its settings
-/// under. An asleep or not yet identified one is left out: it may resolve to
-/// its receiver slot's key, and settings stored there win over the mouse's own
-/// for as long as its own key holds none.
+/// Each mouse that takes defaults, with the key `config` saves its settings
+/// under.
 fn defaultable_mice(inventory: &[DeviceInventory], config: &Config) -> Vec<(MouseId, String)> {
     [MouseId::Master, MouseId::Anywhere]
         .into_iter()
         .filter_map(|mouse| {
             let target = pointer::target(inventory, mouse, config)?;
-            let ready = target.online && target.identified;
+            let ready = target.takes_defaults();
             Some((mouse, target.key.filter(|_| ready)?))
         })
         .collect()
@@ -373,6 +371,7 @@ async fn watch_brio(listener: Arc<dyn BridgeListener>, slot: Arc<Mutex<Option<Ca
 mod tests {
     use std::io;
 
+    use openlogi_core::binding::{Action, ButtonId};
     use openlogi_core::device::{
         DeviceKind, DeviceModelInfo, DeviceTransports, PairedDevice, ReceiverInfo,
     };
@@ -450,6 +449,73 @@ mod tests {
             ready
         );
         assert_ne!(defaultable(&master(true, None)), ready);
+    }
+
+    /// What opening the MX Master 4's page saves, and what it shows.
+    fn opening(inventory: &[DeviceInventory]) -> (Vec<ButtonId>, BindingsPanel) {
+        let mut config = Config::default();
+        let target = pointer::target(inventory, MouseId::Master, &config).expect("listed");
+        let key = target.key.clone().expect("a key");
+        let saved = bindings::defaults_to_save(&mut config, &target, &key, MouseId::Master);
+        let panel = bindings::panel(&config, &key, MouseId::Master, None);
+        (saved, panel)
+    }
+
+    fn shown(panel: &BindingsPanel, control: MouseControl) -> &ControlBinding {
+        &panel
+            .controls
+            .iter()
+            .find(|state| state.control == control)
+            .expect("on the mouse")
+            .binding
+    }
+
+    fn assert_shows_defaults_unsaved(inventory: &[DeviceInventory]) {
+        let (saved, panel) = opening(inventory);
+        assert!(saved.is_empty(), "saved {saved:?}");
+        assert_eq!(
+            *shown(&panel, MouseControl::HapticPanel),
+            ControlBinding::Single {
+                action: bindings::choice(&Action::MissionControl)
+            }
+        );
+        let (_, awake) = awake_with_defaults_stored();
+        assert_eq!(panel.controls, awake.controls);
+    }
+
+    /// The panel of a mouse whose defaults were saved.
+    fn awake_with_defaults_stored() -> (String, BindingsPanel) {
+        let mut config = Config::default();
+        let key = "unit:01020304".to_owned();
+        bindings::fill_missing_defaults(&mut config, &[(MouseId::Master, key.clone())]);
+        let panel = bindings::panel(&config, &key, MouseId::Master, None);
+        (key, panel)
+    }
+
+    #[test]
+    fn an_asleep_mouses_page_shows_defaults_without_saving_them() {
+        assert_shows_defaults_unsaved(&master(false, Some(model(None, [1, 2, 3, 4]))));
+    }
+
+    #[test]
+    fn an_unidentified_mouses_page_shows_defaults_without_saving_them() {
+        assert_shows_defaults_unsaved(&master(true, None));
+        assert_shows_defaults_unsaved(&master(true, Some(model(None, [0; 4]))));
+    }
+
+    #[test]
+    fn an_awake_identified_mouses_page_saves_its_defaults() {
+        let (saved, _) = opening(&master(true, Some(model(None, [1, 2, 3, 4]))));
+        assert_eq!(
+            saved,
+            [
+                ButtonId::HapticPanel,
+                ButtonId::GestureButton,
+                ButtonId::DpiToggle,
+                ButtonId::Back,
+                ButtonId::Forward,
+            ]
+        );
     }
 
     #[test]

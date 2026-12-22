@@ -6,7 +6,7 @@ use openlogi_core::config::{Config, ConfigError};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
-    missing_defaults, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
+    defaults_to_save, panel, reset, set_action, set_gesture_mode, shortcut, write_defaults,
 };
 use crate::devices::MouseId;
 use crate::{Bridge, config, lock, pointer};
@@ -61,9 +61,10 @@ impl Bridge {
     }
 
     /// `mouse`'s controls, in all apps (`app` is `None`) or in one app's
-    /// profile. The first read writes MXBar's defaults for any control that
-    /// has none stored, so the agent never falls back to upstream's (such as
-    /// the Actions Ring).
+    /// profile. The first read of an awake, identified mouse writes MXBar's
+    /// defaults for any control that has none stored, so the agent never falls
+    /// back to upstream's (such as the Actions Ring). Another mouse's panel
+    /// shows the same defaults without saving them.
     ///
     /// # Errors
     /// See [`BindingError`].
@@ -73,8 +74,8 @@ impl Bridge {
         app: Option<String>,
     ) -> Result<BindingsPanel, BindingError> {
         let mut config = config::read()?;
-        let key = self.binding_key(mouse, &config)?;
-        let missing = missing_defaults(&config, &key, mouse);
+        let (target, key) = self.binding_target(mouse, &config)?;
+        let missing = defaults_to_save(&mut config, &target, &key, mouse);
         if !missing.is_empty() {
             config = self
                 .saver
@@ -167,12 +168,16 @@ impl Bridge {
 }
 
 impl Bridge {
-    fn binding_key(&self, mouse: MouseId, config: &Config) -> Result<String, BindingError> {
+    /// `mouse` and the key its buttons are saved under.
+    fn binding_target(
+        &self,
+        mouse: MouseId,
+        config: &Config,
+    ) -> Result<(pointer::Target, String), BindingError> {
         let inventory = lock(&self.inventory);
-        pointer::target(&inventory, mouse, config)
-            .ok_or(BindingError::NotFound)?
-            .key
-            .ok_or(BindingError::NoIdentity)
+        let target = pointer::target(&inventory, mouse, config).ok_or(BindingError::NotFound)?;
+        let key = target.key.clone().ok_or(BindingError::NoIdentity)?;
+        Ok((target, key))
     }
 
     /// Check `change` against the config as it is, save it, wait for the
@@ -184,14 +189,16 @@ impl Bridge {
         change: impl Fn(&mut Config, &str, Option<&str>) -> Result<(), EditRefused>,
     ) -> Result<BindingsPanel, BindingError> {
         let mut current = config::read()?;
-        let key = self.binding_key(mouse, &current)?;
+        let (target, key) = self.binding_target(mouse, &current)?;
         // Refusals depend only on the control and slot, so a dry run on the
         // current config decides them before anything is written.
         change(&mut current, &key, app.as_deref())?;
-        let saved = self.saver.edit_and_wait(|config| {
+        let mut saved = self.saver.edit_and_wait(|config| {
             // Checked above; a refusal can't appear between the two.
             let _ = change(config, &key, app.as_deref());
         })?;
+        // For show only: an edit saves nothing but itself.
+        defaults_to_save(&mut saved, &target, &key, mouse);
         Ok(panel(&saved, &key, mouse, app))
     }
 }
