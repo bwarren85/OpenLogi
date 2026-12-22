@@ -118,7 +118,7 @@ final class FloatingPreview: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard snapsToCorners else { return }
+        guard snapsToCorners else { sizeBeforeDrag = nil; return }
         // Snap once the drag has settled, not on every step of it.
         snapTask?.cancel()
         snapTask = Task { [weak self] in
