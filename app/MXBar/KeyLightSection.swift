@@ -41,21 +41,20 @@ private struct KeyLightSliders: View {
     let light: KeyLightModel
 
     var body: some View {
-        let followsTheDay = light.temperatureMode == .schedule
-        let followsTheRoom = light.brightnessMode == .auto
+        let autoTemperature = light.temperatureMode == .schedule
+        let autoBrightness = light.brightnessMode == .auto
         VStack(spacing: 10) {
             SliderRow(
                 title: "Brightness",
                 value: Double(light.brightness),
                 range: KeyLightAutomation.brightnessRange.asDoubles,
                 isWorking: false,
-                format: { followsTheRoom ? "Auto · \(Int($0))%" : "\(Int($0))%" },
-                note: followsTheRoom ? light.brightnessSource.note : nil,
+                format: { autoBrightness ? "Auto · \(Int($0))%" : "\(Int($0))%" },
                 drag: { light.dragBrightness(Int($0)) },
                 adjust: { light.adjustBrightness(Int($0)) },
                 commit: { light.commitBrightness(Int($0)) },
                 beforeValue: {
-                    if !followsTheRoom, light.adjustsBrightness {
+                    if !autoBrightness, light.adjustsBrightness {
                         AutoButton(subject: "brightness", hint: "Adjusts the brightness by itself again",
                                    action: light.useAutoBrightness)
                     }
@@ -66,12 +65,12 @@ private struct KeyLightSliders: View {
                 range: KeyLightCommand.temperatureRange.asDoubles,
                 step: Double(KeyLightCommand.temperatureStep),
                 isWorking: false,
-                format: { followsTheDay ? "Auto · \(Int($0)) K" : "\(Int($0)) K" },
+                format: { autoTemperature ? "Auto · \(Int($0)) K" : "\(Int($0)) K" },
                 drag: { light.dragTemperature(Int($0)) },
                 adjust: { light.adjustTemperature(Int($0)) },
                 commit: { light.commitTemperature(Int($0)) },
                 beforeValue: {
-                    if !followsTheDay {
+                    if !autoTemperature {
                         AutoButton(subject: "temperature", hint: "Follows the time of day again",
                                    action: light.useSchedule)
                     }
@@ -114,16 +113,6 @@ private struct KeyLightProblem: View {
         }
         .font(.callout)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private extension KeyLightAutomation.Auto.Source {
-    /// Follows "Auto · 42%" in VoiceOver, so it's not a sentence.
-    var note: String {
-        switch self {
-        case .roomSensor: "Set by the room sensor"
-        case .timeOfDay: "Set by the time of day"
-        }
     }
 }
 

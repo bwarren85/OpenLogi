@@ -87,13 +87,6 @@ import SwiftUI
     })
 }
 
-#Preview("N Settings, with the room sensor", traits: .sizeThatFitsLayout) {
-    PreviewSettings(light: .preview {
-        $0.setSensorShortcut("Room Lux")
-        $0.setUsesRoomSensor(true)
-    })
-}
-
 private struct PreviewSettings: View {
     let light: KeyLightModel
 
@@ -159,7 +152,7 @@ private extension KeyLightModel {
         let evening = Calendar.current.date(
             from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 32, second: 30)) ?? .now
         let light = KeyLightModel(driver: PreviewLight(isDonglePresent: hasDongle, failure: failure),
-                                  sensor: PreviewSensor(), store: MemoryDefaults(), now: { evening })
+                                  store: MemoryDefaults(), now: { evening })
         light.setOn(true)
         change(light)
         return light
@@ -182,15 +175,11 @@ private final class PreviewLight: KeyLightSending {
     func drag(_ command: KeyLightCommand) {}
 }
 
-/// Never runs a shortcut.
-private struct PreviewSensor: RoomSensorReading {
-    func lux(from shortcut: String) async throws(RoomSensorFailure) -> Double { throw .noNumber }
-}
-
 /// Starts empty and saves nothing, so previews don't share or keep a state.
 private final class MemoryDefaults: UserDefaults {
     override func object(forKey defaultName: String) -> Any? { nil }
     override func data(forKey defaultName: String) -> Data? { nil }
     override func set(_ value: Any?, forKey defaultName: String) {}
+    override func removeObject(forKey defaultName: String) {}
 }
 #endif

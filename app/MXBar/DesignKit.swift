@@ -403,8 +403,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
     /// that may be an earlier write's answer.
     let isWorking: Bool
     let format: (Double) -> String
-    /// Where the value comes from, for its tooltip and VoiceOver.
-    let note: String?
     let drag: ((Double) -> Void)?
     let adjust: ((Double) -> Void)?
     let commit: (Double) -> Void
@@ -426,7 +424,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
          showsProgress: Bool = false,
          isAdjustable: Bool = true,
          format: @escaping (Double) -> String,
-         note: String? = nil,
          drag: ((Double) -> Void)? = nil,
          adjust: ((Double) -> Void)? = nil,
          commit: @escaping (Double) -> Void,
@@ -441,7 +438,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
         self.showsProgress = showsProgress
         self.isAdjustable = isAdjustable
         self.format = format
-        self.note = note
         self.drag = drag
         self.adjust = adjust
         self.commit = commit
@@ -464,7 +460,6 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
                     Text(format(shown))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .help(note ?? "")
                 }
                 afterValue
             }
@@ -491,7 +486,7 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
             .labelsHidden()
             .disabled(!isAdjustable)
             .accessibilityLabel(title)
-            .accessibilityValue([format(shown), note].compactMap(\.self).joined(separator: ", "))
+            .accessibilityValue(format(shown))
         }
         .onChange(of: isWorking) { _, working in
             if !working, !editing { held = nil }

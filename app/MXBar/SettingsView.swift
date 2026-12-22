@@ -52,7 +52,8 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { loginItems.refresh() }
-        // Scrolls: the whole form is taller than a laptop's screen.
+        // Scrolls: the whole form is over 800 pt, too tall for a laptop's
+        // screen with the Dock showing.
         .frame(width: 460, height: 680)
     }
 }
