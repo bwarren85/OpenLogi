@@ -8,6 +8,8 @@ struct MXBarApp: App {
     @State private var model: AgentModel
     @State private var floating: FloatingPreview
     @State private var loginItems: LoginItems
+    /// Held here so it lives as long as MXBar.
+    @State private var agentRestart: AgentRestart
 
     init() {
         // Before `loginItems.setUp()` starts the agent: creating the bridge
@@ -18,6 +20,9 @@ struct MXBarApp: App {
         let loginItems = LoginItems()
         loginItems.setUp()
         _loginItems = State(initialValue: loginItems)
+        let restart = AgentRestart(loginItems: loginItems)
+        model.onConnectionState = { restart.connectionChanged($0) }
+        _agentRestart = State(initialValue: restart)
     }
 
     var body: some Scene {

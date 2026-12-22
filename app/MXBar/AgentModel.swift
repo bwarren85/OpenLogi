@@ -46,6 +46,8 @@ final class AgentModel {
     private static let noMice = Mice(master: nil, anywhere: nil)
 
     @ObservationIgnored private var bridge: Bridge?
+    /// Told every connection state as it arrives.
+    @ObservationIgnored var onConnectionState: ((ConnectionState) -> Void)?
 
     init() {
         do {
@@ -103,6 +105,7 @@ final class AgentModel {
 
     fileprivate func apply(_ state: ConnectionState) {
         connection = state
+        onConnectionState?(state)
         // What the agent last reported says nothing once it's gone; the next
         // connection's first snapshot repopulates the mice. The bridge doesn't
         // clear the permissions itself.

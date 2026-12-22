@@ -16,7 +16,7 @@ extension ConnectionState {
     var recovery: String? {
         switch self {
         case .connecting, .connected: nil
-        case .agentNotRunning: "It normally starts on its own. If this stays, log out and back in."
+        case .agentNotRunning: "MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items."
         case .agentOutdated, .appOutdated: "Run scripts/install.sh to update both."
         case .failed: "MXBar keeps retrying."
         }
