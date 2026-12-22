@@ -29,8 +29,8 @@ final class KeyLightModel {
     enum KeepPrompt: Equatable {
         /// Offered, with the time it would be kept for.
         case offer(KeepOffer, at: Date)
-        /// Kept, and can be undone.
-        case kept(KeepOffer, at: Date)
+        /// Kept, for that time or the whole night, and can be undone.
+        case kept(KeepOffer, at: Date, isWholeNight: Bool)
     }
 
     @ObservationIgnored private let driver: any KeyLightSending
@@ -218,25 +218,26 @@ final class KeyLightModel {
 
     // MARK: Learning
 
-    /// "Keep": what's set by hand becomes the usual for this time of day, and
-    /// the light goes back to following the curve.
+    /// "Keep": what's set by hand becomes the usual for this time of day, or
+    /// for the whole of a level night, and the light goes back to following the curve.
     func keep() {
         guard case .offer(let offer, _) = keepPrompt else { return }
         let now = now()
+        let minute = SunSchedule.minute(of: now), sun = schedule.sunTimes(onDayOf: now)
+        let isWholeNight = schedule.curve.keepsWholeNight(at: minute, sun: sun)
         curveBeforeKeep = schedule.curve
         schedule.curve = schedule.curve.keeping(
-            brightness: offer.brightness, kelvin: offer.kelvin,
-            at: SunSchedule.minute(of: now), sun: schedule.sunTimes(onDayOf: now))
+            brightness: offer.brightness, kelvin: offer.kelvin, at: minute, sun: sun)
         save(schedule.curve, Self.curveKey)
         if let curveBeforeKeep { curveHistory.record(.keep, from: curveBeforeKeep, to: schedule.curve) }
-        keepPrompt = .kept(offer, at: now)
+        keepPrompt = .kept(offer, at: now, isWholeNight: isWholeNight)
         handle(.resumeAuto)
     }
 
     /// Puts the curve back. The light stays as it is, set by hand again,
     /// unless the user has changed it since.
     func undoKeep() {
-        guard case .kept(let offer, _) = keepPrompt, let curve = curveBeforeKeep else { return }
+        guard case .kept(let offer, _, _) = keepPrompt, let curve = curveBeforeKeep else { return }
         forgetKept()
         curveHistory.record(.undoKeep, from: schedule.curve, to: curve)
         schedule.curve = curve

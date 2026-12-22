@@ -67,6 +67,16 @@ struct KeepOfferTests {
         #expect(both.answer(at: "2 pm") == "Your 2 pm is now 40% · 4000 K")
     }
 
+    @Test func aKeptNightIsNamed() {
+        func answer(_ brightness: Int?, _ kelvin: Int?) -> String {
+            KeepOffer(brightness: brightness, kelvin: kelvin, differences: [.brighter])
+                .answer(at: "11 pm", isWholeNight: true)
+        }
+        #expect(answer(15, nil) == "Your night is now 15%")
+        #expect(answer(nil, 2900) == "Your night is now 2900 K")
+        #expect(answer(15, 2900) == "Your night is now 15% · 2900 K")
+    }
+
     // MARK: What it does to the curve
 
     @Test func farFromAnyPointItAddsOne() {
@@ -114,5 +124,92 @@ struct KeepOfferTests {
         let kept = curve.keeping(brightness: 5, kelvin: nil, at: 20, sun: sun)
         #expect(kept.points.count == 2)
         #expect(kept.minute(of: 1, sun: sun) == 20)
+        #expect(!curve.keepsWholeNight(at: 20, sun: sun))
+    }
+
+    // MARK: A level night
+
+    /// Sunset and sunrise are its ends, at 19:00 and 7:00.
+    @Test(arguments: [1140.0, 1150, 1380, 0, 180, 410, 420])
+    func aLevelNightStaysLevel(minute: Double) {
+        let old = LightCurve()
+        #expect(old.keepsWholeNight(at: minute, sun: sun))
+        let kept = old.keeping(brightness: 15, kelvin: 2900, at: minute, sun: sun)
+        #expect(kept.placed(sun).map(\.minute) == old.placed(sun).map(\.minute))
+        for night in [1140.0, 1300, 0, 200, 420] {
+            #expect(kept.level(at: night, sun: sun) == .init(brightness: 15, kelvin: 2900))
+        }
+        #expect(kept.point(1) == old.point(1))
+        #expect(kept.point(2) == old.point(2))
+    }
+
+    @Test func aLevelNightKeepsTheValueNotSetByHand() {
+        let kept = LightCurve().keeping(brightness: 15, kelvin: nil, at: 1380, sun: sun)
+        #expect(kept.level(at: 100, sun: sun) == .init(brightness: 15, kelvin: 3200))
+        let warmer = LightCurve().keeping(brightness: nil, kelvin: 2900, at: 1380, sun: sun)
+        #expect(warmer.level(at: 100, sun: sun) == .init(brightness: 10, kelvin: 2900))
+    }
+
+    @Test(arguments: [true, false])
+    func aNightThatIsNotLevelGetsAPoint(byBrightness: Bool) {
+        var old = LightCurve()
+        if byBrightness { old.setBrightness(20, of: 3) } else { old.setKelvin(3400, of: 3) }
+        #expect(!old.keepsWholeNight(at: 1380, sun: sun))
+        let kept = old.keeping(brightness: 40, kelvin: nil, at: 1380, sun: sun)
+        #expect(kept.points.count == 5)
+        #expect(kept.points.prefix(4) == old.points.prefix(4))
+    }
+
+    /// Even just before sunset, when the night's first point is the nearest.
+    @Test(arguments: [421.0, 780, 1139])
+    func byDayTheNightIsLeftAlone(minute: Double) {
+        #expect(!LightCurve().keepsWholeNight(at: minute, sun: sun))
+    }
+
+    /// A curve that's dark from an hour after sunset to an hour before sunrise.
+    private var shortNight: LightCurve {
+        LightCurve([
+            .init(id: 0, anchor: .sunrise, offsetMinutes: -60, brightness: 10, kelvin: 3200),
+            .init(id: 1, anchor: .sunrise, offsetMinutes: 120, brightness: 80, kelvin: 5600),
+            .init(id: 2, anchor: .sunset, offsetMinutes: -120, brightness: 80, kelvin: 5600),
+            .init(id: 3, anchor: .sunset, offsetMinutes: 60, brightness: 10, kelvin: 3200),
+        ])!
+    }
+
+    /// With the sun down, near an end of the night: the end comes to the time,
+    /// so the light doesn't change, and the other end follows its level.
+    @Test(arguments: [(1160.0, 3), (400, 0)])
+    func nearAnEndOfTheNightAfterDarkItStaysLevel(minute: Double, end: Int) {
+        let old = shortNight
+        #expect(old.keepsWholeNight(at: minute, sun: sun))
+        let kept = old.keeping(brightness: 15, kelvin: 2900, at: minute, sun: sun)
+        #expect(kept.points.count == 4)
+        #expect(kept.minute(of: end, sun: sun) == minute)
+        #expect(kept.minute(of: 3 - end, sun: sun) == old.minute(of: 3 - end, sun: sun))
+        for night in [minute, 1300, 0, 300] {
+            #expect(kept.level(at: night, sun: sun) == .init(brightness: 15, kelvin: 2900))
+        }
+    }
+
+    @Test func afterDarkButFarFromTheNightItAddsAPoint() {
+        var evening = shortNight
+        evening.move(3, to: 1320, sun: sun)
+        #expect(!evening.keepsWholeNight(at: 1200, sun: sun))
+        let kept = evening.keeping(brightness: 50, kelvin: nil, at: 1200, sun: sun)
+        #expect(kept.points.count == 5)
+        #expect(kept.level(at: 0, sun: sun).percent == 10)
+    }
+
+    /// There's no separate day to leave alone.
+    @Test func twoPointsAtOneLevelBothChange() throws {
+        let level = try #require(LightCurve([
+            .init(id: 0, anchor: .sunrise, offsetMinutes: 0, brightness: 40, kelvin: 4000),
+            .init(id: 1, anchor: .sunset, offsetMinutes: 0, brightness: 40, kelvin: 4000),
+        ]))
+        let kept = level.keeping(brightness: 15, kelvin: nil, at: 1380, sun: sun)
+        #expect(kept.points.map(\.brightness) == [15, 15])
+        #expect(kept.level(at: 780, sun: sun) == .init(brightness: 15, kelvin: 4000))
+        // By day it's the usual rule.
+        #expect(level.keeping(brightness: 60, kelvin: nil, at: 780, sun: sun).points.count == 3)
     }
 }

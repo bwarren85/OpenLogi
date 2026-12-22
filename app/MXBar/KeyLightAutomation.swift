@@ -234,9 +234,9 @@ struct KeepOffer: Equatable, Sendable {
         return differences.count > 1 ? start : "\(start) for \(time)"
     }
 
-    func answer(at time: String) -> String {
+    func answer(at time: String, isWholeNight: Bool = false) -> String {
         let values = [brightness.map { "\($0)%" }, kelvin.map { "\($0) K" }].compactMap(\.self)
-        return "Your \(time) is now \(values.joined(separator: " · "))"
+        return "Your \(isWholeNight ? "night" : time) is now \(values.joined(separator: " · "))"
     }
 }
 
