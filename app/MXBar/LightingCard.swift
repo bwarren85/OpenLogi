@@ -238,6 +238,7 @@ private struct CitySearch: View {
     let choose: (SunSchedule.Location?) -> Void
     let cancel: () -> Void
 
+    @Environment(\.self) private var environment
     @FocusState private var isFieldFocused: Bool
     /// The city Return picks.
     @State private var highlighted = 0
@@ -306,10 +307,9 @@ private struct CitySearch: View {
                 if !city.subtitle.isEmpty {
                     Text(city.subtitle)
                         .font(.callout)
-                        .foregroundStyle(isHighlighted ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.primary))
                 }
             }
-            .foregroundStyle(isHighlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(isHighlighted ? AnyShapeStyle(textOnAccent) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
@@ -321,6 +321,9 @@ private struct CitySearch: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isHighlighted ? .isSelected : [])
     }
+
+    /// Black or white, whichever reads on the user's accent colour.
+    private var textOnAccent: Color { Color.accentColor.resolve(in: environment).readableText }
 
     private func highlight(_ index: Int) -> KeyPress.Result {
         guard search.city(at: index) != nil else { return .ignored }
