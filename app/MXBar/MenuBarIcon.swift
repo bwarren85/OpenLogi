@@ -1,13 +1,14 @@
 import AppKit
 
-/// What the menu bar icon says: MXBar's "Pair" mark (the mouse and the
-/// camera), with what's going on drawn inside it.
+/// What the menu bar icon says: the app icon turned inside out. A solid
+/// rounded square with the mouse cut out of it and the wheel left as a dot,
+/// with what's going on drawn in the cut-out.
 struct MenuBarMark: Equatable, Sendable {
-    /// The camera is streaming, to any app: a red centre in the ring.
+    /// The camera is streaming, to any app: the dot is red.
     var isCameraLive = false
-    /// The ring is filled in.
+    /// The dot is larger.
     var isLightOn = false
-    /// A connected mouse is nearly empty: the mouse drains to a red sliver.
+    /// A connected mouse is nearly empty: a red sliver at the mouse's bottom.
     var isMouseLow = false
 
     /// Red is the only colour in it. Without any, macOS can tint the mark
@@ -25,44 +26,35 @@ struct MenuBarMark: Equatable, Sendable {
 
     /// One shape of the mark, on its grid.
     struct Part: Equatable {
-        enum Ink { case mark, red }
-        enum Style: Equatable {
-            case fill
-            case stroke(width: CGFloat)
-        }
+        /// `cut` takes away what's under it, leaving the menu bar showing.
+        enum Ink { case mark, red, cut }
 
         let ink: Ink
-        let style: Style
         let rect: CGRect
-        /// Half the width, so the ends are round: a capsule or a circle.
-        var radius: CGFloat { rect.width / 2 }
+        /// The corners' radius: half the width, for a capsule or a circle,
+        /// unless given.
+        var corner: CGFloat?
+        var radius: CGFloat { corner ?? rect.width / 2 }
     }
 
     /// The square grid the parts are on.
     static let grid: CGFloat = 36
+    /// The square, the same in every state.
+    static let plate = CGRect(x: 3, y: 3, width: 30, height: 30)
+    private static let mouse = CGRect(x: 12, y: 8, width: 12, height: 20)
 
     var parts: [Part] {
-        var parts: [Part] = []
+        var parts = [
+            Part(ink: .mark, rect: Self.plate, corner: 7.5),
+            Part(ink: .cut, rect: Self.mouse),
+        ]
         if isMouseLow {
-            parts.append(Part(ink: .mark, style: .stroke(width: 2.5),
-                              rect: CGRect(x: 6.25, y: 8.25, width: 8.5, height: 19.5)))
-            parts.append(Part(ink: .red, style: .fill, rect: CGRect(x: 8.6, y: 20.6, width: 3.8, height: 5.2)))
-        } else {
-            parts.append(Part(ink: .mark, style: .fill, rect: CGRect(x: 5, y: 7, width: 11, height: 22)))
+            parts.append(Part(ink: .red, rect: CGRect(x: 14, y: 21.5, width: 8, height: 4.5), corner: 2.25))
         }
-        parts.append(isLightOn
-            ? Part(ink: .mark, style: .fill, rect: Self.ring(8))
-            : Part(ink: .mark, style: .stroke(width: 3), rect: Self.ring(6.5)))
-        if isCameraLive {
-            // Larger on the filled ring, where nothing sets it off.
-            parts.append(Part(ink: .red, style: .fill, rect: Self.ring(isLightOn ? 3.9 : 3)))
-        }
+        let radius: CGFloat = isLightOn ? 3.8 : 2.8
+        parts.append(Part(ink: isCameraLive ? .red : .mark,
+                          rect: CGRect(x: 18 - radius, y: 14.5 - radius, width: radius * 2, height: radius * 2)))
         return parts
-    }
-
-    /// A circle around the ring's middle.
-    private static func ring(_ radius: CGFloat) -> CGRect {
-        CGRect(x: 26 - radius, y: 18 - radius, width: radius * 2, height: radius * 2)
     }
 }
 
@@ -101,16 +93,16 @@ enum MenuBarIcon {
             let rect = CGRect(x: part.rect.minX * unit, y: part.rect.minY * unit,
                               width: part.rect.width * unit, height: part.rect.height * unit)
             let path = NSBezierPath(roundedRect: rect, xRadius: part.radius * unit, yRadius: part.radius * unit)
+            let context = NSGraphicsContext.current
             switch part.ink {
             case .mark: ink.set()
             case .red: NSColor.systemRed.set()
+            case .cut:
+                NSColor.black.set()
+                context?.compositingOperation = .destinationOut
             }
-            switch part.style {
-            case .fill: path.fill()
-            case .stroke(let width):
-                path.lineWidth = width * unit
-                path.stroke()
-            }
+            path.fill()
+            context?.compositingOperation = .sourceOver
         }
     }
 }
