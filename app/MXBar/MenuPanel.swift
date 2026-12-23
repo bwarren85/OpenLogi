@@ -153,7 +153,7 @@ private struct PanelCameraView<Video: View>: View {
             HStack(spacing: 8) {
                 if let status {
                     HStack(spacing: 6) {
-                        StatusDot(isPresent: true, isLive: true)
+                        StatusDot()
                         Text(status)
                     }
                     .previewCapsule()

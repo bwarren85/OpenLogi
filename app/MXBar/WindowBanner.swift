@@ -9,11 +9,6 @@ struct WindowBanner: View {
     /// Off while the banner's page is kept but another device's is showing.
     @Environment(\.isEnabled) private var isEnabled
 
-    init(notices: [WindowNotice], dismiss: @escaping (WindowNotice) -> Void) {
-        self.notices = notices
-        self.dismiss = dismiss
-    }
-
     var body: some View {
         if let notice = notices.first {
             HStack(spacing: 0) {

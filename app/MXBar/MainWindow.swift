@@ -106,12 +106,18 @@ private struct DeviceTabs: View {
 
 /// A device's state as its tab shows it. A system tab draws text in one
 /// colour and leaves out an image beside it, so the mark is a character whose
-/// shape says what `StatusDot`'s colour does.
+/// shape shows the state.
 private enum TabState {
     case connected, live, away
 
     init(isPresent: Bool, isLive: Bool) {
-        self = isLive ? .live : isPresent ? .connected : .away
+        self = if isLive {
+            .live
+        } else if isPresent {
+            .connected
+        } else {
+            .away
+        }
     }
 
     var mark: String {

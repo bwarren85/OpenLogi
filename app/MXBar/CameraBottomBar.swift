@@ -3,11 +3,9 @@ import SwiftUI
 /// Under the camera's picture: its profiles, and how the picture is shown.
 /// Two glass capsules, for the stage's `GlassEffectContainer`.
 struct CameraBottomBar: View {
-    private let panel: CameraPanel?
-
-    /// Without a `panel` there are no profiles to show, but the picture's own
+    /// Without it there are no profiles to show, but the picture's own
     /// controls don't depend on the camera's settings being read.
-    init(panel: CameraPanel?) { self.panel = panel }
+    let panel: CameraPanel?
 
     var body: some View {
         HStack(spacing: 12) {

@@ -719,22 +719,12 @@ extension CapsuleSlider {
     }
 }
 
-/// Green while connected, red while a camera is streaming, grey otherwise.
+/// A red dot, shown while the camera is streaming.
 struct StatusDot: View {
-    let isPresent: Bool
-    var isLive = false
-
     var body: some View {
         Circle()
-            .fill(fill)
+            .fill(.red)
             .frame(width: 7, height: 7)
-            .animation(.easeOut(duration: 0.2), value: isLive)
-    }
-
-    private var fill: AnyShapeStyle {
-        if isLive { return AnyShapeStyle(.red) }
-        if isPresent { return AnyShapeStyle(.green) }
-        return AnyShapeStyle(.tertiary)
     }
 }
 
