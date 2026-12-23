@@ -67,7 +67,7 @@ struct SunScheduleTests {
 
     @Test func theFixedTimesDriveTheDefaultCurve() throws {
         let au = try calendar("Australia/Sydney")
-        let schedule = SunSchedule()
+        let schedule = SunSchedule(curve: .firstDefault)
         for (hour, percent, kelvin) in [(0, 10, 3200), (7, 10, 3200), (8, 45, 4400), (9, 80, 5600), (12, 80, 5600),
                                         (17, 80, 5600), (18, 45, 4400), (19, 10, 3200), (23, 10, 3200)] {
             let date = try date(2026, 5, 5, hour, in: au)
@@ -79,7 +79,7 @@ struct SunScheduleTests {
     @Test(arguments: [(3, 1), (6, 21), (12, 21)])
     func theCurveMovesWithTheSeasons(month: Int, day: Int) throws {
         let uk = try calendar("Europe/London")
-        let schedule = SunSchedule(location: Self.london)
+        let schedule = SunSchedule(curve: .firstDefault, location: Self.london)
         let sun = try times(Self.london, near: date(2026, month, day, 12, in: uk))
         #expect(schedule.level(at: sun.rise, calendar: uk).percent == 10)
         #expect(schedule.level(at: sun.rise + 2 * 3600 + 60, calendar: uk).percent == 80)
@@ -93,12 +93,12 @@ struct SunScheduleTests {
     /// There's no sunrise or sunset for the points to keep to.
     @Test func polarDayAndNightUseTheFixedTimes() throws {
         let norway = try calendar("Europe/Oslo")
-        let schedule = SunSchedule(location: Self.tromso)
+        let schedule = SunSchedule(curve: .firstDefault, location: Self.tromso)
         for (month, sun) in [(6, Sun.staysUp), (12, .staysDown)] {
             let noon = try date(2026, month, 21, 12, in: norway)
             #expect(schedule.sun(onDayOf: noon, calendar: norway) == sun)
             #expect(schedule.sunTimes(onDayOf: noon, calendar: norway) == .fixed)
-            #expect(schedule.level(at: noon, calendar: norway) == SunSchedule().level(at: noon, calendar: norway))
+            #expect(schedule.level(at: noon, calendar: norway) == SunSchedule(curve: .firstDefault).level(at: noon, calendar: norway))
         }
     }
 
@@ -112,8 +112,8 @@ struct SunScheduleTests {
         let before = try #require(calendar.date(byAdding: .day, value: -1, to: change))
         #expect(calendar.timeZone.secondsFromGMT(for: change) != calendar.timeZone.secondsFromGMT(for: before))
 
-        #expect(SunSchedule().level(at: try date(year, month, day, 8, in: calendar), calendar: calendar).percent == 45)
-        let schedule = SunSchedule(location: location)
+        #expect(SunSchedule(curve: .firstDefault).level(at: try date(year, month, day, 8, in: calendar), calendar: calendar).percent == 45)
+        let schedule = SunSchedule(curve: .firstDefault, location: location)
         let moved = schedule.sunTimes(onDayOf: change, calendar: calendar).sunrise
             - schedule.sunTimes(onDayOf: before, calendar: calendar).sunrise
         #expect((56...64).contains(abs(moved)))
@@ -144,7 +144,7 @@ struct SunScheduleTests {
                 schedule.level(at: start + $0 * 60, calendar: utc)
             }
             #expect(levels.allSatisfy { (3200...5600).contains($0.steppedKelvin) && $0.steppedKelvin % 100 == 0 })
-            #expect(levels.allSatisfy { (10...80).contains($0.percent) })
+            #expect(levels.allSatisfy { (10...95).contains($0.percent) })
         }
     }
 
@@ -154,8 +154,8 @@ struct SunScheduleTests {
     @Test func anOlderSavedScheduleGetsTheDefaultBrightness() throws {
         let saved = #"{"day":6000,"evening":3000,"location":{"latitude":51.5,"longitude":-0.1}}"#
         #expect(SunSchedule(migrating: Data(saved.utf8))
-            == SunSchedule(curve: LightCurve(day: 6000, evening: 3000), location: Self.near))
-        #expect(SunSchedule(migrating: Data(#"{"day":5600,"evening":3200}"#.utf8)) == SunSchedule())
+            == SunSchedule(curve: LightCurve(day: 6000, evening: 3000, dayBrightness: 80, nightBrightness: 10), location: Self.near))
+        #expect(SunSchedule(migrating: Data(#"{"day":5600,"evening":3200}"#.utf8)) == SunSchedule(curve: .firstDefault))
         #expect(SunSchedule(migrating: Data("{}".utf8)) == nil)
     }
 

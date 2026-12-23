@@ -80,7 +80,7 @@ struct KeepOfferTests {
     // MARK: What it does to the curve
 
     @Test func farFromAnyPointItAddsOne() {
-        let old = LightCurve()
+        let old = LightCurve.firstDefault
         let kept = old.keeping(brightness: 90, kelvin: nil, at: 780, sun: sun)
         #expect(kept.points.count == 5)
         #expect(kept.level(at: 780, sun: sun) == .init(brightness: 90, kelvin: 5600))
@@ -89,29 +89,30 @@ struct KeepOfferTests {
 
     @Test(arguments: [975.0, 1020, 1065])
     func within45MinutesItMovesTheNearestPoint(minute: Double) {
-        let kept = LightCurve().keeping(brightness: 60, kelvin: 5000, at: minute, sun: sun)
+        let kept = LightCurve.firstDefault.keeping(brightness: 60, kelvin: 5000, at: minute, sun: sun)
         #expect(kept.points.count == 4)
         #expect(kept.minute(of: 2, sun: sun) == minute)
         #expect(kept.level(at: minute, sun: sun) == .init(brightness: 60, kelvin: 5000))
     }
 
     @Test func just46MinutesAwayItAddsOne() {
-        #expect(LightCurve().keeping(brightness: 60, kelvin: nil, at: 974, sun: sun).points.count == 5)
+        #expect(LightCurve.firstDefault.keeping(brightness: 60, kelvin: nil, at: 974, sun: sun).points.count == 5)
     }
 
     /// Only the row set by hand changes: the other keeps what the curve gave.
     @Test func theOtherValueStaysOnTheCurve() {
-        let old = LightCurve()
+        let old = LightCurve.firstDefault
         let kept = old.keeping(brightness: 90, kelvin: nil, at: 1050, sun: sun)
         #expect(kept.level(at: 1050, sun: sun).steppedKelvin == old.level(at: 1050, sun: sun).steppedKelvin)
     }
 
     @Test func aFullCurveReplacesTheNearestPoint() {
-        var full = LightCurve()
-        for minute in [100.0, 200, 700, 800] { full.add(at: minute, sun: sun) }
+        var full = LightCurve.firstDefault
+        for minute in [100.0, 200, 300, 600, 700, 800, 1250, 1350] { full.add(at: minute, sun: sun) }
         let nearest = full.placed(sun).last { $0.minute < 900 }
         let kept = full.keeping(brightness: 30, kelvin: nil, at: 890, sun: sun)
-        #expect(kept.points.count == 8)
+        #expect(full.points.count == 12)
+        #expect(kept.points.count == 12)
         #expect(kept.minute(of: nearest?.point.id ?? -1, sun: sun) == 890)
         #expect(kept.level(at: 890, sun: sun).percent == 30)
     }
@@ -132,7 +133,7 @@ struct KeepOfferTests {
     /// Sunset and sunrise are its ends, at 19:00 and 7:00.
     @Test(arguments: [1140.0, 1150, 1380, 0, 180, 410, 420])
     func aLevelNightStaysLevel(minute: Double) {
-        let old = LightCurve()
+        let old = LightCurve.firstDefault
         #expect(old.keepsWholeNight(at: minute, sun: sun))
         let kept = old.keeping(brightness: 15, kelvin: 2900, at: minute, sun: sun)
         #expect(kept.placed(sun).map(\.minute) == old.placed(sun).map(\.minute))
@@ -144,15 +145,15 @@ struct KeepOfferTests {
     }
 
     @Test func aLevelNightKeepsTheValueNotSetByHand() {
-        let kept = LightCurve().keeping(brightness: 15, kelvin: nil, at: 1380, sun: sun)
+        let kept = LightCurve.firstDefault.keeping(brightness: 15, kelvin: nil, at: 1380, sun: sun)
         #expect(kept.level(at: 100, sun: sun) == .init(brightness: 15, kelvin: 3200))
-        let warmer = LightCurve().keeping(brightness: nil, kelvin: 2900, at: 1380, sun: sun)
+        let warmer = LightCurve.firstDefault.keeping(brightness: nil, kelvin: 2900, at: 1380, sun: sun)
         #expect(warmer.level(at: 100, sun: sun) == .init(brightness: 10, kelvin: 2900))
     }
 
     @Test(arguments: [true, false])
     func aNightThatIsNotLevelGetsAPoint(byBrightness: Bool) {
-        var old = LightCurve()
+        var old = LightCurve.firstDefault
         if byBrightness { old.setBrightness(20, of: 3) } else { old.setKelvin(3400, of: 3) }
         #expect(!old.keepsWholeNight(at: 1380, sun: sun))
         let kept = old.keeping(brightness: 40, kelvin: nil, at: 1380, sun: sun)
@@ -163,7 +164,7 @@ struct KeepOfferTests {
     /// Even just before sunset, when the night's first point is the nearest.
     @Test(arguments: [421.0, 780, 1139])
     func byDayTheNightIsLeftAlone(minute: Double) {
-        #expect(!LightCurve().keepsWholeNight(at: minute, sun: sun))
+        #expect(!LightCurve.firstDefault.keepsWholeNight(at: minute, sun: sun))
     }
 
     /// A curve that's dark from an hour after sunset to an hour before sunrise.

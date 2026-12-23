@@ -69,7 +69,7 @@ private struct ThroughTheDay: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .disabled(!curve.canAdd)
-                    .help(curve.canAdd ? "Add a point" : "The curve can have up to 8 points")
+                    .help(curve.canAdd ? "Add a point" : "The curve can have up to \(LightCurve.pointLimits.upperBound) points")
             }
             LightCurveChart(curve: curve, sun: sun, now: now, selected: selected?.id,
                             select: { selection = $0 },

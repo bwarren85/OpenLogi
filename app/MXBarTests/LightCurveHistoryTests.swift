@@ -41,9 +41,10 @@ final class LightCurveHistoryTests {
 
     deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
+    /// The default curve with its two points either side of noon at `brightness`.
     private func curve(_ brightness: Int) -> LightCurve {
         var curve = LightCurve()
-        for id in [1, 2] { curve.setBrightness(brightness, of: id) }
+        for id in [4, 5] { curve.setBrightness(brightness, of: id) }
         return curve
     }
 
@@ -113,7 +114,7 @@ final class LightCurveHistoryTests {
         changed.remove(0)
         model.commitCurve(changed, as: .deletePoint)
         model.resetCurve()
-        #expect(model.schedule.curve == LightCurve(day: 5600, evening: 3200, dayBrightness: 80, nightBrightness: 10))
+        #expect(model.schedule.curve == LightCurve())
         #expect(savedCurve == LightCurve())
         #expect(model.schedule.location == sydney)
         #expect(model.channel == .one(3))
@@ -128,7 +129,7 @@ final class LightCurveHistoryTests {
         model.setOn(true)
         model.commitCurve(curve(30), as: .movePoint(1))
         history.undo()
-        #expect(light.sent.last == .brightness(80))
+        #expect(light.sent.last == .brightness(95))
         #expect(savedCurve == LightCurve())
         manager.redo()
         #expect(light.sent.last == .brightness(30))
@@ -138,7 +139,7 @@ final class LightCurveHistoryTests {
     @Test func aKeepAndItsUndoAreSteps() async throws {
         model.setOn(true)
         model.commitCurve(curve(60), as: .movePoint(1))
-        model.commitBrightness(95)
+        model.commitBrightness(90)
         for _ in 0..<200 where model.keepPrompt == nil { try await Task.sleep(for: .milliseconds(10)) }
         model.keep()
         let kept = model.schedule.curve

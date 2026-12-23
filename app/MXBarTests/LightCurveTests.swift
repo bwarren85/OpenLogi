@@ -25,7 +25,19 @@ struct LightCurveTests {
         #expect(Self.old.points.map(\.offsetMinutes) == [0, 120, -120, 0])
         #expect(Self.old.points.map(\.brightness) == [10, 80, 80, 10])
         #expect(Self.old.points.map(\.kelvin) == [3200, 5600, 5600, 3200])
-        #expect(LightCurve() == Self.old)
+        #expect(LightCurve.firstDefault == Self.old)
+    }
+
+    // MARK: The default
+
+    @Test func theDefaultIsTenPointsTheEveningTheMorningBackwards() {
+        let points = LightCurve().points
+        #expect(points.map(\.anchor) == Array(repeating: .sunrise, count: 5) + Array(repeating: .sunset, count: 5))
+        #expect(points.map(\.offsetMinutes) == [-30, 30, 90, 180, 300, -300, -180, -90, -30, 30])
+        #expect(points.map(\.brightness) == [10, 35, 60, 82, 95, 95, 82, 60, 35, 10])
+        #expect(points.map(\.kelvin) == [3200, 3600, 4300, 5000, 5600, 5600, 5000, 4300, 3600, 3200])
+        #expect(Set(points.map(\.id)).count == 10)
+        #expect(LightCurve() != .firstDefault)
     }
 
     @Test func oldValuesTheLightDoesNotHaveAreClamped() {
@@ -206,12 +218,12 @@ struct LightCurveTests {
         #expect(Self.old.middleOfWidestGap(sun) == 60)
     }
 
-    @Test func itHoldsTwoToEightPoints() {
+    @Test func itHoldsTwoToTwelvePoints() {
         var curve = Self.old
-        for minute in [100.0, 200, 700, 800] { curve.add(at: minute, sun: sun) }
-        #expect(curve.points.count == 8)
-        let ninth = curve.add(at: 900, sun: sun)
-        #expect(ninth == nil)
+        for minute in [100.0, 200, 300, 600, 700, 800, 1250, 1350] { curve.add(at: minute, sun: sun) }
+        #expect(curve.points.count == 12)
+        let thirteenth = curve.add(at: 900, sun: sun)
+        #expect(thirteenth == nil)
         for id in curve.points.map(\.id) { curve.remove(id) }
         #expect(curve.points.count == 2)
     }

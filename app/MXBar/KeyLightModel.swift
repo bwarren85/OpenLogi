@@ -81,13 +81,16 @@ final class KeyLightModel {
         self.keepDelay = keepDelay
         light = Self.load(Self.lightKey, from: store) ?? KeyLightAutomation()
         channel = (store.object(forKey: Self.channelKey) as? Int).flatMap(KeyLightChannel.init) ?? .all
-        let savedCurve: LightCurve? = Self.load(Self.curveKey, from: store)
+        var savedCurve: LightCurve? = Self.load(Self.curveKey, from: store)
+        // Never changed from the first default, so it gets the one since.
+        let isReplaced = savedCurve == .firstDefault
+        if isReplaced { savedCurve = LightCurve() }
         schedule = if let savedCurve {
             SunSchedule(curve: savedCurve, location: Self.load(Self.locationKey, from: store))
         } else {
             store.data(forKey: Self.oldScheduleKey).flatMap(SunSchedule.init(migrating:)) ?? SunSchedule()
         }
-        if savedCurve == nil {
+        if savedCurve == nil || isReplaced {
             save(schedule.curve, Self.curveKey)
             if let location = schedule.location { save(location, Self.locationKey) }
         }
