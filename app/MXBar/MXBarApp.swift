@@ -59,7 +59,7 @@ struct MXBarApp: App {
                 .environment(loginItems)
                 .environment(keyLight)
         }
-        .defaultSize(width: 1280, height: 820)
+        .defaultSize(width: 1500, height: 895)
         // No smaller than `MainWindow` allows.
         .windowResizability(.contentMinSize)
         // Opens at launch and when MXBar is opened again; the app delegate
