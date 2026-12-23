@@ -9,6 +9,12 @@ enum DeviceID: String, CaseIterable, Identifiable {
     /// here, so adding `.anywhere` back is the whole change.
     static let shown: [DeviceID] = [.master, .brio]
 
+    /// The device a fresh launch opens on: the one asked for if it's shown,
+    /// else the first shown. Never remembered across launches.
+    static func opening(requested: DeviceID?) -> DeviceID {
+        if let requested, shown.contains(requested) { requested } else { shown[0] }
+    }
+
     var displayName: String {
         switch self {
         case .master: "MX Master 4"
