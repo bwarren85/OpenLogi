@@ -15,7 +15,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 unset SDKROOT
 SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
 export SDKROOT
-export MACOSX_DEPLOYMENT_TARGET=26.0
+export MACOSX_DEPLOYMENT_TARGET=27.0
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
 BIN=openlogi-agent

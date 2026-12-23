@@ -7,6 +7,12 @@ enum Design {
     static let cardRadius: CGFloat = 12
     /// Space inside a card.
     static let cardPadding: CGFloat = 12
+    /// Corner radius of a glass settings panel.
+    static let panelRadius: CGFloat = 16
+    /// Space between settings panels.
+    static let panelGap: CGFloat = 10
+    /// Width of the column of settings panels.
+    static let panelColumnWidth: CGFloat = 360
 }
 
 /// A device's tile: its symbol on a rounded square, tinted while the device
@@ -82,6 +88,15 @@ extension View {
         self
             .padding(padding)
             .background(.fill.quaternary, in: .rect(cornerRadius: Design.cardRadius, style: .continuous))
+    }
+
+    /// A settings panel: content-sized, on glass. Nothing inside one is glass
+    /// or a material, and its text is primary: secondary is too faint to read
+    /// on glass, so size and weight carry the hierarchy.
+    func glassPanel(padding: CGFloat = 14) -> some View {
+        self
+            .padding(padding)
+            .glassEffect(.regular, in: .rect(cornerRadius: Design.panelRadius, style: .continuous))
     }
 }
 
@@ -165,7 +180,7 @@ struct FlowLayout: Layout {
 
 // MARK: Pages
 
-/// A group of settings: a title, rows split by hairlines, and an
+/// A glass panel of settings: a title, rows split by hairlines, and an
 /// optional note under them.
 struct SettingsCard<Content: View>: View {
     let title: String
@@ -182,17 +197,16 @@ struct SettingsCard<Content: View>: View {
             if let note {
                 Text(note)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 14)
+        .glassPanel(padding: 14)
     }
 }
 
-/// Rows split by hairlines, for inside a card.
+/// Rows split by hairlines, for inside a panel.
 private struct HairlineRows<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -208,7 +222,7 @@ private struct HairlineRows<Content: View>: View {
     }
 }
 
-/// A settings card that opens and closes from its title, for what's set once.
+/// A settings panel that opens and closes from its title, for what's set once.
 struct DisclosureCard<Content: View>: View {
     let title: String
     @Binding var isExpanded: Bool
@@ -223,7 +237,6 @@ struct DisclosureCard<Content: View>: View {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.forward")
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .frame(width: 12)
                     Text(title)
@@ -242,8 +255,10 @@ struct DisclosureCard<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 14)
+        // The rows, as the panel closes over them. Not the glass, whose edge
+        // and shadow go past its bounds.
         .clipped()
+        .glassPanel(padding: 14)
     }
 }
 
@@ -515,8 +530,8 @@ struct SliderRow<BeforeValue: View, AfterValue: View>: View {
                     }
                 } else {
                     Text(format(shown))
+                        .font(.callout)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
                 }
                 afterValue
             }
@@ -588,8 +603,8 @@ private struct TypeableValue: View {
                 draft = text
             } label: {
                 Text(text)
+                    .font(.callout)
                     .monospacedDigit()
-                    .foregroundStyle(hovering ? .primary : .secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
@@ -827,6 +842,8 @@ struct CapsuleSliderRow<BeforeValue: View>: View {
     /// As shown beside the name, such as "Auto · 42%".
     let value: String
     let slider: CapsuleSlider
+    /// Primary on a glass panel, where secondary is too faint.
+    var valueStyle = HierarchicalShapeStyle.secondary
     @ViewBuilder let beforeValue: BeforeValue
 
     var body: some View {
@@ -837,7 +854,7 @@ struct CapsuleSliderRow<BeforeValue: View>: View {
                 beforeValue
                 Text(value)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(valueStyle)
                     .accessibilityHidden(true)
             }
             slider
