@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 
 /// MXBar's menu bar icon. A click opens the panel, a right click or a
@@ -14,6 +15,7 @@ import SwiftUI
 /// if there is one.
 @MainActor
 final class StatusItem: NSObject {
+    private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "Panel")
     private let mark: @MainActor @Sendable () -> MenuBarMark
     private let perform: (StatusMenuEntry) -> Void
     private var makeContent: (PanelPresence) -> NSView = { _ in NSView() }
@@ -66,15 +68,22 @@ final class StatusItem: NSObject {
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        if #available(macOS 27, *) {
-            // macOS says when to open and close, so the panel takes its turn
-            // with the menus and keyboard navigation of the menu bar. The
-            // action is left with right clicks, and presses from VoiceOver.
-            item.expandedInterfaceDelegate = self
-            item.button?.sendAction(on: .rightMouseUp)
-        }
+        // macOS says when to open and close, so the panel takes its turn with
+        // the menus and keyboard navigation of the menu bar. The action is
+        // left with right clicks, and presses from VoiceOver.
+        item.expandedInterfaceDelegate = self
+        item.button?.sendAction(on: .rightMouseUp)
         closeWhenInterrupted(item)
         followState(item)
+        #if DEBUG
+        // With `MXBAR_PANEL` set, a Debug build opens the panel by itself, to
+        // time it without a click.
+        if ProcessInfo.processInfo.environment["MXBAR_PANEL"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.open() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.close() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in self?.open() }
+        }
+        #endif
     }
 
     // MARK: Icon
@@ -168,14 +177,19 @@ final class StatusItem: NSObject {
         isOpen = true
         let presence = PanelPresence()
         self.presence = presence
+        let clock = ContinuousClock(), began = clock.now
         let content = makeContent(presence)
         panel.contentView = content
+        let built = clock.now
         let fitting = content.fittingSize, room = 2 * PanelPlacement.shadowRoom
         place(CGSize(width: fitting.width - room, height: fitting.height - room))
+        let placed = clock.now
         panel.ignoresMouseEvents = false
         let fades = PanelMotion.isOn
         panel.alphaValue = fades ? 0 : 1
         panel.makeKeyAndOrderFront(nil)
+        Self.log.notice("Panel open: built \(String(describing: began.duration(to: built)), privacy: .public), sized \(String(describing: built.duration(to: placed)), privacy: .public), shown \(String(describing: placed.duration(to: clock.now)), privacy: .public)")
+        DispatchQueue.main.async { Self.log.notice("Panel open: next turn \(String(describing: began.duration(to: clock.now)), privacy: .public)") }
         // Something closed it on the way in.
         guard isOpen else { return takeDown() }
         if fades { fade(to: 1) {} }
@@ -305,11 +319,14 @@ final class StatusItem: NSObject {
 
 // MARK: Sessions
 
-/// From macOS 27 a "session" tracks the open panel, from the click that opens
-/// it to whatever closes it.
-@available(macOS 27, *)
+/// A "session" tracks the open panel, from the click that opens it to
+/// whatever closes it.
 extension StatusItem: @MainActor NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        if let click = NSApplication.shared.currentEvent {
+            let wait = ProcessInfo.processInfo.systemUptime - click.timestamp
+            Self.log.notice("Panel asked for \(wait, privacy: .public) s after event type \(click.type.rawValue, privacy: .public)")
+        }
         if NSEvent.modifierFlags.contains(.control) {
             session.cancel()
             // Once macOS has finished with the session: the menu waits here
@@ -331,11 +348,11 @@ extension StatusItem: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
 private extension StatusItem {
     var hasSession: Bool {
-        if #available(macOS 27, *) { item?.expandedInterfaceSession != nil } else { false }
+        item?.expandedInterfaceSession != nil
     }
 
     func endSession() {
-        if #available(macOS 27, *) { item?.expandedInterfaceSession?.cancel() }
+        item?.expandedInterfaceSession?.cancel()
     }
 }
 
@@ -345,6 +362,19 @@ private final class MenuBarPanel: NSPanel {
     var onCancel: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
+
+    /// The window is larger than its glass, for the glass's shadow, and
+    /// reaches over the menu bar icon. A click in that margin is a click
+    /// outside the panel: it closes it, the icon's included.
+    override func sendEvent(_ event: NSEvent) {
+        let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
+        if isPress, let glass = contentView?.frame.insetBy(dx: PanelPlacement.shadowRoom, dy: PanelPlacement.shadowRoom),
+           !glass.contains(event.locationInWindow) {
+            onCancel?()
+        } else {
+            super.sendEvent(event)
+        }
+    }
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
