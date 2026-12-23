@@ -13,7 +13,7 @@ Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the up
 - Config changes go through `openlogi-core` types, then `reload_saved_config_with_verdict` over IPC. Never read or write the TOML from Swift.
 - Camera controls go through `openlogi-camera` via the bridge. The live preview is native AVFoundation in Swift.
 - Scope is the three MX devices in `PLAN.md`, and the Neewer GL25B key light that lights the camera's picture (light control only). Don't add support, UI or settings for anything else.
-- The key light has no page, home card or Settings section of its own. Its everyday controls are in the menu bar panel and its set-once options are the Lighting card on the camera page.
+- The key light has no page or home card of its own. Its everyday controls are in the menu bar panel; its curve through the day, and the same brightness and temperature sliders, are the Lighting card on the camera page; its city and channel, set once, are a Key light section in Settings (owner's decision, 23 Dec 2026).
 - The key light is pure Swift in `app/`: no bridge or upstream code. Its state lives in `UserDefaults`, never in the agent's TOML. The light never reports its state, so MXBar shows what it last sent and never presents it as read back.
 - Never bundle or launch `openlogi-overlay`. Never write `ShowActionsRing` as a default; the haptic panel default is Mission Control. Don't offer "Actions Ring" in the action picker.
 - Keep the agent's own menu bar item off (`show_in_menu_bar = false`).
