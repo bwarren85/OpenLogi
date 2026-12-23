@@ -26,6 +26,8 @@ struct LightCurveChart: View {
     @State private var dragStart: CGPoint?
     /// The curve as last dragged, to save when the point is let go.
     @State private var dragged: LightCurve?
+    /// How far across the plot the pointer is, while it's over it.
+    @State private var hover: CGFloat?
 
     private static let height: CGFloat = 150
     /// Room for the percentages beside the plot.
@@ -81,7 +83,6 @@ struct LightCurveChart: View {
                     .mask(LinearGradient(colors: [.white.opacity(0.96), .white.opacity(0.76)],
                                          startPoint: .top, endPoint: .bottom))
                 gridlines(.black.opacity(0.16)).clipShape(area)
-                temperatures(samples)
                 // Pale light needs an edge against a light card.
                 CurveShape(samples: samples, isClosed: false)
                     .stroke(.black.opacity(0.25), style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
@@ -95,9 +96,23 @@ struct LightCurveChart: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            // Behind the points, so it never competes with their drags.
+            Color.clear
+                .contentShape(.rect)
+                .onTapGesture { select(nil) }
+                .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
+                    switch phase {
+                    case .active(let location): hover = location.x
+                    case .ended: hover = nil
+                    }
+                }
             ForEach(points, id: \.point.id) { placed in
                 handle(placed)
             }
+            underPointer
+                .allowsHitTesting(false)
+                // VoiceOver reads each point's values from the point.
+                .accessibilityHidden(true)
             if let selected, let placed = points.first(where: { $0.point.id == selected }) {
                 values(of: placed, among: points, samples)
             }
@@ -114,23 +129,28 @@ struct LightCurveChart: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// The temperature by day and by night, where the fill is tall enough and
-    /// the line for now isn't in the way.
-    private func temperatures(_ samples: Samples) -> some View {
-        let night = sun.sunrise > LightCurve.dayMinutes - sun.sunset
-            ? sun.sunrise / 2 : (sun.sunset + LightCurve.dayMinutes) / 2
-        return ForEach([(sun.sunrise + sun.sunset) / 2, night], id: \.self) { minute in
+    /// The curve under the pointer: a mark on it and its time and values,
+    /// above the curve where there's room and below it where there isn't.
+    @ViewBuilder private var underPointer: some View {
+        if let hover, grip == nil, width > 0 {
+            let minute = min(LightCurve.dayMinutes, max(0, Double(hover / width) * LightCurve.dayMinutes))
             let level = curve.level(at: minute, sun: sun)
-            if level.brightness >= 8, sun.sunrise < sun.sunset, abs(x(minute) - x(now)) > 24 {
-                Text(verbatim: "\(level.steppedKelvin) K")
-                    .font(.caption.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.black.opacity(0.78))
-                    .fixedSize()
-                    .position(x: x(minute), y: Self.height - 9.5)
-            }
+            let spot = CGPoint(x: x(minute), y: y(level.brightness))
+            Circle().fill(.primary)
+                .frame(width: 5, height: 5)
+                .position(spot)
+            Text(verbatim: "\(Self.clock(minute)) · \(level.percent)% · \(level.steppedKelvin) K")
+                .font(.callout)
+                .monospacedDigit()
+                .fixedSize()
+                .chartTag()
+                .position(x: min(max(Self.hoverTagHalfWidth, spot.x), max(Self.hoverTagHalfWidth, width - Self.hoverTagHalfWidth)),
+                          y: spot.y > 34 ? spot.y - 22 : spot.y + 22)
         }
     }
+
+    /// Half the pointer's tag at its widest.
+    private static let hoverTagHalfWidth: CGFloat = 84
 
     // MARK: Points
 
