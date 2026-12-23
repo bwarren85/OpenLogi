@@ -79,6 +79,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
                         .transition(.opacity)
                 }
                 stage
+                    .environment(\.widthUnderPanels, covered)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 bottomBar
                     .padding(.trailing, covered)
@@ -88,6 +89,25 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: deviceNotices.isEmpty)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension EnvironmentValues {
+    /// How much of a view on the stage is under the settings panels, from its
+    /// trailing edge. Zero unless they float over it.
+    @Entry var widthUnderPanels: CGFloat = 0
+}
+
+extension View {
+    /// Centred in what the settings panels leave of the stage.
+    func clearOfPanels() -> some View { modifier(ClearOfPanels()) }
+}
+
+private struct ClearOfPanels: ViewModifier {
+    @Environment(\.widthUnderPanels) private var covered
+
+    func body(content: Content) -> some View {
+        content.padding(.trailing, covered)
     }
 }
 

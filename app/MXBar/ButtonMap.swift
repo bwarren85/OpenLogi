@@ -540,7 +540,6 @@ struct AppProfileBar: View {
             if let app = buttons.app {
                 Text("Dimmed buttons do what they do in All Apps. Click one to change it in \(AppInfo.name(app)) only.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

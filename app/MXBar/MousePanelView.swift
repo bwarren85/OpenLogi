@@ -56,8 +56,10 @@ struct MousePanelView: View {
         } else if buttons.isWorking {
             ProgressView()
                 .accessibilityLabel("Reading the buttons")
+                .clearOfPanels()
         } else {
             Button("Try Again") { buttons.refresh() }
+                .clearOfPanels()
         }
     }
 
@@ -103,7 +105,6 @@ private struct AwayMouse: View {
             .opacity(0.4)
             Text(model.status(of: id))
                 .font(.title3)
-                .foregroundStyle(.secondary)
         }
     }
 }
@@ -197,7 +198,7 @@ private struct DpiPresetsRow: View {
                 } label: {
                     Label("Add \(String(dpi.current))", systemImage: "plus")
                 }
-                .buttonStyle(.borderless)
+                .panelTextButton()
                 .help("Save the current DPI as a preset")
             }
         }
@@ -486,7 +487,7 @@ private struct SettingSlider: View {
                   format: format, commit: commit, typed: typed) {
             if let reset {
                 Button("Reset", action: reset)
-                    .buttonStyle(.borderless)
+                    .panelTextButton()
                     .controlSize(.small)
                     .help("Go back to the default")
                     .accessibilityLabel("Reset \(title)")

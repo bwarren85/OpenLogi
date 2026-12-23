@@ -25,6 +25,9 @@ struct DeviceStatusItem: View {
                     .monospacedDigit()
             }
         }
+        // The second style is the battery percentage's, too faint in light
+        // appearance as it is.
+        .foregroundStyle(.primary, .primary)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement(children: .combine)
