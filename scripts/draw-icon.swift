@@ -1,9 +1,11 @@
-// Draws MXBar's "Pair" app icon at every macOS size into an AppIcon.appiconset.
+// Draws MXBar's app icon, a white mouse on amber, at every macOS size into an AppIcon.appiconset.
 // Usage: swift scripts/draw-icon.swift app/MXBar/Assets.xcassets/AppIcon.appiconset
 import AppKit
 import CoreGraphics
 
 let out = URL(fileURLWithPath: CommandLine.arguments[1])
+/// The plate's deepest amber, and the wheel's.
+let deep: UInt32 = 0xe07a1f
 
 func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
@@ -23,48 +25,28 @@ func draw(pixels: Int) -> Data {
     let plate = CGRect(x: 100, y: 100, width: 824, height: 824)
     let platePath = CGPath(roundedRect: plate, cornerWidth: 185, cornerHeight: 185, transform: nil)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 24, color: color(0x000000, 0.35))
+    ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 24, color: color(0x000000, 0.30))
     ctx.addPath(platePath)
-    ctx.setFillColor(color(0x16171a))
+    ctx.setFillColor(color(deep))
     ctx.fillPath()
     ctx.restoreGState()
 
-    // Graphite gradient, lighter at the top.
+    // The key light's warm colour, deeper at the bottom left.
     ctx.saveGState()
     ctx.addPath(platePath)
     ctx.clip()
-    let graphite = CGGradient(colorsSpace: space, colors: [color(0x3a3d44), color(0x16171a)] as CFArray,
-                              locations: [0, 1])!
-    ctx.drawLinearGradient(graphite, start: CGPoint(x: 0, y: 100), end: CGPoint(x: 0, y: 924), options: [])
-    // A hairline highlight along the top edge.
-    ctx.addPath(CGPath(roundedRect: plate.insetBy(dx: 2, dy: 2), cornerWidth: 183, cornerHeight: 183, transform: nil))
-    ctx.setStrokeColor(color(0xffffff, 0.10))
-    ctx.setLineWidth(4)
-    ctx.strokePath()
+    let amber = CGGradient(colorsSpace: space, colors: [color(deep), color(0xf2a64a)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(amber, start: CGPoint(x: plate.minX, y: plate.maxY),
+                           end: CGPoint(x: plate.maxX, y: plate.minY), options: [])
     ctx.restoreGState()
 
-    // The design's 100-unit mockup, mapped onto the plate.
-    func p(_ v: CGFloat) -> CGFloat { 100 + v * 8.24 }
-    func len(_ v: CGFloat) -> CGFloat { v * 8.24 }
-
-    // The pill (the mouse).
-    let pill = CGRect(x: p(22), y: p(26), width: len(24), height: len(48))
-    ctx.addPath(CGPath(roundedRect: pill, cornerWidth: len(12), cornerHeight: len(12), transform: nil))
+    // The mouse: a white pill, flat, with its wheel as a dot in the plate's colour.
+    let pill = CGRect(x: 382, y: 282, width: 260, height: 460)
+    ctx.addPath(CGPath(roundedRect: pill, cornerWidth: 130, cornerHeight: 130, transform: nil))
     ctx.setFillColor(color(0xffffff))
     ctx.fillPath()
-
-    // The lens (the camera): accent blue, darker at the bottom, with a pupil.
-    let lens = CGRect(x: p(66 - 14), y: p(50 - 14), width: len(28), height: len(28))
-    ctx.saveGState()
-    ctx.addEllipse(in: lens)
-    ctx.clip()
-    let blue = CGGradient(colorsSpace: space, colors: [color(0x4aa3ff), color(0x0a6cff)] as CFArray,
-                          locations: [0, 1])!
-    ctx.drawLinearGradient(blue, start: CGPoint(x: 0, y: lens.minY), end: CGPoint(x: 0, y: lens.maxY), options: [])
-    ctx.restoreGState()
-    let pupil = CGRect(x: p(66 - 5), y: p(50 - 5), width: len(10), height: len(10))
-    ctx.addEllipse(in: pupil)
-    ctx.setFillColor(color(0x16171a, 0.55))
+    ctx.addEllipse(in: CGRect(x: 512 - 40, y: 420 - 40, width: 80, height: 80))
+    ctx.setFillColor(color(deep))
     ctx.fillPath()
 
     let image = ctx.makeImage()!
