@@ -102,6 +102,7 @@ private struct FramingGestures: ViewModifier {
     @Environment(CameraModel.self) private var camera: CameraModel?
     @Environment(CameraPreview.self) private var preview
     @Environment(\.showsLivePreview) private var isShowing
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isConnected: Bool
 
     @State private var width: CGFloat = 0
@@ -143,7 +144,7 @@ private struct FramingGestures: ViewModifier {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: showsZoomHint)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsZoomHint)
             .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.")
     }
 

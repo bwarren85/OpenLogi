@@ -20,12 +20,13 @@ struct BatteryMeter: View {
     let battery: Battery
     /// The bar's length.
     var width: CGFloat = 26
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 6) {
             Text(battery.charge)
                 .monospacedDigit()
-                .contentTransition(.numericText())
+                .contentTransition(reduceMotion ? .identity : .numericText())
                 .foregroundStyle(.secondary)
             ZStack(alignment: .leading) {
                 Capsule().fill(.fill.tertiary)
@@ -34,7 +35,7 @@ struct BatteryMeter: View {
                     .frame(width: max(4, width * battery.fraction))
             }
             .frame(width: width, height: width * 0.38)
-            .animation(.easeOut(duration: 0.3), value: battery.fraction)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: battery.fraction)
             .overlay {
                 if battery.power == .charging {
                     Image(systemName: "bolt.fill")
@@ -44,7 +45,7 @@ struct BatteryMeter: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.3), value: battery.charge)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: battery.charge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")
         .accessibilityValue(battery.label)
@@ -104,6 +105,7 @@ struct Chip: View {
     let isSelected: Bool
     let action: () -> Void
     @Environment(\.self) private var environment
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
@@ -118,7 +120,7 @@ struct Chip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: isSelected)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
