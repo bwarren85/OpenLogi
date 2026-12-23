@@ -36,6 +36,7 @@ struct MainWindow: View {
         }
         .onChange(of: showsCamera, initial: true) { if showsCamera { hasOpenedCamera = true } }
         .frame(minWidth: 720, minHeight: 540)
+        .background { WindowFrameMemory(name: "MXBarMainWindow").accessibilityHidden(true) }
         .onAppear {
             model.images?.retryMissing()
             loginItems.refresh()
