@@ -19,8 +19,10 @@ struct StageLayout: Equatable {
         }
     }
 
-    /// The largest size with `aspect` (width / height) that fits `size`.
+    /// The largest size with `aspect` (width / height) that fits `size`, or
+    /// zero when there's no shape to fit or nowhere to fit it.
     static func fitted(aspect: CGFloat, in size: CGSize) -> CGSize {
+        guard aspect > 0, aspect.isFinite, size.width > 0, size.height > 0 else { return .zero }
         let width = min(size.width, size.height * aspect)
         return CGSize(width: width, height: width / aspect)
     }

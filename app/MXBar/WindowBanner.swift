@@ -6,6 +6,8 @@ struct WindowBanner: View {
     let notices: [WindowNotice]
     let dismiss: (WindowNotice) -> Void
     @State private var showsAll = false
+    /// Off while the banner's page is kept but another device's is showing.
+    @Environment(\.isEnabled) private var isEnabled
 
     init(notices: [WindowNotice], dismiss: @escaping (WindowNotice) -> Void) {
         self.notices = notices
@@ -44,6 +46,7 @@ struct WindowBanner: View {
             .popover(isPresented: $showsAll, arrowEdge: .bottom) {
                 NoticeList(notices: notices, dismiss: dismiss)
             }
+            .onChange(of: isEnabled) { if !isEnabled { showsAll = false } }
         }
     }
 }
