@@ -11,7 +11,6 @@ struct LightingCard: View {
             if !light.isDonglePresent {
                 Text("The key light's dongle isn't plugged in. Changes here are kept for when it is.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             SwitchRow(title: "Turn on with the camera",
@@ -82,7 +81,6 @@ private struct ThroughTheDay: View {
             HStack(spacing: 12) {
                 if selected == nil {
                     Text("Click a point to change it, or drag it.")
-                        .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Button("Reset Curve…") { isConfirmingReset = true }
@@ -137,7 +135,6 @@ private struct PointEditor: View {
                         .fontWeight(.medium)
                     Text("\(LightCurveChart.clock(minute)) today")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
                 }
                 .monospacedDigit()
                 .accessibilityElement(children: .combine)
@@ -159,12 +156,12 @@ private struct PointEditor: View {
                 point.brightness,
                 drag: { setBrightness($0, light.dragCurve) },
                 adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
-                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {}
+                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } }), valueStyle: .primary) {}
             CapsuleSliderRow(value: "\(point.kelvin) K", slider: .temperature(
                 point.kelvin,
                 drag: { setKelvin($0, light.dragCurve) },
                 adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
-                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {}
+                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } }), valueStyle: .primary) {}
         }
         .padding(12)
         .background(.fill.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
@@ -212,7 +209,6 @@ private struct LocationRow: View {
                     Text(times)
                         .font(.callout)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -277,7 +273,6 @@ private struct CitySearch: View {
             }
             Text(note)
                 .font(.callout)
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if hasLocation {
                 Button("Use Fixed Times Instead") { choose(nil) }
@@ -311,7 +306,7 @@ private struct CitySearch: View {
                 if !city.subtitle.isEmpty {
                     Text(city.subtitle)
                         .font(.callout)
-                        .foregroundStyle(isHighlighted ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(isHighlighted ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.primary))
                 }
             }
             .foregroundStyle(isHighlighted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))

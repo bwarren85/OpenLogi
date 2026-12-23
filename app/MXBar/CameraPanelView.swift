@@ -13,8 +13,6 @@ struct CameraPanelView: View {
 
     /// Below this page width the controls go under the preview.
     private static let wideWidth: CGFloat = 820
-    /// The controls column's width in the side-by-side layout.
-    private static let controlsWidth: CGFloat = 380
 
     @State private var width: CGFloat = 0
 
@@ -46,13 +44,10 @@ struct CameraPanelView: View {
             if !wide {
                 Divider()
             }
-            ScrollView {
-                VStack(spacing: 16) { controls }
-                    .padding([.trailing, .vertical], 24)
-                    .padding(.leading, wide ? 0 : 24)
-            }
-            .frame(width: wide ? Self.controlsWidth + 24 : nil)
-            .frame(minHeight: 0, maxHeight: .infinity)
+            PanelColumn { controls }
+                .background { StillLight() }
+                .padding(.trailing, wide ? 24 : 0)
+                .frame(minHeight: 0, maxHeight: .infinity)
         }
     }
 
@@ -92,10 +87,10 @@ struct CameraPanelView: View {
         } else if camera != nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading the camera…").foregroundStyle(.secondary)
+                Text("Reading the camera…")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card(padding: 14)
+            .glassPanel()
         }
         // Outside, so it doesn't wait for the camera.
         LightingCard()
@@ -725,7 +720,7 @@ private struct ControlSlider: View {
                           .accessibilityLabel("Auto \(info.control.label)")
                       } else if let setBy, setBy.on {
                           Text("Auto")
-                              .foregroundStyle(.secondary)
+                              .font(.callout)
                               .help("Set by \(setBy.auto.label.lowercased()). Turn that off to set it yourself.")
                       }
                   })

@@ -298,7 +298,6 @@ struct LightCurveChart: View {
         }
         .font(.caption)
         .monospacedDigit()
-        .foregroundStyle(.secondary)
         .frame(width: Self.gutter - 6, height: Self.height, alignment: .topLeading)
         .accessibilityHidden(true)
     }
@@ -317,7 +316,6 @@ struct LightCurveChart: View {
         .fixedSize(horizontal: false, vertical: true)
         .font(.caption)
         .monospacedDigit()
-        .foregroundStyle(.secondary)
         .frame(height: 14)
         // The location row under the chart says the sun's times.
         .accessibilityHidden(true)
@@ -341,13 +339,14 @@ struct LightCurveChart: View {
 }
 
 private extension View {
-    /// A value over the chart.
+    /// A value over the chart. Opaque, since it can cover the curve, and a
+    /// fill, since it's on a glass panel.
     func chartTag() -> some View {
         self
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
             .background(.fill.secondary, in: .capsule)
-            .background(.regularMaterial, in: .capsule)
+            .background(.background, in: .capsule)
     }
 }
 

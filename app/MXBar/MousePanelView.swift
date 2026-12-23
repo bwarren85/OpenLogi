@@ -11,8 +11,6 @@ struct MousePanelView: View {
 
     /// Below this page width the settings go under the buttons.
     private static let wideWidth: CGFloat = 900
-    /// The settings column's width in the side-by-side layout.
-    private static let settingsWidth: CGFloat = 380
 
     @State private var width: CGFloat = 0
 
@@ -23,21 +21,22 @@ struct MousePanelView: View {
             if width == 0 {
                 Color.clear
             } else if width >= Self.wideWidth {
-                HStack(spacing: 0) {
+                HStack(spacing: 32) {
                     stage
                         .padding([.leading, .vertical], 24)
-                        .padding(.trailing, 8)
-                    ScrollView {
-                        VStack(spacing: 16) { settings }
-                            .padding(24)
-                    }
-                    .frame(width: Self.settingsWidth + 48)
-                    .frame(minHeight: 0, maxHeight: .infinity)
+                    PanelColumn { settings }
+                        .background { StillLight() }
+                        .padding(.trailing, 24)
+                        .frame(minHeight: 0, maxHeight: .infinity)
                 }
             } else {
                 DevicePage {
                     stage
-                    settings
+                    // The whole page scrolls, so the panels don't by themselves.
+                    PanelStack { settings }
+                        .frame(width: Design.panelColumnWidth)
+                        .background { StillLight() }
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -87,9 +86,10 @@ struct MousePanelView: View {
         } else if pointer.isWorking {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading the mouse…").foregroundStyle(.secondary)
+                Text("Reading the mouse…")
             }
-            .padding(.leading, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
         }
     }
 }
@@ -390,7 +390,6 @@ private struct WheelRows: View {
             }
             Text(mode.detail)
                 .font(.callout)
-                .foregroundStyle(.secondary)
         }
         .onChange(of: pointer.isWorking) { _, working in modeWrite.update(isWorking: working) }
         if mode == .smartShift {

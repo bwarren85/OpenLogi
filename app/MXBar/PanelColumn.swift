@@ -1,0 +1,158 @@
+import SwiftUI
+
+/// The settings beside a device: glass panels in a column that scrolls.
+struct PanelColumn<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    /// Room around the panels for the glass's edge and shadow, which the
+    /// scroll view would clip, and at the top for the fade.
+    private static var margin: CGFloat { 24 }
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            PanelStack { content }
+                .padding(Self.margin)
+        }
+        .frame(width: Design.panelColumnWidth + 2 * Self.margin)
+        // Panels fade out below the toolbar. The system's edge effect draws a
+        // band as wide as the column instead, with hard sides over a picture.
+        .scrollEdgeEffectHidden(true, for: .top)
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.margin)
+                Color.black
+            }
+        }
+        .padding(.horizontal, -Self.margin)
+    }
+}
+
+/// Settings panels one above another, for a page that scrolls as a whole.
+struct PanelStack<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        // Closer than the gap, so the panels never merge.
+        GlassEffectContainer(spacing: Design.panelGap / 2) {
+            VStack(spacing: Design.panelGap) { content }
+        }
+    }
+}
+
+/// A soft grey light behind a `PanelColumn`, so its glass has something to
+/// pick up. It stays put while the panels scroll over it.
+struct StillLight: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+
+    /// How far it spills past the column before it's gone.
+    private static let spill: CGFloat = 90
+
+    var body: some View {
+        if !reduceTransparency {
+            EllipticalGradient(colors: [light, light.opacity(0)], center: .center)
+                .padding(-Self.spill)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var light: Color {
+        scheme == .dark ? Color(white: 0.62).opacity(0.45) : Color(white: 0.45).opacity(0.35)
+    }
+}
+
+#if DEBUG
+#Preview("Still light, dark") {
+    PreviewColumn(scheme: .dark) { StillLight() }
+}
+
+#Preview("Still light, light") {
+    PreviewColumn(scheme: .light) { StillLight() }
+}
+
+#Preview("Bright picture, dark") {
+    PreviewColumn(scheme: .dark) { BrightPicture() }
+}
+
+#Preview("Bright picture, light") {
+    PreviewColumn(scheme: .light) { BrightPicture() }
+}
+
+/// The kinds of row the panels hold, over what can be behind them.
+private struct PreviewColumn<Backdrop: View>: View {
+    let scheme: ColorScheme
+    @ViewBuilder let backdrop: Backdrop
+    @State private var isOn = true
+    @State private var isAuto = true
+    @State private var choice = 1
+    @State private var isExpanded = true
+
+    var body: some View {
+        PanelColumn {
+            SettingsCard(title: "Framing", note: "Drag the preview to move the picture once zoomed in. Double-click it to reset.") {
+                SettingRow(title: "Field of view") {
+                    Picker("Field of view", selection: $choice) {
+                        Text("90°").tag(0)
+                        Text("78°").tag(1)
+                        Text("65°").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                slider("Zoom", 40)
+                slider("Pan", 50).disabled(true)
+                Button("Reset Framing") {}
+                    .controlSize(.small)
+            }
+            SettingsCard(title: "Exposure") {
+                SliderRow(title: "Exposure", value: 30, range: 0...100, isWorking: false, isAdjustable: false,
+                          format: { "\(Int($0))%" }, commit: { _ in }, afterValue: {
+                              Toggle("Auto", isOn: $isAuto)
+                                  .toggleStyle(.button)
+                                  .controlSize(.small)
+                          })
+                SwitchRow(title: "Low-light compensation", isOn: $isOn)
+            }
+            DisclosureCard(title: "Advanced", isExpanded: $isExpanded) {
+                SettingRow(title: "Presets") {
+                    HStack(spacing: 6) {
+                        Chip(title: "800", isSelected: false) {}
+                        Chip(title: "1600", isSelected: true) {}
+                        Button("Reset") {}.buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+        .background { backdrop }
+        .frame(width: 560, height: 620)
+        .background(.windowBackground)
+        .environment(\.colorScheme, scheme)
+        .preferredColorScheme(scheme)
+    }
+
+    private func slider(_ title: String, _ value: Double) -> some View {
+        SliderRow(title: title, value: value, range: 0...100, isWorking: false,
+                  format: { "\(Int($0))%" }, commit: { _ in })
+    }
+}
+
+/// The hardest thing to read over: bright, colourful and uneven.
+private struct BrightPicture: View {
+    var body: some View {
+        MeshGradient(width: 3, height: 3, points: [
+            [0, 0], [0.5, 0], [1, 0], [0, 0.4], [0.6, 0.5], [1, 0.6], [0, 1], [0.4, 1], [1, 1],
+        ], colors: [
+            .white, .cyan, .blue, .yellow, .white, .orange, .green, .black, .pink,
+        ])
+        .padding(-100)
+    }
+}
+#endif
