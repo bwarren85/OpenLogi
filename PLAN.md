@@ -241,7 +241,7 @@ Phase 8 (22 Dec 2026):
 
 Phase 9 (22 Dec 2026), which replaces the Phase 8 entries it contradicts:
 
-- MXBar is for three MX devices. The key light is part of the camera's setup, so it has no page or Settings section: everyday controls in the panel, set-once options in the camera page's Lighting card.
+- MXBar is for three MX devices. The key light is part of the camera's setup, so it has no page: everyday controls in the panel, the curve and the same sliders in the camera page's Lighting card, and from 23 Dec 2026 the city and channel in a Key light section in Settings.
 - One curve through the day drives brightness and temperature together: 2 to 12 points (8 until 23 Dec 2026), each an offset from sunrise or sunset, joined by a smooth curve that never overshoots. The default has ten: the temperature follows the sun's height the way Home Assistant's Adaptive Lighting does, from 3200 K at the horizon to 5600 K, and the brightness rises with it from 10% overnight to 95%. A saved curve never changed from the first default (four points, 10% and 3200 K to 80% and 5600 K) is replaced by it.
 - "Adjust brightness automatically" is removed. The curve always drives Auto, and a value set by hand still holds until the light next goes dark.
 - "Turn on with the camera" is on by default and lives only in the Lighting card. Switching the light off by hand still holds until the camera next stops.

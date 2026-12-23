@@ -11,14 +11,7 @@ struct KeyLightSection: View {
             if light.isDonglePresent {
                 SwitchRow(title: "Key Light", isOn: Binding { light.isOn } set: { light.setOn($0) })
                     .font(.headline)
-                KeyLightSliders(light: light)
-                // Below the sliders, so it doesn't move the one being dragged.
-                if let failure = light.failure {
-                    KeyLightProblem(message: failure.message)
-                }
-                if let prompt = light.keepPrompt {
-                    KeepLine(prompt: prompt, keep: light.keep, undo: light.undoKeep)
-                }
+                KeyLightLevels(light: light)
             } else {
                 HStack {
                     Text("Key Light")
@@ -32,6 +25,25 @@ struct KeyLightSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// The light's levels now, to set by hand: the sliders, why a change didn't
+/// reach the light, and the offer to keep one for this time of day.
+struct KeyLightLevels: View {
+    let light: KeyLightModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            KeyLightSliders(light: light)
+            // Below the sliders, so it doesn't move the one being dragged.
+            if let failure = light.failure {
+                KeyLightProblem(message: failure.message)
+            }
+            if let prompt = light.keepPrompt {
+                KeepLine(prompt: prompt, keep: light.keep, undo: light.undoKeep)
+            }
+        }
     }
 }
 
