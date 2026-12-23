@@ -329,7 +329,7 @@ Differences from the plan, and choices made while building:
 - The smallest window is 720 by 540, not 720 by 480.
 - The bottom bar is `CameraBottomBar(panel: CameraPanel?)`. Mirror, Grid, Pop Out, Resolution and Frame rate are there whenever the camera is connected, even if its settings can't be read.
 - Selected chips have black or white text, whichever reads on the accent colour. On the default blue that's black.
-- When the panels float over the stage, the banner, the bottom bar and any message on the stage are centred in what they leave.
+- When the panels float over the stage, the banner, the bottom bar and the stage's messages are centred in what they leave. The "Zoom in first to move the picture" hint is not: it stays centred on the whole picture, so the panels can cover part of it in the narrowest window.
 - An app file that a test uses has to be listed in the project's `membershipExceptions`, so the project file did change, which the plan said it wouldn't.
 - `RenderPreview` didn't work on this Mac at any point. The work was looked at in the running app instead.
 
