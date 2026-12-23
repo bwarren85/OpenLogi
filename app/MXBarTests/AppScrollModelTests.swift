@@ -42,8 +42,7 @@ private final class FakeMouse: ScrollDriver {
 
 @MainActor
 final class AppScrollModelTests {
-    private let suite = "mxbar-tests-\(UUID().uuidString)"
-    private let store: UserDefaults
+    private let store = TestStore()
     private let mouse = FakeMouse()
     private let usual: NormalScroll
 
@@ -51,11 +50,9 @@ final class AppScrollModelTests {
     private let other = "com.example.other"
 
     init() throws {
-        store = try #require(UserDefaults(suiteName: suite))
         usual = mouse.now
     }
 
-    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
     private func model(recheck: Duration = .seconds(60)) -> AppScrollModel {
         AppScrollModel(driver: mouse, store: store, settleDelay: .milliseconds(5), recheckDelay: recheck)
