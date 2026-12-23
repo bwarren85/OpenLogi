@@ -374,6 +374,6 @@ What the review changed:
 | The tests keep their settings in memory; 4,861 leftover preference files were deleted | `985c6fa3` |
 
 Left open when the owner asked to finalise, 23 Dec 2026:
-- The menu bar panel and its controls are on screen about 0.2 s after it's asked for, measured from screen captures. What arrives later is the camera's picture, which has to wait for the camera to start. Not changed.
+- The menu bar panel and its controls are on screen about 0.2 s after it's asked for, measured from screen captures. What arrives later is the camera's picture, which has to wait for the camera to start. Closed later the same day: the picture now shows how it last looked, slightly out of focus, until the live one arrives (`372f3127`, `ef6151d0`); closing no longer waits 0.4 s for the camera (`c49e7d66`); and the first panel after launch opens in place instead of sliding in from the icon's corner (`4a23933e`). Not measured: what receiving every frame costs at the camera's largest sizes.
 - The panels floating over the stage in a narrow window, and the dimming under them, weren't looked at: the owner doesn't use the window that narrow.
 - A Debug build keeps its own settings (`com.bwarren85.mxbar.debug`) and macOS can launch it in place of the installed app. Delete its app bundle from Xcode's build folder after using one.
