@@ -177,10 +177,7 @@ final class StatusItem: NSObject {
         panel.makeKeyAndOrderFront(nil)
         // Something closed it on the way in.
         guard isOpen else { return takeDown() }
-        if fades {
-            // The shadow was taken from the content at its smaller size.
-            fade(to: 1) { [weak self] in self?.panel.invalidateShadow() }
-        }
+        if fades { fade(to: 1) {} }
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
@@ -291,7 +288,9 @@ final class StatusItem: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        // The glass casts its own. The window's follows the window's square
+        // frame, and showed as a dark outline with sharp corners.
+        panel.hasShadow = false
         panel.hidesOnDeactivate = false
         // Hiding MXBar's windows (⌘H) mustn't stop the icon from working.
         panel.canHide = false
