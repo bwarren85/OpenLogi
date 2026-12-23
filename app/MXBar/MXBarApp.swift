@@ -82,6 +82,7 @@ struct MXBarApp: App {
 
         Settings {
             SettingsView()
+                .environment(model.preview)
                 .environment(floating)
                 .environment(loginItems)
                 .environment(keyLight)
