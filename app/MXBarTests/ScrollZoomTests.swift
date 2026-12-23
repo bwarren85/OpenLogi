@@ -38,6 +38,20 @@ struct ScrollZoomTests {
         #expect(scroll.zoom == nil)
     }
 
+    @Test func aCameraThatLeftGetsNoZoom() async throws {
+        let scroll = ScrollZoom(rest: .milliseconds(20))
+        var saved: [Int32] = []
+        scroll.zoomed(to: 220) { saved.append($0) }
+        scroll.hovering = true
+        scroll.stop(saving: false)
+        #expect(scroll.zoom == nil)
+        #expect(!scroll.hovering)
+        // Nor later, when the wheel would have rested or the camera is back.
+        try await Task.sleep(for: .milliseconds(100))
+        scroll.stop()
+        #expect(saved.isEmpty)
+    }
+
     @Test func stoppingForgetsThePointer() {
         let scroll = ScrollZoom()
         scroll.hovering = true

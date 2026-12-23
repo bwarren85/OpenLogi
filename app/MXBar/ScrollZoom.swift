@@ -27,11 +27,13 @@ final class ScrollZoom {
     }
 
     /// Stop zooming. A zoom still waiting for the wheel to rest is saved now,
-    /// and where the pointer was is forgotten, as it may move while stopped.
-    func stop() {
+    /// or dropped without `saving`, when there's no camera to save it to.
+    /// Where the pointer was is forgotten, as it may move while stopped.
+    func stop(saving: Bool = true) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         hovering = false
+        if !saving { save = nil }
         finish()
     }
 

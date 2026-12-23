@@ -17,8 +17,8 @@ struct CameraPanelView: View {
             // Until the first scan finishes, it may well be connected.
             CameraStage(isConnected: camera != nil, isMissing: camera == nil && model.brio != nil)
         } bottomBar: {
-            if let panel = camera?.panel {
-                CameraBottomBar(panel: panel)
+            if let camera {
+                CameraBottomBar(panel: camera.panel)
             }
         } panels: {
             controls
@@ -33,15 +33,8 @@ struct CameraPanelView: View {
     /// Framing first, for the minute before a call, then the light on the
     /// picture, and its exposure, colour and focus.
     @ViewBuilder private var controls: some View {
-        if let panel = camera?.panel {
-            FramingCard(panel: panel)
-        } else if camera != nil {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Reading the camera…")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassPanel()
+        if let camera {
+            FramingCard(panel: camera.panel)
         }
         // Outside, so it doesn't wait for the camera.
         LightingCard()
@@ -68,7 +61,7 @@ private struct CameraStage: View {
         GeometryReader { area in
             let size = StageLayout.fitted(aspect: aspectRatio, in: area.size)
             LivePreview()
-                .modifier(FramingGestures())
+                .modifier(FramingGestures(isConnected: isConnected))
                 .disabled(!isConnected)
                 .allowsHitTesting(isConnected)
                 .accessibilityHidden(!isConnected)
@@ -106,6 +99,7 @@ private struct FramingGestures: ViewModifier {
     @Environment(CameraModel.self) private var camera: CameraModel?
     @Environment(CameraPreview.self) private var preview
     @Environment(\.showsLivePreview) private var isShowing
+    let isConnected: Bool
 
     @State private var width: CGFloat = 0
     @State private var dragStart: (pan: Int32, tilt: Int32)?
@@ -127,9 +121,13 @@ private struct FramingGestures: ViewModifier {
             .onContinuousHover { phase in
                 if case .active = phase { scroll.hovering = true } else { scroll.hovering = false }
             }
-            .onAppear { watchScrolling(isShowing) }
-            .onChange(of: isShowing) { _, isShowing in watchScrolling(isShowing) }
-            .onDisappear { watchScrolling(false) }
+            .onAppear(perform: watchScrolling)
+            .onChange(of: isShowing, watchScrolling)
+            .onChange(of: isConnected) {
+                watchScrolling()
+                if !isConnected { forgetGestures() }
+            }
+            .onDisappear { scroll.stop(saving: isConnected) }
             .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
             .overlay(alignment: .bottom) {
                 if showsZoomHint {
@@ -146,10 +144,23 @@ private struct FramingGestures: ViewModifier {
             .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.")
     }
 
-    /// The wheel zooms only while the picture is showing. A page out of sight
-    /// would otherwise go on taking its events.
-    private func watchScrolling(_ watches: Bool) {
-        if watches { scroll.start { zoom(byScrolling: $0) } } else { scroll.stop() }
+    /// The wheel zooms only while there's a camera and its picture is showing.
+    /// The page would otherwise go on taking its events.
+    private func watchScrolling() {
+        if isShowing, isConnected {
+            scroll.start { zoom(byScrolling: $0) }
+        } else {
+            scroll.stop(saving: isConnected)
+        }
+    }
+
+    /// The camera left, perhaps in the middle of a gesture that now never
+    /// ends. The next one starts afresh, with nothing left to save.
+    private func forgetGestures() {
+        dragStart = nil
+        pinchStart = nil
+        sent = [:]
+        showsZoomHint = false
     }
 
     private func info(_ control: Control) -> ControlInfo? {
@@ -275,34 +286,45 @@ extension Fov {
 
 // MARK: Control groups
 
+/// How the picture is framed, once the camera's settings are read, and the
+/// size it streams at, which doesn't wait for them.
 private struct FramingCard: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
-    let panel: CameraPanel
+    let panel: CameraPanel?
 
     var body: some View {
-        SettingsCard(title: "Framing", note: note) {
-            SettingRow(title: "Field of view") {
-                FovPicker(camera: camera, panel: panel)
-                    .fixedSize()
+        SettingsCard(title: "Framing", note: panel.map(note)) {
+            if let panel {
+                SettingRow(title: "Field of view") {
+                    FovPicker(camera: camera, panel: panel)
+                        .fixedSize()
+                }
+                ControlRow(panel: panel, control: .zoom)
+                // The Brio's pan and tilt are digital: they only move the
+                // picture once zoomed in.
+                ControlRow(panel: panel, control: .pan)
+                    .disabled(!panel.isZoomed)
+                ControlRow(panel: panel, control: .tilt)
+                    .disabled(!panel.isZoomed)
+                Button("Reset Framing", action: camera.resetFraming)
+                    .controlSize(.small)
+            } else if camera.isWorking {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading the camera…")
+                }
+            } else {
+                Text("The camera's settings couldn't be read.")
             }
-            ControlRow(panel: panel, control: .zoom)
-            // The Brio's pan and tilt are digital: they only move the picture
-            // once zoomed in.
-            ControlRow(panel: panel, control: .pan)
-                .disabled(!panel.isZoomed)
-            ControlRow(panel: panel, control: .tilt)
-                .disabled(!panel.isZoomed)
-            Button("Reset Framing", action: camera.resetFraming)
-                .controlSize(.small)
-            StreamRows(slowLink: panel.slowLink)
+            StreamRows(slowLink: panel?.slowLink)
         }
     }
 
     /// How to frame by hand on the preview, plus a warning while a narrow
     /// field of view is chosen at 4K: the camera crops its sensor for 78° and
     /// 65° and can't keep that smooth (docs/brio-xu.md).
-    private var note: String {
+    private func note(for panel: CameraPanel) -> String {
         let hint = "Drag the preview to move the picture once zoomed in. Scroll or pinch on it to zoom, and double-click it to reset."
         guard let fov = panel.fov, fov != .wide,
               let mode = preview.activeMode, mode.width >= 3840 else { return hint }
