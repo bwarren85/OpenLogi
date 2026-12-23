@@ -40,7 +40,7 @@ struct LivePreview: View {
                     .resizable()
                     .aspectRatio(contentMode: gravity == .resizeAspectFill ? .fill : .fit)
                     .scaleEffect(x: preview.mirrored ? -1 : 1)
-                    .overlay(.black.opacity(0.45))
+                    .overlay(.black.opacity(0.2))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
             }
