@@ -39,9 +39,11 @@ final class CameraPreview {
     /// The preview left the other app's format alone. It only changes it when
     /// a resolution is picked, never on its own.
     private(set) var keptOtherAppsFormat = false
-    /// How the picture looked when the preview last stopped, to stand in
-    /// while the camera starts again. Kept in memory only.
-    private(set) var lastPicture: CGImage?
+    /// The picture that stands in while the camera starts: see
+    /// `LoadingPicture`. `nil` until the owner takes one.
+    private(set) var loadingPicture: CGImage?
+    /// A loading picture is being taken.
+    private(set) var isTakingLoadingPicture = false
 
     var mirrored: Bool {
         didSet { UserDefaults.standard.set(mirrored, forKey: Keys.mirrored) }
@@ -54,10 +56,12 @@ final class CameraPreview {
     /// layers, which AVFoundation allows from the main thread.
     @ObservationIgnored nonisolated(unsafe) let session = AVCaptureSession()
     @ObservationIgnored private let sessionQueue = DispatchQueue(label: "mxbar.preview")
-    /// Hands each frame, untouched, to `lastFrame`. Only touched on
+    /// Hands a frame, untouched, to `tap`. Its connection is off except
+    /// while a loading picture is being taken, so the camera's frames
+    /// aren't taken the whole time it runs. Only touched on
     /// `sessionQueue` once made.
     @ObservationIgnored nonisolated(unsafe) private let frames = AVCaptureVideoDataOutput()
-    @ObservationIgnored private let lastFrame = LastFrame()
+    @ObservationIgnored private let tap = FrameTap()
     /// The device whose configuration lock the running session holds. Only
     /// touched on `sessionQueue`.
     @ObservationIgnored nonisolated(unsafe) private var lockedDevice: AVCaptureDevice?
@@ -83,7 +87,8 @@ final class CameraPreview {
         // As the camera sends them: nothing is converted for this output.
         frames.videoSettings = [:]
         frames.alwaysDiscardsLateVideoFrames = true
-        frames.setSampleBufferDelegate(lastFrame, queue: DispatchQueue(label: "mxbar.preview.frames"))
+        frames.setSampleBufferDelegate(tap, queue: DispatchQueue(label: "mxbar.preview.frames"))
+        loadingPicture = LoadingPicture.saved()
         // Camera access is allowed in System Settings, outside MXBar; look
         // again when the user comes back.
         NotificationCenter.default.addObserver(
@@ -109,8 +114,6 @@ final class CameraPreview {
     func setCamera(_ uniqueID: String?) {
         guard uniqueID != self.uniqueID else { return }
         self.uniqueID = uniqueID
-        // Another camera's picture, or none, isn't this one's.
-        lastPicture = nil
         restartIfShowing()
     }
 
@@ -126,6 +129,51 @@ final class CameraPreview {
         preferred = mode
         picked = true
         restartIfShowing()
+    }
+
+    /// Takes a new loading picture from the camera, starting it for the
+    /// moment if nothing is showing it.
+    func takeLoadingPicture() {
+        guard !isTakingLoadingPicture else { return }
+        isTakingLoadingPicture = true
+        attach()
+        Task {
+            // The camera's start, then a moment for its exposure to settle.
+            for _ in 0..<50 where status == .starting || status == .idle {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            if status == .running {
+                try? await Task.sleep(for: .seconds(1.5))
+                if let picture = await frameNow() { loadingPicture = picture }
+            }
+            isTakingLoadingPicture = false
+            detach()
+        }
+    }
+
+    func removeLoadingPicture() {
+        LoadingPicture.remove()
+        loadingPicture = nil
+    }
+
+    /// One frame from the running camera, blurred and saved.
+    private func frameNow() async -> CGImage? {
+        nonisolated(unsafe) let session = session
+        nonisolated(unsafe) let frames = frames
+        let tap = tap
+        return await withCheckedContinuation { continuation in
+            sessionQueue.async {
+                guard session.isRunning, let connection = frames.connection(with: .video) else {
+                    return continuation.resume(returning: nil)
+                }
+                // Switching it on makes the camera's stream start over, so
+                // the first frame can be a second away.
+                connection.isEnabled = true
+                let frame = tap.nextFrame(within: 4)
+                connection.isEnabled = false
+                continuation.resume(returning: frame.flatMap(LoadingPicture.make))
+            }
+        }
     }
 
     func requestAccess() {
@@ -184,14 +232,8 @@ final class CameraPreview {
         // The session is only ever touched on `sessionQueue`, which is
         // where this closure runs.
         nonisolated(unsafe) let session = session
-        let lastFrame = lastFrame
         sessionQueue.async { [weak self] in
             session.stopRunning()
-            if let picture = lastFrame.image() {
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.lastPicture = picture }
-                }
-            }
             session.beginConfiguration()
             session.inputs.forEach(session.removeInput)
             session.commitConfiguration()
@@ -250,6 +292,7 @@ final class CameraPreview {
         }
         session.addInput(input)
         if !session.outputs.contains(frames), session.canAddOutput(frames) { session.addOutput(frames) }
+        frames.connection(with: .video)?.isEnabled = false
         let locked = (try? device.lockForConfiguration()) != nil
         if locked, setsFormat,
            let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {

@@ -31,17 +31,15 @@ struct LivePreview: View {
         let isRunning = preview.status == .running
         ZStack {
             let isWaiting = preview.status == .starting || preview.status == .idle
-            PreviewPlaceholder(showsSymbol: isWaiting && preview.lastPicture == nil)
-            if isWaiting || isRunning, let picture = preview.lastPicture {
-                // How it last looked, a little out of focus so it reads as
-                // loading and isn't taken for live. It
-                // stays under the live picture, whose layer is clear until
-                // its first frame, a moment after the camera says it's running.
+            PreviewPlaceholder(showsSymbol: isWaiting && preview.loadingPicture == nil)
+            if isWaiting || isRunning, let picture = preview.loadingPicture {
+                // The owner's loading picture, already blurred. It stays
+                // under the live picture, whose layer is clear until its
+                // first frame, a moment after the camera says it's running.
                 Image(decorative: picture, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: gravity == .resizeAspectFill ? .fill : .fit)
                     .scaleEffect(x: preview.mirrored ? -1 : 1)
-                    .blur(radius: 1.5, opaque: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
             }
