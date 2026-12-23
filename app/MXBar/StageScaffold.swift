@@ -8,6 +8,7 @@ import SwiftUI
 /// live picture on it keeps running through a resize and as the panels come
 /// and go.
 struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>: View {
+    private let hasPanels: Bool
     private let deviceNotices: [WindowNotice]
     private let dismiss: (WindowNotice) -> Void
     private let backdrop: Backdrop
@@ -24,12 +25,15 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
     /// Between the panels and the window's edge.
     private static var panelInset: CGFloat { 16 }
 
-    init(deviceNotices: [WindowNotice],
+    /// Without `hasPanels` there is no column, whatever the toggle says.
+    init(hasPanels: Bool = true,
+         deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
          @ViewBuilder backdrop: () -> Backdrop,
          @ViewBuilder stage: () -> Stage,
          @ViewBuilder bottomBar: () -> BottomBar,
          @ViewBuilder panels: () -> Panels) {
+        self.hasPanels = hasPanels
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
         self.backdrop = backdrop()
@@ -58,9 +62,6 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
         }
     }
 
-    /// A page with nothing to set has no column, whatever the toggle says.
-    private var hasPanels: Bool { Panels.self != EmptyView.self }
-
     /// The banner, the stage and the bottom bar, one above another. The banner
     /// and the bar are the glass in the container.
     private var stageArea: some View {
@@ -83,17 +84,25 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
 }
 
 /// Shows or hides the settings panels, in every device's page. In the toolbar
-/// and the View menu.
+/// and the View menu. Does nothing on a page with no panels, where it
+/// would change the saved choice with nothing to show for it.
+///
+/// It checks when it's chosen instead of disabling itself: macOS only updates
+/// the View menu as it opens, so a command disabled while the mouse was away
+/// would leave the shortcut dead once it's back. The toolbar disables its own.
 struct PanelsToggle: View {
     /// Where the choice is saved.
     static let key = "panelsHidden"
 
+    let model: AgentModel
     @AppStorage(PanelsToggle.key) private var panelsHidden = false
 
     var body: some View {
         let title = panelsHidden ? "Show Settings Panels" : "Hide Settings Panels"
-        Button(title, systemImage: "sidebar.trailing") { panelsHidden.toggle() }
-            .help(title)
+        Button(title, systemImage: "sidebar.trailing") {
+            if model.page(of: model.selection).hasPanels { panelsHidden.toggle() }
+        }
+        .help(title)
     }
 }
 

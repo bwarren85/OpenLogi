@@ -12,4 +12,12 @@ struct DevicePageKindTests {
         #expect(DevicePageKind(.brio, isFound: true) == .camera)
         #expect(DevicePageKind(.brio, isFound: false) == .cameraAway)
     }
+
+    /// Hiding the panels means nothing on a page without any.
+    @Test func onlyAMissingMouseHasNoPanels() {
+        #expect(!DevicePageKind.mouseAway.hasPanels)
+        for page in [DevicePageKind.mouse, .camera, .cameraAway] {
+            #expect(page.hasPanels)
+        }
+    }
 }

@@ -10,33 +10,34 @@ struct MousePanelView: View {
     let id: DeviceID
 
     var body: some View {
-        let isAway = model.page(of: id) == .mouseAway
-        Group {
+        let page = model.page(of: id)
+        let isAway = page == .mouseAway
+        // One scaffold for both, so the page stays put as the mouse comes and
+        // goes, which it does on every KVM switch.
+        StageScaffold(hasPanels: page.hasPanels, deviceNotices: notices(isAway: isAway), dismiss: dismiss) {
+        } stage: {
             if isAway {
-                // Nothing can be read or set, so a failed read isn't news.
-                StageScaffold(deviceNotices: WindowNotice.list(model: model, loginItems: loginItems),
-                              dismiss: { _ in }) {
-                } stage: {
-                    ContentUnavailableView(model.status(of: id), systemImage: id.systemImage)
-                } bottomBar: {
-                } panels: {
-                }
+                AwayMouse(id: id)
             } else {
-                StageScaffold(deviceNotices: notices, dismiss: dismiss) {
-                } stage: {
-                    stage
-                } bottomBar: {
-                } panels: {
-                    settings
-                }
+                stage
+            }
+        } bottomBar: {
+            if !isAway {
+                AppProfileBar(appScroll: id == .master ? model.appScroll : nil)
+            }
+        } panels: {
+            if !isAway {
+                settings
             }
         }
         .onChange(of: isAway, initial: true) { if !isAway { buttons.refresh() } }
     }
 
-    private var notices: [WindowNotice] {
+    /// While the mouse is away nothing can be read or set, so a failed read
+    /// isn't news.
+    private func notices(isAway: Bool) -> [WindowNotice] {
         WindowNotice.list(model: model, loginItems: loginItems,
-                          refusedChanges: [pointer.problem, buttons.problem].compactMap(\.self),
+                          refusedChanges: isAway ? [] : [pointer.problem, buttons.problem].compactMap(\.self),
                           mouseIsAsleep: model.mouse(id)?.online == false)
     }
 
@@ -48,18 +49,14 @@ struct MousePanelView: View {
         }
     }
 
-    /// The buttons on the mouse, and whose they are.
-    private var stage: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            AppProfileBar(appScroll: id == .master ? model.appScroll : nil)
-            if let panel = buttons.panel {
-                ButtonMap(panel: panel)
-            } else if buttons.isWorking {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
-            } else {
-                Button("Try Again") { buttons.refresh() }
-                    .frame(maxWidth: .infinity, minHeight: 200)
-            }
+    /// The buttons on the mouse.
+    @ViewBuilder private var stage: some View {
+        if let panel = buttons.panel {
+            ButtonMap(panel: panel)
+        } else if buttons.isWorking {
+            ProgressView()
+        } else {
+            Button("Try Again") { buttons.refresh() }
         }
     }
 
@@ -78,6 +75,34 @@ struct MousePanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
+        }
+    }
+}
+
+/// A mouse MXBar can't find: its render, dimmed, and what to do about it.
+private struct AwayMouse: View {
+    @Environment(AgentModel.self) private var model
+    let id: DeviceID
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Group {
+                if let image = model.images?[id] {
+                    DeviceRender(image: image)
+                        .frame(maxHeight: 360)
+                } else {
+                    Image(systemName: id.systemImage)
+                        .resizable()
+                        .scaledToFit()
+                        .fontWeight(.ultraLight)
+                        .frame(maxHeight: 160)
+                        .accessibilityHidden(true)
+                }
+            }
+            .opacity(0.4)
+            Text(model.status(of: id))
+                .font(.title3)
+                .foregroundStyle(.secondary)
         }
     }
 }

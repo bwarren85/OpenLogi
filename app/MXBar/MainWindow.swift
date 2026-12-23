@@ -52,7 +52,8 @@ struct MainWindow: View {
                 .environment(buttons)
         } else {
             // The bridge couldn't start, which the banner explains.
-            StageScaffold(deviceNotices: WindowNotice.list(model: model, loginItems: loginItems), dismiss: { _ in },
+            StageScaffold(hasPanels: false,
+                          deviceNotices: WindowNotice.list(model: model, loginItems: loginItems), dismiss: { _ in },
                           backdrop: {}, stage: {}, bottomBar: {}, panels: {})
         }
     }
@@ -77,7 +78,8 @@ struct MainWindow: View {
         }
         ToolbarSpacer(.fixed)
         ToolbarItem {
-            PanelsToggle()
+            PanelsToggle(model: model)
+                .disabled(!model.page(of: id).hasPanels)
         }
     }
 }
