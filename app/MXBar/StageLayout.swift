@@ -26,4 +26,10 @@ struct StageLayout: Equatable {
         let width = min(size.width, size.height * aspect)
         return CGSize(width: width, height: width / aspect)
     }
+
+    /// The part of a picture of `size` that panels over its trailing
+    /// `covered` points leave in the clear. A point on their edge is theirs.
+    static func clearPart(of size: CGSize, covered: CGFloat) -> CGRect {
+        CGRect(x: 0, y: 0, width: max(0, size.width - max(0, covered)), height: size.height)
+    }
 }

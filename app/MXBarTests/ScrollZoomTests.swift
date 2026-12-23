@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @MainActor
@@ -42,10 +43,11 @@ struct ScrollZoomTests {
         let scroll = ScrollZoom(rest: .milliseconds(20))
         var saved: [Int32] = []
         scroll.zoomed(to: 220) { saved.append($0) }
-        scroll.hovering = true
+        scroll.clearPart = CGRect(x: 0, y: 0, width: 400, height: 300)
+        scroll.pointer = CGPoint(x: 100, y: 100)
         scroll.stop(saving: false)
         #expect(scroll.zoom == nil)
-        #expect(!scroll.hovering)
+        #expect(!scroll.isOverPicture)
         // Nor later, when the wheel would have rested or the camera is back.
         try await Task.sleep(for: .milliseconds(100))
         scroll.stop()
@@ -54,9 +56,25 @@ struct ScrollZoomTests {
 
     @Test func stoppingForgetsThePointer() {
         let scroll = ScrollZoom()
-        scroll.hovering = true
+        scroll.clearPart = CGRect(x: 0, y: 0, width: 400, height: 300)
+        scroll.pointer = CGPoint(x: 100, y: 100)
         scroll.stop()
-        #expect(!scroll.hovering)
+        #expect(!scroll.isOverPicture)
+    }
+
+    @Test func panelsShownUnderAStillPointerTakeTheWheel() {
+        let scroll = ScrollZoom()
+        let picture = CGSize(width: 700, height: 400)
+        #expect(!scroll.isOverPicture)
+        scroll.pointer = CGPoint(x: 500, y: 200)
+        scroll.clearPart = StageLayout.clearPart(of: picture, covered: 0)
+        #expect(scroll.isOverPicture)
+        scroll.clearPart = StageLayout.clearPart(of: picture, covered: 376)
+        #expect(!scroll.isOverPicture)
+        scroll.clearPart = StageLayout.clearPart(of: picture, covered: 0)
+        #expect(scroll.isOverPicture)
+        scroll.pointer = nil
+        #expect(!scroll.isOverPicture)
     }
 
     @Test func stoppingWithNothingWaitingSavesNothing() {

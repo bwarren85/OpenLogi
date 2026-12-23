@@ -103,9 +103,10 @@ private struct FramingGestures: ViewModifier {
     @Environment(CameraPreview.self) private var preview
     @Environment(\.showsLivePreview) private var isShowing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.widthUnderPanels) private var covered
     let isConnected: Bool
 
-    @State private var width: CGFloat = 0
+    @State private var size = CGSize.zero
     @State private var dragStart: (pan: Int32, tilt: Int32)?
     @State private var pinchStart: Int32?
     @State private var showsZoomHint = false
@@ -115,15 +116,17 @@ private struct FramingGestures: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentShape(.rect)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // Not under the panels, which keep their own drags and clicks.
+            .contentShape(ClearPart(covered: covered))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .onChange(of: StageLayout.clearPart(of: size, covered: covered), initial: true) { scroll.clearPart = $1 }
             .gesture(drag)
             .simultaneousGesture(pinch)
             .onTapGesture(count: 2, perform: reset)
             // Each move says where the pointer is, not only the first: after
             // `scroll` stops, the next move over the picture is enough.
             .onContinuousHover { phase in
-                if case .active = phase { scroll.hovering = true } else { scroll.hovering = false }
+                if case .active(let location) = phase { scroll.pointer = location } else { scroll.pointer = nil }
             }
             .onAppear(perform: watchScrolling)
             .onChange(of: isShowing, watchScrolling)
@@ -183,7 +186,7 @@ private struct FramingGestures: ViewModifier {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
                 guard let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
-                      width > 0 else { return }
+                      size.width > 0 else { return }
                 guard zoom.current > zoom.min else {
                     showsZoomHint = true
                     return
@@ -194,7 +197,7 @@ private struct FramingGestures: ViewModifier {
                 // width, over the preview's width. Dragging moves the picture
                 // with the pointer, so the camera turns the other way.
                 let span = (panel?.fov ?? .wide).panDegreesAcross * 100 / Double(zoom.current)
-                let perPoint = span / Double(width) * 3600
+                let perPoint = span / Double(size.width) * 3600
                 let across = preview.mirrored ? value.translation.width : -value.translation.width
                 send(.pan, clampToStep(Double(start.pan) + across * perPoint, pan))
                 send(.tilt, clampToStep(Double(start.tilt) + value.translation.height * perPoint, tilt))
@@ -261,6 +264,15 @@ private struct FramingGestures: ViewModifier {
     /// (docs/brio-xu.md), so anything finer is a write that changes nothing.
     private func clampToStep(_ value: Double, _ info: ControlInfo) -> Int32 {
         clamp((value / 3600).rounded() * 3600, info)
+    }
+}
+
+/// The part of the picture that takes gestures.
+private struct ClearPart: Shape {
+    let covered: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(StageLayout.clearPart(of: rect.size, covered: covered))
     }
 }
 
