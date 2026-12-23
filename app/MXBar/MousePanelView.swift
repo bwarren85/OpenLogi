@@ -177,29 +177,38 @@ private struct DpiPresetsRow: View {
     private static let limit = 5
 
     var body: some View {
-        SettingRow(title: "Presets") {
-            HStack(spacing: 6) {
-                ForEach(dpi.presets, id: \.self) { preset in
-                    Chip(title: String(preset), isSelected: preset == dpi.current) {
-                        pointer.setDpi(preset)
-                    }
-                    .monospacedDigit()
-                    .contextMenu {
-                        Button("Remove \(String(preset)) DPI") {
-                            pointer.setDpiPresets(dpi.presets.filter { $0 != preset })
-                        }
-                    }
-                    .help("Set \(String(preset)) DPI. Right-click to remove.")
+        // Beside the name, or under it when there are too many for that.
+        ViewThatFits(in: .horizontal) {
+            SettingRow(title: "Presets") { chips }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Presets")
+                chips
+            }
+        }
+    }
+
+    private var chips: some View {
+        HStack(spacing: 6) {
+            ForEach(dpi.presets, id: \.self) { preset in
+                Chip(title: String(preset), isSelected: preset == dpi.current) {
+                    pointer.setDpi(preset)
                 }
-                if !dpi.presets.contains(dpi.current), dpi.presets.count < Self.limit {
-                    Button {
-                        pointer.setDpiPresets(dpi.presets + [dpi.current])
-                    } label: {
-                        Label("Add \(String(dpi.current))", systemImage: "plus")
+                .monospacedDigit()
+                .contextMenu {
+                    Button("Remove \(String(preset)) DPI") {
+                        pointer.setDpiPresets(dpi.presets.filter { $0 != preset })
                     }
-                    .buttonStyle(.borderless)
-                    .help("Save the current DPI as a preset")
                 }
+                .help("Set \(String(preset)) DPI. Right-click to remove.")
+            }
+            if !dpi.presets.contains(dpi.current), dpi.presets.count < Self.limit {
+                Button {
+                    pointer.setDpiPresets(dpi.presets + [dpi.current])
+                } label: {
+                    Label("Add \(String(dpi.current))", systemImage: "plus")
+                }
+                .buttonStyle(.borderless)
+                .help("Save the current DPI as a preset")
             }
         }
     }

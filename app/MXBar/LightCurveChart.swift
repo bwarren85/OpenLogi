@@ -339,14 +339,14 @@ struct LightCurveChart: View {
 }
 
 private extension View {
-    /// A value over the chart. Opaque, since it can cover the curve, and a
-    /// fill, since it's on a glass panel.
+    /// A value over the chart. It can cover the curve, so it's opaque: a plain
+    /// colour, as the `.background` style lets the curve through on glass. The
+    /// grey sets it apart from the glass.
     func chartTag() -> some View {
         self
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
-            .background(.fill.secondary, in: .capsule)
-            .background(.background, in: .capsule)
+            .background(Color(nsColor: .windowBackgroundColor).mix(with: .gray, by: 0.4), in: .capsule)
     }
 }
 
