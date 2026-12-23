@@ -61,10 +61,6 @@ components:
     textColor: "#FFFFFF"
     rounded: "{rounded.capsule}"
     padding: "4px 10px"
-  menu-row-hover:
-    backgroundColor: "{colors.card-fill}"
-    rounded: "{rounded.row}"
-    padding: "5px 6px"
   capsule-slider:
     backgroundColor: "rgba(255, 255, 255, 0.95)"
     rounded: "{rounded.capsule}"
@@ -104,7 +100,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 - **Warning Yellow** (`.yellow`): the triangle on problems (agent not running, a failed write, the panel's warning line).
 
 ### Neutral
-- **Card Fill** (`.fill.quaternary`): the menu bar panel's Key Light card and warning line (which lightens to the quiet fill on hover), and the light point's editor.
+- **Card Fill** (`.fill.quaternary`): the menu bar panel's Key Light card and warning line (which lightens to the quiet fill on hover), the light point's editor, and the button map's fallback grid.
 - **Quiet Fill** (`.fill.tertiary`): unselected chips, the battery track.
 - **Label** (`.primary`) and **Secondary Label** (`.secondary`): names and values; status lines, captions, percentages. On a glass settings panel all text is primary.
 
@@ -113,7 +109,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 - **Brightness White** (white 95%): the brightness slider's fill, with a hairline edge in light appearance.
 
 ### Named Rules
-**The State-Only Rule.** Colour other than the accent appears only to report state: battery level, connected, live, problem. Nothing is coloured to decorate. The exception is the temperature gradient, which shows the very thing being set: what colour the light is. It's used nowhere else.
+**The State-Only Rule.** Colour other than the accent appears only to report state: battery level, live, problem. Nothing is coloured to decorate. The exception is the temperature gradient, which shows the very thing being set: what colour the light is. It's used nowhere else.
 
 **The Accent-for-Choice Rule.** The accent marks what is selected or adjustable (chip, segment, switch, slider, the chart's selected point, a floating preview button that's on). It never marks a status.
 
@@ -126,6 +122,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 ### Hierarchy
 - **Card title** (`.headline`, 13 pt semibold): settings panel titles, notice titles, "Key Light" in the menu bar panel.
 - **Body** (`.body`, 13 pt): row names, values (monospaced digits), the panel's warning line.
+- **Away line** (`.title3`, secondary): under the render of a mouse MXBar can't find, what to do about it.
 - **Note** (`.callout`, 12 pt): panel notes, the resolution note in Framing, the wheel mode's description, the chart's value tags, the legend over the apps capsule; in the menu bar panel, the capsules over the picture, the battery line, the Keep line and the light's problem line.
 - **Caption** (`.caption`, 10 pt): a callout's control name, the chart's axes.
 
@@ -163,7 +160,7 @@ A mouse's stage has no light or colour of its own behind the mouse.
 The menu bar panel is regular glass with 16 pt corners, as the system's own are. The other floating layers are `.regularMaterial` capsules (the camera status and Pop Out button over the menu bar panel's picture, the "zoom in first" hint over the camera's picture) and the floating preview's round glass buttons. The light curve's value tags are opaque grey capsules, since they can cover the curve. The menu bar panel and the floating preview are windows, so macOS gives them its window shadow. MXBar draws two shadows of its own, for legibility: 1 pt under the charging bolt inside the battery bar, and 1.5 pt under the temperature slider's thumb, which sits on a pale gradient.
 
 ### Named Rules
-**The No-Lift Rule.** Nothing inside a panel or card casts a shadow or carries a border; depth comes from the glass under the content, and from materials on transient overlays.
+**The No-Lift Rule.** Panels, cards and their rows cast no shadow and carry no border; depth comes from the glass under the content, and from materials on transient overlays.
 
 ## Shapes
 
@@ -189,7 +186,7 @@ Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill
 ### Panels and Cards
 - **Settings Panel:** content-sized regular glass, 16 pt corners, 14 pt padding. Headline title with no symbol (the device is the only image), hairline-split rows, optional callout note. All text is primary: secondary is too faint on glass, so size and weight carry the hierarchy.
 - **Disclosure Panel:** a settings panel that opens from its title, for what's set once if ever. A chevron leads the title and turns a quarter as the rows fade in over 0.2 s (at once under Reduce Motion). Closed until it's opened, then remembered. Only the mouse page's Advanced panel is one.
-- **Card:** content-sized, card fill, 12 pt corners, 12 pt padding. In the menu bar panel.
+- **Card:** content-sized, card fill, 12 pt corners, 12 pt padding. In the menu bar panel, and the button map's fallback grid when there's no render (4 pt padding).
 
 ### Chips
 Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill and white text when selected, with the selected trait for accessibility. Unselected chips darken to `.fill.secondary` on hover; selection changes ease over 0.15 s. "Custom" shows as a selected, inert chip when no profile matches. Camera profile chips are in the bottom bar, DPI presets in the Pointer panel.
@@ -207,10 +204,10 @@ The one control MXBar draws itself, for the key light only: in the panel's Key L
 It behaves as the system's slider does. It can be dragged from anywhere on it: the thumb stays under the pointer when picked up by it, and comes to the pointer otherwise. A click that changes nothing doesn't take over from Auto. Tab reaches it with keyboard navigation on, with the system's focus ring; the arrow keys move it a step and VoiceOver about a twentieth of its range. A drag sends as it moves and saves on release; each step from the keyboard or VoiceOver is sent and saved. While the light is off the white goes grey, the gradient fades, and it stays usable.
 
 ### Typed Value
-A value that can be clicked and typed over, used for the tracking speed. At rest it's an ordinary value; on hover it turns to primary text on a quiet fill with 5 pt corners. Clicked, it becomes an 84 pt rounded text field holding the value, unit and all. Return sets it, moved to the nearest value the mouse has; anything that isn't a whole number beeps and stays open. Escape or going anywhere else leaves the value as it was.
+A value that can be clicked and typed over, used for the tracking speed. At rest it's an ordinary value in primary text; on hover it gains a quiet fill with 5 pt corners. Clicked, it becomes an 84 pt rounded text field holding the value, unit and all. Return sets it, moved to the nearest value the mouse has; anything that isn't a whole number beeps and stays open. Escape or going anywhere else leaves the value as it was.
 
 ### Navigation
-The window always shows one device. There's no home page and nothing to go back to. A fresh launch opens on the first device shown, the MX Master 4, so the camera and the key light never start without the Brio's tab being chosen. While MXBar keeps running, reopening the window returns to the device it was left on; the choice isn't remembered across launches. ⌘1 and ⌘2 choose a device (⌘3 when the MX Anywhere 3S is shown again).
+The window always shows one device. There's no home page and nothing to go back to. A fresh launch opens on the first device shown, the MX Master 4, so opening the window at launch never starts the camera, or the key light with it. While MXBar keeps running, reopening the window returns to the device it was left on; the choice isn't remembered across launches. ⌘1 and ⌘2 choose a device (⌘3 when the MX Anywhere 3S is shown again).
 
 A click on the menu bar icon opens the panel; a right click or Control-click opens a menu with Open MXBar, Settings… (⌘,) and, below a separator, Quit MXBar. The panel's More button opens the same menu. Open MXBar and the panel's warning line show the window on whichever device it was left on.
 
