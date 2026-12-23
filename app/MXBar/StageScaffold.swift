@@ -50,10 +50,11 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: panelsHidden)
                 .background { backdrop.ignoresSafeArea() }
                 // Under the backdrop, so an opaque one hides it.
                 .stillLightBehindPanels()
+                // Outside the light, so it fades as the column slides.
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: panelsHidden)
         }
     }
 
