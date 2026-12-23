@@ -6,6 +6,9 @@ enum PanelPlacement {
     static let gap: CGFloat = 2
     /// Kept clear at the sides of the screen.
     static let margin: CGFloat = 8
+    /// Clear window kept around the panel's glass for the shadow it casts.
+    /// Cut off at the window's edge, the shadow showed only in the corners.
+    static let shadowRoom: CGFloat = 32
 
     /// A panel of `size` hanging under `icon`, their left edges in line, moved
     /// sideways only as far as it must to stay within `visible`, the part of
