@@ -39,7 +39,7 @@ final class AgentModel {
     /// bridge couldn't start. (The agent keeps one scroll speed for all mice,
     /// so only one mouse can have them.)
     let appScroll: AppScrollModel?
-    /// Each device's render, for its icon; `nil` only if the bridge couldn't start.
+    /// Each device's Logitech render; `nil` only if the bridge couldn't start.
     let images: DeviceImages?
 
     private static let noMice = Mice(master: nil, anywhere: nil)

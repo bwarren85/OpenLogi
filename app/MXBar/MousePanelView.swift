@@ -60,7 +60,7 @@ struct MousePanelView: View {
         }
     }
 
-    /// The settings cards, led by the app's own while one has a profile open.
+    /// The settings panels, led by the app's own while one has a profile open.
     @ViewBuilder private var settings: some View {
         if id == .master, let app = buttons.app, let appScroll = model.appScroll {
             AppScrollCard(app: app, model: appScroll)

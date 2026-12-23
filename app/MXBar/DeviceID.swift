@@ -1,4 +1,4 @@
-/// The three devices MXBar supports, in sidebar order.
+/// The three devices MXBar supports, in the order of their tabs.
 enum DeviceID: String, CaseIterable, Identifiable {
     case master, anywhere, brio
 
