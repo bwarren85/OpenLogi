@@ -1,12 +1,14 @@
 import CoreMediaIO
 import Foundation
 import Observation
+import os
 
 /// Whether the Brio is streaming right now, to MXBar or any other app, kept
 /// up to date by CoreMediaIO.
 @MainActor
 @Observable
 final class CameraLive {
+    private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "CameraLive")
     private(set) var isStreaming = false {
         didSet { if isStreaming != oldValue { onStreamingChanged?(isStreaming) } }
     }
@@ -31,7 +33,10 @@ final class CameraLive {
     /// so a miss is retried for a few seconds.
     private func attach(_ uniqueID: String, triesLeft: Int) {
         guard let device = CameraActivity.deviceID(forUID: uniqueID) else {
-            guard triesLeft > 0 else { return }
+            guard triesLeft > 0 else {
+                Self.log.error("Gave up looking for the camera, so the light won't follow it")
+                return
+            }
             retry = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self, self.uniqueID == uniqueID else { return }
@@ -44,7 +49,11 @@ final class CameraLive {
         }
         var address = CameraActivity.runningSomewhereAddress
         guard CMIOObjectAddPropertyListenerBlock(device, &address, .main, block) == kCMIOHardwareNoError
-        else { return }
+        else {
+            Self.log.error("Couldn't watch the camera, so the light won't follow it")
+            return
+        }
+        Self.log.notice("Watching the camera")
         self.device = device
         listener = block
         read()
