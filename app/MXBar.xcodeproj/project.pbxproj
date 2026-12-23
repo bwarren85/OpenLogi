@@ -114,9 +114,11 @@
 				PlaceSearch.swift,
 				ProblemState.swift,
 				SliderSteps.swift,
+				StageLayout.swift,
 				StatusMenuEntry.swift,
 				SunSchedule.swift,
 				WheelMode.swift,
+				WindowNotice.swift,
 			);
 			target = A10000000000000000000034 /* MXBarTests */;
 		};
