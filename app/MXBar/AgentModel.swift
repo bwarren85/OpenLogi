@@ -11,16 +11,15 @@ final class AgentModel {
     private(set) var permissions: AgentPermissions?
     /// `nil` until the first camera scan finishes, then `.some(nil)` when absent.
     private(set) var brio: Brio??
-    /// The device page the main window shows, or `nil` for the home page.
-    /// The menu bar panel's warning goes home.
-    var selection: DeviceID? = AgentModel.launchPage
+    /// The device the main window shows. A fresh launch starts on the first
+    /// one: the Brio's page starts its camera, so it only opens when chosen.
+    var selection = DeviceID.opening(requested: AgentModel.launchPage)
 
     /// Debug builds open on the page `MXBAR_OPEN` names (`master`, `anywhere`
     /// or `brio`), so a page can be checked without clicking into it.
     private static var launchPage: DeviceID? {
         #if DEBUG
         ProcessInfo.processInfo.environment["MXBAR_OPEN"].flatMap(DeviceID.init(rawValue:))
-            .flatMap { DeviceID.shown.contains($0) ? $0 : nil }
         #else
         nil
         #endif
@@ -144,22 +143,11 @@ final class AgentModel {
 }
 
 extension AgentModel {
-    /// The Brio's selected profile for status lines, or "Connected" before its
-    /// panel has been read.
-    var brioProfileName: String {
-        camera?.panel?.activeProfileName ?? "Connected"
-    }
-
     /// What the Brio is streaming to, or `nil` while it's idle. CoreMediaIO
     /// counts MXBar's own preview too.
     var brioLiveLabel: String? {
         guard cameraLive.isStreaming else { return nil }
         return preview.status == .running ? "Live" : "In use by another app"
-    }
-
-    /// The Brio's one-line status for its home card and page.
-    var brioStatus: String {
-        [brioLiveLabel, brioProfileName].compactMap(\.self).joined(separator: " · ")
     }
 }
 

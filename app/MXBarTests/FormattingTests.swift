@@ -17,6 +17,11 @@ struct FormattingTests {
         #expect(battery(nil, .critical, .charging).label == "Critical, charging")
     }
 
+    @Test func aPreviewModeIsShortEnoughForTheToolbar() {
+        #expect(PreviewMode(width: 1920, height: 1080, fps: 30).shortLabel == "1080p · 30")
+        #expect(PreviewMode(width: 3840, height: 2160, fps: 60).shortLabel == "4K · 60")
+    }
+
     /// The official OpenLogi app is gone; its agent is MXBar's helper.
     @Test(arguments: [ConnectionState.connecting, .connected, .agentNotRunning, .agentOutdated, .appOutdated])
     func connectionMessagesNameMXBarAgent(state: ConnectionState) {

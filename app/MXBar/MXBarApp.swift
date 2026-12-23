@@ -60,6 +60,8 @@ struct MXBarApp: App {
                 .environment(keyLight)
         }
         .defaultSize(width: 1280, height: 820)
+        // No smaller than `MainWindow` allows.
+        .windowResizability(.contentMinSize)
         // Opens at launch and when MXBar is opened again; the app delegate
         // closes it after a login launch. Never restored.
         .defaultLaunchBehavior(.presented)
@@ -67,13 +69,13 @@ struct MXBarApp: App {
         .commands {
             WindowActions(windows: windows)
             CommandGroup(before: .sidebar) {
-                Button("All Devices") { model.selection = nil }
-                    .keyboardShortcut("0", modifiers: .command)
                 ForEach(Array(DeviceID.shown.enumerated()), id: \.element) { index, id in
                     Button(id.displayName) { model.selection = id }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
-                        .disabled(!model.hasPage(id))
                 }
+                Divider()
+                PanelsToggle()
+                    .keyboardShortcut("i", modifiers: [.command, .control])
                 Divider()
             }
         }

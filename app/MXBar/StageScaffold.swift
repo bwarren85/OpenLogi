@@ -1,0 +1,148 @@
+import SwiftUI
+
+/// The shape every device's page shares: the device on a stage, its settings
+/// in glass panels at the trailing edge, a bar under the stage and a banner
+/// over it when something's wrong.
+///
+/// There is one stage, in every layout: only the space around it changes, so a
+/// live picture on it keeps running through a resize and as the panels come
+/// and go.
+struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>: View {
+    private let deviceNotices: [WindowNotice]
+    private let dismiss: (WindowNotice) -> Void
+    private let backdrop: Backdrop
+    private let stage: Stage
+    private let bottomBar: BottomBar
+    private let panels: Panels
+
+    @AppStorage(PanelsToggle.key) private var panelsHidden = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Between the stage and the window's edges, the panels, the banner and
+    /// the bottom bar.
+    private static var margin: CGFloat { 24 }
+    /// Between the panels and the window's edge.
+    private static var panelInset: CGFloat { 16 }
+
+    init(deviceNotices: [WindowNotice],
+         dismiss: @escaping (WindowNotice) -> Void,
+         @ViewBuilder backdrop: () -> Backdrop,
+         @ViewBuilder stage: () -> Stage,
+         @ViewBuilder bottomBar: () -> BottomBar,
+         @ViewBuilder panels: () -> Panels) {
+        self.deviceNotices = deviceNotices
+        self.dismiss = dismiss
+        self.backdrop = backdrop()
+        self.stage = stage()
+        self.bottomBar = bottomBar()
+        self.panels = panels()
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let layout = StageLayout(windowWidth: window.size.width, panelsShown: hasPanels && !panelsHidden)
+            stageArea
+                .padding(.trailing, layout.panels == .beside ? Design.panelColumnWidth + Self.panelInset : 0)
+                .overlay(alignment: .trailing) {
+                    if layout.panels != .hidden {
+                        PanelColumn { panels }
+                            .padding(.trailing, Self.panelInset)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: panelsHidden)
+                .background { backdrop.ignoresSafeArea() }
+                // Under the backdrop, so an opaque one hides it.
+                .stillLightBehindPanels()
+        }
+    }
+
+    /// A page with nothing to set has no column, whatever the toggle says.
+    private var hasPanels: Bool { Panels.self != EmptyView.self }
+
+    /// The banner, the stage and the bottom bar, one above another. The banner
+    /// and the bar are the glass in the container.
+    private var stageArea: some View {
+        GlassEffectContainer(spacing: Self.margin / 4) {
+            VStack(spacing: Self.margin / 2) {
+                if !deviceNotices.isEmpty {
+                    WindowBanner(notices: deviceNotices, dismiss: dismiss)
+                        .transition(.opacity)
+                }
+                stage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                bottomBar
+            }
+            .padding([.horizontal, .bottom], Self.margin)
+            .padding(.top, Self.margin / 2)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: deviceNotices.isEmpty)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Shows or hides the settings panels, in every device's page. In the toolbar
+/// and the View menu.
+struct PanelsToggle: View {
+    /// Where the choice is saved.
+    static let key = "panelsHidden"
+
+    @AppStorage(PanelsToggle.key) private var panelsHidden = false
+
+    var body: some View {
+        let title = panelsHidden ? "Show Settings Panels" : "Hide Settings Panels"
+        Button(title, systemImage: "sidebar.trailing") { panelsHidden.toggle() }
+            .help(title)
+    }
+}
+
+#if DEBUG
+#Preview("Wide", traits: .fixedLayout(width: 1280, height: 700)) {
+    PreviewScaffold(panelsHidden: false)
+}
+
+#Preview("Wide, no panels", traits: .fixedLayout(width: 1280, height: 700)) {
+    PreviewScaffold(panelsHidden: true)
+}
+
+#Preview("Narrow", traits: .fixedLayout(width: 760, height: 560)) {
+    PreviewScaffold(panelsHidden: false)
+}
+
+#Preview("Narrow, no panels", traits: .fixedLayout(width: 760, height: 560)) {
+    PreviewScaffold(panelsHidden: true)
+}
+
+private struct PreviewScaffold: View {
+    let panelsHidden: Bool
+
+    var body: some View {
+        StageScaffold(deviceNotices: .preview(count: 3), dismiss: { _ in }) {
+        } stage: {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.teal.gradient)
+        } bottomBar: {
+            Text("All Apps")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .glassEffect(.regular, in: .capsule)
+        } panels: {
+            ForEach(["Pointer", "Scrolling", "Wheel & Panel"], id: \.self) { title in
+                SettingsCard(title: title) {
+                    SettingRow(title: "Speed") { Text("1.0×") }
+                    SettingRow(title: "Smooth") { Text("On") }
+                }
+            }
+        }
+        .environment(LoginItems())
+        .defaultAppStorage(storage)
+    }
+
+    /// The panels' state for this preview only.
+    private var storage: UserDefaults {
+        let storage = UserDefaults(suiteName: "preview.panels.\(panelsHidden)") ?? .standard
+        storage.set(panelsHidden, forKey: PanelsToggle.key)
+        return storage
+    }
+}
+#endif

@@ -1,81 +1,35 @@
 import SwiftUI
 
-/// The MX Brio's page. The preview stays put while the controls scroll, so
-/// every change can be seen as it's made: side by side in a wide window,
-/// preview on top in a narrow one. Without the camera, a notice stands in for
-/// the preview and only the light's settings are left.
+/// The MX Brio's page: its picture on the stage, and its settings in the
+/// panels. Without the camera, only the light's settings are left.
 struct CameraPanelView: View {
     @Environment(CameraModel.self) private var cameraModel: CameraModel?
     @Environment(AgentModel.self) private var model
+    @Environment(LoginItems.self) private var loginItems
 
     /// `nil` while the Brio isn't connected.
     private var camera: CameraModel? { model.page(of: .brio) == .camera ? cameraModel : nil }
 
-    /// Below this page width the controls go under the preview.
-    private static let wideWidth: CGFloat = 820
-
-    @State private var width: CGFloat = 0
-
     var body: some View {
-        Group {
-            // Nothing until the page is measured, so the first layout is the
-            // right one.
-            if width == 0 {
-                Color.clear
-            } else {
-                page(wide: width >= Self.wideWidth)
-            }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .toolbar(removing: .title)
-    }
-
-    /// One container whose layout changes with the width, so the preview keeps
-    /// its identity, and the camera keeps running, when the window is resized.
-    private func page(wide: Bool) -> some View {
-        let layout = wide
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-            : AnyLayout(VStackLayout(spacing: 0))
-        return layout {
-            stage(maxPreviewHeight: wide ? nil : 280)
-                .padding([.leading, .top], 24)
-                .padding(.trailing, wide ? 0 : 24)
-                .padding(.bottom, wide ? 24 : 12)
-            if !wide {
-                Divider()
-            }
-            PanelColumn { controls }
-                .padding(.trailing, wide ? 24 : 0)
-                .frame(minHeight: 0, maxHeight: .infinity)
-        }
-        .stillLightBehindPanels()
-    }
-
-    /// The part that doesn't scroll: header, any problem, and the preview.
-    private func stage(maxPreviewHeight: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let camera {
-                DeviceHeader(id: .brio, isPresent: true,
-                             status: model.brioLiveLabel ?? "Connected over USB",
-                             isLive: model.brioLiveLabel != nil)
-                if let problem = camera.problem {
-                    ProblemBanner(message: problem, dismiss: camera.dismissProblem)
-                }
-                PreviewCard(maxPreviewHeight: maxPreviewHeight)
-            } else {
+        StageScaffold(deviceNotices: notices, dismiss: { _ in camera?.dismissProblem() }) {
+        } stage: {
+            if camera != nil {
+                PreviewCard()
+            } else if model.brio != nil {
                 // Until the first scan finishes, it may well be connected.
-                let isChecking = model.brio == nil
-                DeviceHeader(id: .brio, isPresent: false, status: isChecking ? "Checking…" : "Not connected")
-                if !isChecking {
-                    NoticeCard(title: "The camera isn't connected",
-                               message: "Plug it in over USB to see its picture and controls. The light can be set up without it.",
-                               systemImage: DeviceID.brio.systemImage)
-                }
+                ContentUnavailableView(
+                    "The camera isn't connected", systemImage: DeviceID.brio.systemImage,
+                    description: Text("Plug it in over USB to see its picture and controls. The light can be set up without it."))
             }
+        } bottomBar: {
+        } panels: {
+            controls
         }
-        // The notice is short, so above the controls it takes only its height.
-        .frame(maxWidth: .infinity, maxHeight: camera == nil && maxPreviewHeight != nil ? nil : .infinity,
-               alignment: .topLeading)
+    }
+
+    private var notices: [WindowNotice] {
+        WindowNotice.list(model: model, loginItems: loginItems,
+                          refusedChanges: [camera?.problem].compactMap(\.self))
     }
 
     /// Profile and framing first, for the minute before a call, then the light
@@ -108,8 +62,6 @@ private struct PreviewCard: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
     @Environment(FloatingPreview.self) private var floating
-    /// The tallest the video may be; `nil` lets it fill the column's width.
-    let maxPreviewHeight: CGFloat?
 
     var body: some View {
         @Bindable var preview = preview
@@ -118,7 +70,6 @@ private struct PreviewCard: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .modifier(FramingGestures())
                 .clipShape(.rect(cornerRadius: 8, style: .continuous))
-                .frame(maxHeight: maxPreviewHeight)
                 .frame(maxWidth: .infinity)
             HStack(spacing: 8) {
                 Picker("Resolution", selection: sizeSelection) {
@@ -249,6 +200,7 @@ private struct PreviewCard: View {
 private struct FramingGestures: ViewModifier {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
+    @Environment(\.showsLivePreview) private var isShowing
 
     @State private var width: CGFloat = 0
     @State private var dragStart: (pan: Int32, tilt: Int32)?
@@ -266,8 +218,9 @@ private struct FramingGestures: ViewModifier {
             .simultaneousGesture(pinch)
             .onTapGesture(count: 2, perform: reset)
             .onHover { scroll.hovering = $0 }
-            .onAppear { scroll.start { zoom(byScrolling: $0) } }
-            .onDisappear { scroll.stop() }
+            .onAppear { watchScrolling(isShowing) }
+            .onChange(of: isShowing) { _, isShowing in watchScrolling(isShowing) }
+            .onDisappear { watchScrolling(false) }
             .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
             .overlay(alignment: .bottom) {
                 if showsZoomHint {
@@ -282,6 +235,12 @@ private struct FramingGestures: ViewModifier {
             }
             .animation(.easeOut(duration: 0.2), value: showsZoomHint)
             .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.")
+    }
+
+    /// The wheel zooms only while the picture is showing. A page out of sight
+    /// would otherwise go on taking its events.
+    private func watchScrolling(_ watches: Bool) {
+        if watches { scroll.start { zoom(byScrolling: $0) } } else { scroll.stop() }
     }
 
     private func info(_ control: Control) -> ControlInfo? {

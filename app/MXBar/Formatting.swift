@@ -65,6 +65,14 @@ extension ChargeLevel {
     }
 }
 
+extension PreviewMode {
+    /// The frame's size and rate in as few words as the toolbar has room for:
+    /// "1080p · 30".
+    var shortLabel: String {
+        "\(height == 2160 ? "4K" : "\(height)p") · \(fps)"
+    }
+}
+
 extension Profile {
     var displayName: String {
         guard builtin else { return id }
@@ -74,15 +82,6 @@ extension Profile {
         case "video_call": return "Video call"
         default: return id
         }
-    }
-}
-
-extension CameraPanel {
-    /// The selected profile's name, or "Custom settings" when none is.
-    var activeProfileName: String {
-        guard let activeProfile,
-              let profile = profiles.first(where: { $0.id == activeProfile }) else { return "Custom settings" }
-        return profile.displayName
     }
 }
 

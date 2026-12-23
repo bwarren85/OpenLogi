@@ -1,21 +1,19 @@
 /// What a device's page in the main window shows.
 enum DevicePageKind: Equatable {
     case mouse
+    /// The mouse's page while MXBar can't find it.
+    case mouseAway
     /// The MX Brio's preview and controls, and the light on its picture.
     case camera
     /// The MX Brio's page without the camera: only the light's settings.
     case cameraAway
 
-    /// `nil` when there's nothing to set. A mouse MXBar can't find has no
-    /// page; one that's asleep still does. The Brio always has one, because
-    /// the light's settings are saved in MXBar.
-    init?(_ id: DeviceID, isFound: Bool) {
-        switch id {
-        case .master, .anywhere:
-            guard isFound else { return nil }
-            self = .mouse
-        case .brio:
-            self = isFound ? .camera : .cameraAway
+    /// Every device always has a page, so its tab can stay selected while it's
+    /// away. A mouse that's asleep is still found.
+    init(_ id: DeviceID, isFound: Bool) {
+        self = switch id {
+        case .master, .anywhere: isFound ? .mouse : .mouseAway
+        case .brio: isFound ? .camera : .cameraAway
         }
     }
 }
