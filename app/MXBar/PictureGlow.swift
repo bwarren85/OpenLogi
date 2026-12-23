@@ -9,6 +9,7 @@ import SwiftUI
 /// the camera runs.
 struct PictureGlow: View {
     @Environment(CameraPreview.self) private var preview
+    @Environment(\.showsLivePreview) private var isShowing
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -20,7 +21,9 @@ struct PictureGlow: View {
 
     var body: some View {
         if !reduceTransparency {
-            let isRunning = preview.status == .running
+            // The page stays, hidden, while the floating preview may keep the
+            // camera running.
+            let isRunning = preview.status == .running && isShowing
             PreviewLayer(session: preview.session, isRunning: isRunning, mirrored: preview.mirrored, gravity: .resizeAspectFill)
                 // Past the window's edges, where the blur would pick up black.
                 .padding(-Self.blur * 2)
