@@ -27,7 +27,7 @@ struct LightCurveChart: View {
     /// The curve as last dragged, to save when the point is let go.
     @State private var dragged: LightCurve?
 
-    private static let height: CGFloat = 210
+    private static let height: CGFloat = 150
     /// Room for the percentages beside the plot.
     private static let gutter: CGFloat = 42
     private static let space = "plot"
