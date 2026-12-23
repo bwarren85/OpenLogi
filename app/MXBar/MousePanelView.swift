@@ -55,6 +55,7 @@ struct MousePanelView: View {
             ButtonMap(panel: panel)
         } else if buttons.isWorking {
             ProgressView()
+                .accessibilityLabel("Reading the buttons")
         } else {
             Button("Try Again") { buttons.refresh() }
         }

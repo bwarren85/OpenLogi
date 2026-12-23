@@ -23,6 +23,7 @@ struct ButtonMap: View {
             calloutList(panel.controls)
         } else {
             ProgressView()
+                .accessibilityLabel("Loading the mouse’s picture")
         }
     }
 
