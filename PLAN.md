@@ -254,6 +254,6 @@ Phase 10 (23 Dec 2026), which replaces the entries it contradicts:
 
 - The window is the open device's stage, chosen from mockups over a sidebar and over a light refresh of the home page. There's no home page: devices are tabs in the system toolbar, the device fills the window, its settings float at the trailing edge and its profiles sit in a bottom bar.
 - macOS 27 only: MXBar no longer runs on macOS 26.
-- A fresh launch opens on the first shown device, so neither the camera nor the key light starts without the Brio being chosen. The device last shown isn't remembered across launches.
+- A fresh launch opens on the first shown device, so opening the window at launch never starts the camera, or the key light with it. The device last shown isn't remembered across launches.
 - Settings are in glass panels, with a still grey light behind them at half the strength first tried. The camera's picture glows in the window behind the stage.
 - The window has a tab for each device in `DeviceID.shown`: the MX Master 4 and the MX Brio, and the MX Anywhere 3S when it's added back.
