@@ -290,3 +290,65 @@ func aMouseKeepsItsPageWhenItIsNotFound(id: DeviceID) {
 3. Whole-branch review by a fresh opus reviewer against the spec and this plan's Review Focus.
 4. Owner's review checkpoint: `scripts/install.sh`, then the Review Focus list by hand (unplug and replug the Brio on its stage; resize across the narrow width with the picture live; quit and relaunch after leaving the window on the Brio; switch the KVM with the mouse's tab open; quit the agent to see the banner), plus the glow.
 5. Delete `.tmp/mockups/` and confirm `git status` is clean.
+
+---
+
+## Results
+
+Built on 23 Dec 2026; install, hardware checks and sign-off pending. Nothing has been seen with the real MX Brio or a real mouse yet: the mock agent stood in for the mice, and still images for the camera's picture.
+
+Checks so far: `scripts/test-app.sh` (274 tests) and a Debug build with no Swift warnings. Nothing under `crates/` changed.
+
+The tasks ran in the order 1, 2, 3, 5, 4, 6: the mouse's stage could be checked on the mock agent, and the camera's couldn't.
+
+| Task | What was built | Commit |
+|---|---|---|
+| 1 | Settings on separate glass panels in a scrolling column, a still grey light behind them, and the macOS 27 target | `23f91d22`, `f519df49`, `27fa9347`, `bd9a6b4f` |
+| 2 | `StageLayout`, `WindowNotice` and the device a fresh launch opens on | `86d512fa` |
+| 3 | The window: device tabs, status and panel toggle in the toolbar, `StageScaffold`, the glass banner; the home page goes | `7f0415d9`, `1753d53b` |
+| 5 | The mouse's stage: the button map as large as fits, the apps capsule, and the away state | `84834731` |
+| 4 | The camera's stage: the whole picture, its glow, and the bottom bar; resolution and frame rate move to Framing | `19a26031`, `b4715173` |
+| 6 | The home page's leftovers removed; `DESIGN.md` and `PLAN.md` | `6f67101a`, `e0025d76`, `e6b4c86d`, `701cad31` |
+| After | The simplification pass | `cfecae72` |
+| After | The accessibility pass: VoiceOver labels, contrast, Reduce Motion | `b18ce785`, `e220df13`, `4b3b1473` |
+| After | Fixes from the whole-branch review, below | `92099c69`, `4aa22903`, `e7c84453`, `e099409f`, `46047a1c`, `8d8f1e82` |
+
+The owner's checkpoint after Task 1: the separate glass panels were approved, seen on the mouse's page. The still light behind them was too much, so it was cut to half strength, and approved at that.
+
+What the review's fixes did:
+- In a narrow window, the wheel over a panel that floats over the picture is left to the panel. The picture takes the wheel, drags, pinches and double-clicks only where no panel covers it.
+- Choosing another tab in the middle of a drag or pinch on the picture saves what it had set and forgets the gesture.
+- The glow is clear while the camera's page is hidden, even if the floating preview keeps the camera running.
+- The highlighted city in the Lighting panel's search has black or white text, whichever reads on the accent colour.
+- Two notes on the mouse's page name panels that exist, and the banner's titles about MXBar Agent no longer end in a full stop.
+
+Differences from the plan, and choices made while building:
+- `PanelColumn` fades its panels at the top with a gradient mask. Both of the system's scroll edge styles drew a hard-sided band in the title bar.
+- The camera's page stays in the window after its first visit, out of sight, and lets go of the camera while hidden. The preview and the Lighting panel are then the same ones when its tab is chosen again.
+- Tabs show their state by a mark's shape: ● connected, ◉ live, ○ away. A system tab can't draw a coloured dot. An away tab isn't dimmed.
+- The smallest window is 720 by 540, not 720 by 480.
+- The bottom bar is `CameraBottomBar(panel: CameraPanel?)`. Mirror, Grid, Pop Out, Resolution and Frame rate are there whenever the camera is connected, even if its settings can't be read.
+- Selected chips have black or white text, whichever reads on the accent colour. On the default blue that's black.
+- When the panels float over the stage, the banner, the bottom bar and any message on the stage are centred in what they leave.
+- An app file that a test uses has to be listed in the project's `membershipExceptions`, so the project file did change, which the plan said it wouldn't.
+- `RenderPreview` didn't work on this Mac at any point. The work was looked at in the running app instead.
+
+For the owner to decide:
+- The panels move over the stage below 860 pt. Between 860 and about 915 pt they sit beside it, and the mouse's callouts overlap the mouse. Raising the threshold would cover part of the camera's picture in more windows.
+- Below 860 pt, panel text over the picture measured 3.3 to 3.4:1 in dark appearance at the clearest Liquid Glass setting, under the 4.5:1 it should have. Dimming the picture under the panels would fix it.
+
+Not done, for later:
+- Three `#available(macOS 27, *)` checks in `StatusItem.swift` are now always true.
+- The MX Brio's render is still fetched, though nothing shows it.
+- `DisclosureCard` clips tight to its content, which may cut off focus rings.
+
+Still to check, on the installed app with the real camera and mice:
+- Unplug and replug the Brio on its stage: the picture, bar and panels return in place, and the Lighting panel keeps its selected point and open city search.
+- Resize across 860 pt, and hide and show the panels, with the picture live: it never blinks or restarts.
+- In a window under 860 pt with the panels showing, scroll with the pointer on a panel over the live picture: the panel scrolls and the camera doesn't zoom. Then scroll on the uncovered part: it zooms. Try it too after showing the panels with ⌃⌘I under a pointer that stays still.
+- Drag the picture and press ⌘1 before letting go: the framing is kept, and the next drag starts from there.
+- Quit and relaunch after leaving the window on the Brio: it opens on the MX Master 4, and the camera and key light stay off.
+- Switch the KVM with the mouse's tab open: the tab stays, the stage shows the mouse away, and it returns in place.
+- Quit the agent: the banner shows.
+- The glow: how it looks, whether it stays smooth at 4K and 60 fps, and mirroring on both the picture and the glow.
+- The owner's sign-off.

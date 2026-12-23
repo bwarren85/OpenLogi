@@ -1,6 +1,6 @@
 # Main window redesign: the Stage (Phase 10)
 
-23 Dec 2026. Status: awaiting approval.
+23 Dec 2026. Status: approved by the owner on 23 Dec 2026.
 
 ## Intent
 
