@@ -14,7 +14,7 @@ struct LivePreview: View {
     @State private var seat = Seat()
 
     /// How long the picture takes to come up over the placeholder.
-    private static let crossFade: TimeInterval = 0.3
+    static let crossFade: TimeInterval = 0.3
 
     /// This view's share of the preview, taken and given back once each.
     @MainActor private final class Seat {
@@ -31,11 +31,11 @@ struct LivePreview: View {
         let isRunning = preview.status == .running
         ZStack {
             PreviewPlaceholder(showsSymbol: preview.status == .starting || preview.status == .idle)
-            if [.idle, .starting, .running].contains(preview.status) {
-                PreviewLayer(session: preview.session, mirrored: preview.mirrored, gravity: gravity)
-                    .opacity(isRunning ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeOut(duration: Self.crossFade), value: isRunning)
-            }
+            // Always here, clear until there's a picture, so it's the same
+            // layer as the camera comes and goes.
+            PreviewLayer(session: preview.session, isRunning: isRunning, mirrored: preview.mirrored, gravity: gravity)
+                .opacity(isRunning ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: Self.crossFade), value: isRunning)
             if preview.showsGrid, preview.status == .running {
                 ThirdsGrid()
                     .stroke(.white.opacity(0.35), lineWidth: 1)
@@ -89,7 +89,7 @@ extension EnvironmentValues {
 /// Where the picture will be: a dark grey, lighter at the top, in light and
 /// dark mode alike since the picture and the messages over it are the same in
 /// both.
-private struct PreviewPlaceholder: View {
+struct PreviewPlaceholder: View {
     let showsSymbol: Bool
 
     var body: some View {
@@ -105,7 +105,7 @@ private struct PreviewPlaceholder: View {
     }
 }
 
-private struct PreviewMessage: View {
+struct PreviewMessage: View {
     let title: String
     var detail: String?
     let systemImage: String
@@ -151,8 +151,11 @@ private struct ThirdsGrid: Shape {
 }
 
 /// Hosts an `AVCaptureVideoPreviewLayer` on the shared session.
-private struct PreviewLayer: NSViewRepresentable {
+struct PreviewLayer: NSViewRepresentable {
     let session: AVCaptureSession
+    /// Each start of the session gives the layer a new connection, which has
+    /// to be told to mirror. This changing is what has that done.
+    let isRunning: Bool
     let mirrored: Bool
     let gravity: AVLayerVideoGravity
 
@@ -166,7 +169,7 @@ private struct PreviewLayer: NSViewRepresentable {
     }
 }
 
-private final class PreviewLayerView: NSView {
+final class PreviewLayerView: NSView {
     let previewLayer: AVCaptureVideoPreviewLayer
 
     var mirrored = true {

@@ -113,6 +113,7 @@
 				PermissionNotice.swift,
 				PlaceSearch.swift,
 				ProblemState.swift,
+				ScrollZoom.swift,
 				SliderSteps.swift,
 				StageLayout.swift,
 				StatusMenuEntry.swift,

@@ -24,6 +24,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
     private static var margin: CGFloat { 24 }
     /// Between the panels and the window's edge.
     private static var panelInset: CGFloat { 16 }
+    /// What the panels take from the window's trailing edge.
+    private static var panelsWidth: CGFloat { Design.panelColumnWidth + panelInset }
 
     /// Without `hasPanels` there is no column, whatever the toggle says.
     init(hasPanels: Bool = true,
@@ -45,8 +47,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
     var body: some View {
         GeometryReader { window in
             let layout = StageLayout(windowWidth: window.size.width, panelsShown: hasPanels && !panelsHidden)
-            stageArea
-                .padding(.trailing, layout.panels == .beside ? Design.panelColumnWidth + Self.panelInset : 0)
+            stageArea(layout.panels)
+                .padding(.trailing, layout.panels == .beside ? Self.panelsWidth : 0)
                 .overlay(alignment: .trailing) {
                     if layout.panels != .hidden {
                         PanelColumn { panels }
@@ -64,16 +66,22 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
 
     /// The banner, the stage and the bottom bar, one above another. The banner
     /// and the bar are the glass in the container.
-    private var stageArea: some View {
-        GlassEffectContainer(spacing: Self.margin / 4) {
+    private func stageArea(_ panels: StageLayout.Panels) -> some View {
+        // Panels over the stage would cover the banner's and the bar's
+        // buttons, so those are centred in what the panels leave: 296 points
+        // in the narrowest window.
+        let covered = panels == .over ? Self.panelsWidth : 0
+        return GlassEffectContainer(spacing: Self.margin / 4) {
             VStack(spacing: Self.margin / 2) {
                 if !deviceNotices.isEmpty {
                     WindowBanner(notices: deviceNotices, dismiss: dismiss)
+                        .padding(.trailing, covered)
                         .transition(.opacity)
                 }
                 stage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 bottomBar
+                    .padding(.trailing, covered)
             }
             .padding([.horizontal, .bottom], Self.margin)
             .padding(.top, Self.margin / 2)

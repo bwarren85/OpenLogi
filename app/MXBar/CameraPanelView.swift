@@ -12,16 +12,14 @@ struct CameraPanelView: View {
 
     var body: some View {
         StageScaffold(deviceNotices: notices, dismiss: { _ in camera?.dismissProblem() }) {
+            PictureGlow()
         } stage: {
-            if camera != nil {
-                PreviewCard()
-            } else if model.brio != nil {
-                // Until the first scan finishes, it may well be connected.
-                ContentUnavailableView(
-                    "The camera isn't connected", systemImage: DeviceID.brio.systemImage,
-                    description: Text("Plug it in over USB to see its picture and controls. The light can be set up without it."))
-            }
+            // Until the first scan finishes, it may well be connected.
+            CameraStage(isConnected: camera != nil, isMissing: camera == nil && model.brio != nil)
         } bottomBar: {
+            if let panel = camera?.panel {
+                CameraBottomBar(panel: panel)
+            }
         } panels: {
             controls
         }
@@ -32,11 +30,10 @@ struct CameraPanelView: View {
                           refusedChanges: [camera?.problem].compactMap(\.self))
     }
 
-    /// Profile and framing first, for the minute before a call, then the light
-    /// on the picture, and its exposure, colour and focus.
+    /// Framing first, for the minute before a call, then the light on the
+    /// picture, and its exposure, colour and focus.
     @ViewBuilder private var controls: some View {
         if let panel = camera?.panel {
-            ProfileCard(panel: panel)
             FramingCard(panel: panel)
         } else if camera != nil {
             HStack(spacing: 8) {
@@ -56,138 +53,46 @@ struct CameraPanelView: View {
     }
 }
 
-// MARK: Preview
+// MARK: Stage
 
-private struct PreviewCard: View {
-    @Environment(CameraModel.self) private var camera
+/// The picture, whole, as large as fits. The same view with and without the
+/// camera, so the preview behind it is never made again: a placeholder covers
+/// it while the camera is away.
+private struct CameraStage: View {
     @Environment(CameraPreview.self) private var preview
-    @Environment(FloatingPreview.self) private var floating
+    let isConnected: Bool
+    /// MXBar has looked, and the camera isn't there.
+    let isMissing: Bool
 
     var body: some View {
-        @Bindable var preview = preview
-        VStack(alignment: .leading, spacing: 10) {
+        GeometryReader { area in
+            let size = StageLayout.fitted(aspect: aspectRatio, in: area.size)
             LivePreview()
-                .aspectRatio(aspectRatio, contentMode: .fit)
                 .modifier(FramingGestures())
-                .clipShape(.rect(cornerRadius: 8, style: .continuous))
-                .frame(maxWidth: .infinity)
-            HStack(spacing: 8) {
-                Picker("Resolution", selection: sizeSelection) {
-                    ForEach(sizes, id: \.self) { size in
-                        Text(size.label).tag(Optional(size))
+                .disabled(!isConnected)
+                .allowsHitTesting(isConnected)
+                .accessibilityHidden(!isConnected)
+                .overlay {
+                    if !isConnected {
+                        PreviewPlaceholder(showsSymbol: !isMissing)
+                            .overlay { if isMissing { missing } }
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
-                .help("Resolution")
-                // A pick made while the preview restarts would replace the
-                // one being applied.
-                .disabled(preview.status == .starting)
-                Picker("Frame rate", selection: rateSelection) {
-                    ForEach(rates, id: \.self) { fps in
-                        Text("\(fps) fps").tag(Optional(fps))
-                    }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .help("Frame rate")
-                // A pick made while the preview restarts would replace the
-                // one being applied.
-                .disabled(preview.status == .starting)
-                Spacer(minLength: 8)
-                Toggle(isOn: $preview.mirrored) {
-                    Label("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                }
-                .help("Mirror the preview")
-                Toggle(isOn: $preview.showsGrid) {
-                    Label("Grid", systemImage: "squareshape.split.3x3")
-                }
-                .help("Show a framing grid")
-                Button {
-                    floating.toggle()
-                } label: {
-                    Label(floating.isShown ? "Hide Floating Preview" : "Pop Out", systemImage: floating.isShown ? "pip.exit" : "pip.enter")
-                }
-                .help(floating.isShown ? "Hide the floating preview" : "Show the preview in a floating window")
-            }
-            .toggleStyle(.button)
-            .labelStyle(.iconOnly)
-            .disabled(preview.modes.isEmpty)
-            VStack(alignment: .leading, spacing: 4) {
-                if preview.keptOtherAppsFormat {
-                    Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
-                } else if preview.sharesCamera {
-                    Text("This resolution also applies to the other app using the camera.")
-                } else {
-                    Text("Apps that open the camera while the preview is showing get this resolution too.")
-                }
-                if let slow = camera.panel?.slowLink {
-                    Label("The camera is on a \(slow.speed) link but supports \(slow.capable), so it offers fewer resolutions. Connect it directly or through a faster hub to see them all.",
-                          systemImage: "exclamationmark.triangle")
-                }
-            }
-            .font(.callout)
-            .foregroundStyle(.secondary)
+                .frame(width: size.width, height: size.height)
+                .clipShape(.rect(cornerRadius: Design.panelRadius, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 10)
     }
 
-    private var active: PreviewMode? { preview.activeMode }
+    private var missing: some View {
+        PreviewMessage(title: "The camera isn’t connected",
+                       detail: "Plug it in over USB to see its picture and controls. The light can be set up without it.",
+                       systemImage: DeviceID.brio.systemImage)
+    }
 
     private var aspectRatio: CGFloat {
-        guard let active, active.height > 0 else { return 16.0 / 9 }
+        guard let active = preview.activeMode, active.height > 0 else { return 16.0 / 9 }
         return CGFloat(active.width) / CGFloat(active.height)
-    }
-
-    /// The short list of sizes the camera offers, plus the one it's streaming
-    /// at if another app chose something else.
-    private var sizes: [FrameSize] {
-        var sizes = FrameSize.offered.filter { size in preview.modes.contains { size.matches($0) } }
-        if let active, !sizes.contains(where: { $0.matches(active) }) {
-            sizes.append(FrameSize(width: active.width, height: active.height))
-        }
-        return sizes
-    }
-
-    /// The short list of rates the current size offers, plus the active one.
-    private var rates: [UInt32] {
-        guard let active else { return [] }
-        var rates = FrameSize.rates.filter { fps in
-            preview.modes.contains { $0.width == active.width && $0.height == active.height && $0.fps == fps }
-        }
-        if !rates.contains(active.fps) { rates.append(active.fps) }
-        return rates.sorted()
-    }
-
-    private var sizeSelection: Binding<FrameSize?> {
-        Binding {
-            active.map { FrameSize(width: $0.width, height: $0.height) }
-        } set: { size in
-            guard let size else { return }
-            // Keep the frame rate if the new size has it, else the fastest
-            // listed rate it does have.
-            let offered = preview.modes.filter(size.matches)
-            let fps = active.map(\.fps).flatMap { fps in offered.first { $0.fps == fps }?.fps }
-                ?? FrameSize.rates.reversed().first { fps in offered.contains { $0.fps == fps } }
-                ?? offered.first?.fps
-            guard let fps else { return }
-            choose(PreviewMode(width: size.width, height: size.height, fps: fps))
-        }
-    }
-
-    private var rateSelection: Binding<UInt32?> {
-        Binding {
-            active?.fps
-        } set: { fps in
-            guard let fps, let active else { return }
-            choose(PreviewMode(width: active.width, height: active.height, fps: fps))
-        }
-    }
-
-    private func choose(_ mode: PreviewMode) {
-        preview.choose(mode)
-        camera.setPreviewMode(mode)
     }
 }
 
@@ -198,7 +103,7 @@ private struct PreviewCard: View {
 /// saved when the gesture ends, as the sliders do. The Brio's pan and tilt
 /// are digital, so a drag only moves the picture once zoomed in.
 private struct FramingGestures: ViewModifier {
-    @Environment(CameraModel.self) private var camera
+    @Environment(CameraModel.self) private var camera: CameraModel?
     @Environment(CameraPreview.self) private var preview
     @Environment(\.showsLivePreview) private var isShowing
 
@@ -217,7 +122,11 @@ private struct FramingGestures: ViewModifier {
             .gesture(drag)
             .simultaneousGesture(pinch)
             .onTapGesture(count: 2, perform: reset)
-            .onHover { scroll.hovering = $0 }
+            // Each move says where the pointer is, not only the first: after
+            // `scroll` stops, the next move over the picture is enough.
+            .onContinuousHover { phase in
+                if case .active = phase { scroll.hovering = true } else { scroll.hovering = false }
+            }
             .onAppear { watchScrolling(isShowing) }
             .onChange(of: isShowing) { _, isShowing in watchScrolling(isShowing) }
             .onDisappear { watchScrolling(false) }
@@ -244,10 +153,10 @@ private struct FramingGestures: ViewModifier {
     }
 
     private func info(_ control: Control) -> ControlInfo? {
-        camera.panel?.adjustable(control)
+        camera?.panel?.adjustable(control)
     }
 
-    private var isZoomed: Bool { camera.panel?.isZoomed == true }
+    private var isZoomed: Bool { camera?.panel?.isZoomed == true }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
@@ -301,30 +210,27 @@ private struct FramingGestures: ViewModifier {
         let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let rate = event.hasPreciseScrollingDeltas ? 0.004 : 0.06
         let next = clamp(Double(base) * exp(delta * rate), zoom)
-        scroll.zoom = next
-        camera.drag(.zoom, to: next)
-        scroll.commitSoon { [camera] in
-            camera.commit(.zoom, next)
-        }
+        camera?.drag(.zoom, to: next)
+        scroll.zoomed(to: next) { [camera] in camera?.commit(.zoom, $0) }
     }
 
     private func reset() {
         showsZoomHint = false
-        camera.resetFraming()
+        camera?.resetFraming()
     }
 
-    private var panel: CameraPanel? { camera.panel }
+    private var panel: CameraPanel? { camera?.panel }
 
     /// Set a control live while the gesture runs.
     private func send(_ control: Control, _ value: Int32) {
         sent[control] = value
-        camera.drag(control, to: value)
+        camera?.drag(control, to: value)
     }
 
     /// Save the value the gesture last sent, when it sent one.
     private func save(_ control: Control) {
         guard let value = sent.removeValue(forKey: control) else { return }
-        camera.commit(control, value)
+        camera?.commit(control, value)
     }
 
     private func clamp(_ value: Double, _ info: ControlInfo) -> Int32 {
@@ -336,43 +242,6 @@ private struct FramingGestures: ViewModifier {
     /// (docs/brio-xu.md), so anything finer is a write that changes nothing.
     private func clampToStep(_ value: Double, _ info: ControlInfo) -> Int32 {
         clamp((value / 3600).rounded() * 3600, info)
-    }
-}
-
-/// Scroll-wheel zoom over the preview. SwiftUI has no scroll-wheel gesture on
-/// the Mac, so a local event monitor takes wheel events while the pointer is
-/// over the preview, and saves the zoom once the wheel rests.
-@MainActor
-private final class ScrollZoom {
-    var hovering = false
-    /// The zoom last sent while scrolling, until it's saved.
-    var zoom: Int32?
-    private var monitor: Any?
-    private var commit: Task<Void, Never>?
-
-    func start(_ handle: @escaping (NSEvent) -> Void) {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, self.hovering, event.scrollingDeltaY != 0 else { return event }
-            handle(event)
-            return nil
-        }
-    }
-
-    func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        commit?.cancel()
-    }
-
-    func commitSoon(_ save: @escaping @MainActor () -> Void) {
-        commit?.cancel()
-        commit = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
-            self?.zoom = nil
-            save()
-        }
     }
 }
 
@@ -404,89 +273,6 @@ extension Fov {
     }
 }
 
-// MARK: Profiles
-
-private struct ProfileCard: View {
-    @Environment(CameraModel.self) private var camera
-    let panel: CameraPanel
-
-    @State private var naming: Naming?
-    @State private var draftName = ""
-
-    private enum Naming {
-        case new
-        case rename(String)
-
-        var title: String {
-            switch self {
-            case .new: "Save the camera's current settings as a profile"
-            case .rename(let name): "Rename “\(name)”"
-            }
-        }
-
-        var confirmLabel: String {
-            switch self {
-            case .new: "Save"
-            case .rename: "Rename"
-            }
-        }
-    }
-
-    var body: some View {
-        SettingsCard(title: "Profile",
-                     note: "Changes made while a saved profile is selected are saved to it. The camera gets the selected profile back whenever it reconnects.") {
-            FlowLayout(spacing: 6) {
-                if panel.activeProfile == nil {
-                    Chip(title: "Custom", isSelected: true) {}
-                        .allowsHitTesting(false)
-                }
-                ForEach(panel.profiles, id: \.id) { profile in
-                    Chip(title: profile.displayName, isSelected: panel.activeProfile == profile.id) {
-                        camera.applyProfile(profile.id)
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                Button("Save as New…") {
-                    draftName = ""
-                    naming = .new
-                }
-                if let active = activeCustom {
-                    Button("Rename…") {
-                        draftName = active
-                        naming = .rename(active)
-                    }
-                    Button("Delete", role: .destructive) { camera.deleteProfile(active) }
-                }
-            }
-            .controlSize(.small)
-        }
-        .alert(naming?.title ?? "", isPresented: isNaming, presenting: naming) { mode in
-            TextField("Name", text: $draftName)
-            Button(mode.confirmLabel) { finish(mode) }
-                .keyboardShortcut(.defaultAction)
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    private var activeCustom: String? {
-        guard let active = panel.activeProfile,
-              panel.profiles.contains(where: { $0.id == active && !$0.builtin }) else { return nil }
-        return active
-    }
-
-    private var isNaming: Binding<Bool> {
-        Binding { naming != nil } set: { if !$0 { naming = nil } }
-    }
-
-    private func finish(_ mode: Naming) {
-        switch mode {
-        case .new: camera.saveProfile(named: draftName)
-        case .rename(let name): camera.renameProfile(name, to: draftName)
-        }
-    }
-}
-
 // MARK: Control groups
 
 private struct FramingCard: View {
@@ -509,6 +295,7 @@ private struct FramingCard: View {
                 .disabled(!panel.isZoomed)
             Button("Reset Framing", action: camera.resetFraming)
                 .controlSize(.small)
+            StreamRows(slowLink: panel.slowLink)
         }
     }
 
@@ -520,6 +307,106 @@ private struct FramingCard: View {
         guard let fov = panel.fov, fov != .wide,
               let mode = preview.activeMode, mode.width >= 3840 else { return hint }
         return hint + "\n\nAt 4K the camera can't keep \(fov.label) smooth, so the picture may stutter. Use 1440p or lower for a narrower view."
+    }
+}
+
+/// The size and rate the camera streams at, and who else that affects.
+private struct StreamRows: View {
+    @Environment(CameraModel.self) private var camera
+    @Environment(CameraPreview.self) private var preview
+    let slowLink: SlowLink?
+
+    var body: some View {
+        // A pick made while the preview restarts would replace the one being
+        // applied.
+        let isResting = preview.modes.isEmpty || preview.status == .starting
+        SettingRow(title: "Resolution") {
+            Picker("Resolution", selection: sizeSelection) {
+                ForEach(sizes, id: \.self) { size in
+                    Text(size.label).tag(Optional(size))
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        .disabled(isResting)
+        SettingRow(title: "Frame rate") {
+            Picker("Frame rate", selection: rateSelection) {
+                ForEach(rates, id: \.self) { fps in
+                    Text("\(fps) fps").tag(Optional(fps))
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        .disabled(isResting)
+        VStack(alignment: .leading, spacing: 4) {
+            if preview.keptOtherAppsFormat {
+                Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
+            } else if preview.sharesCamera {
+                Text("This resolution also applies to the other app using the camera.")
+            } else {
+                Text("Apps that open the camera while the preview is showing get this resolution too.")
+            }
+            if let slowLink {
+                Label("The camera is on a \(slowLink.speed) link but supports \(slowLink.capable), so it offers fewer resolutions. Connect it directly or through a faster hub to see them all.",
+                      systemImage: "exclamationmark.triangle")
+            }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var active: PreviewMode? { preview.activeMode }
+
+    /// The short list of sizes the camera offers, plus the one it's streaming
+    /// at if another app chose something else.
+    private var sizes: [FrameSize] {
+        var sizes = FrameSize.offered.filter { size in preview.modes.contains { size.matches($0) } }
+        if let active, !sizes.contains(where: { $0.matches(active) }) {
+            sizes.append(FrameSize(width: active.width, height: active.height))
+        }
+        return sizes
+    }
+
+    /// The short list of rates the current size offers, plus the active one.
+    private var rates: [UInt32] {
+        guard let active else { return [] }
+        var rates = FrameSize.rates.filter { fps in
+            preview.modes.contains { $0.width == active.width && $0.height == active.height && $0.fps == fps }
+        }
+        if !rates.contains(active.fps) { rates.append(active.fps) }
+        return rates.sorted()
+    }
+
+    private var sizeSelection: Binding<FrameSize?> {
+        Binding {
+            active.map { FrameSize(width: $0.width, height: $0.height) }
+        } set: { size in
+            guard let size else { return }
+            // Keep the frame rate if the new size has it, else the fastest
+            // listed rate it does have.
+            let offered = preview.modes.filter(size.matches)
+            let fps = active.map(\.fps).flatMap { fps in offered.first { $0.fps == fps }?.fps }
+                ?? FrameSize.rates.reversed().first { fps in offered.contains { $0.fps == fps } }
+                ?? offered.first?.fps
+            guard let fps else { return }
+            choose(PreviewMode(width: size.width, height: size.height, fps: fps))
+        }
+    }
+
+    private var rateSelection: Binding<UInt32?> {
+        Binding {
+            active?.fps
+        } set: { fps in
+            guard let fps, let active else { return }
+            choose(PreviewMode(width: active.width, height: active.height, fps: fps))
+        }
+    }
+
+    private func choose(_ mode: PreviewMode) {
+        preview.choose(mode)
+        camera.setPreviewMode(mode)
     }
 }
 
