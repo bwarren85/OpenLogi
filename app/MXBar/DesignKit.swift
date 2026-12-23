@@ -99,7 +99,7 @@ private struct PanelTextButton: ViewModifier {
     }
 }
 
-/// A selectable capsule, for camera profiles.
+/// A selectable capsule, for camera profiles and DPI presets.
 struct Chip: View {
     let title: String
     let isSelected: Bool
