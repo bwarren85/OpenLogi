@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// The key light for the views, the camera and the clock. The light never
 /// reports anything, so every value here is what MXBar last sent, or would
@@ -60,6 +61,7 @@ final class KeyLightModel {
         case atOnce
     }
 
+    private static let log = Logger(subsystem: "com.bwarren85.mxbar", category: "KeyLightModel")
     private static let lightKey = "keyLight.state"
     private static let curveKey = "keyLight.curve"
     private static let locationKey = "keyLight.location"
@@ -294,6 +296,12 @@ final class KeyLightModel {
     private func handle(_ event: KeyLightAutomation.Event, delivery: Delivery = .ordered, saves: Bool = true) {
         let wasOn = light.isOn
         let response = light.handle(event, auto: auto)
+        // The light says nothing back, so this is the record of why it is as
+        // it is. Not the clock's ticks or a drag's every step.
+        if event != .tick, delivery != .throttled {
+            let sent = response.commands.map { String(describing: $0) }.joined(separator: ", ")
+            Self.log.notice("\(String(describing: event), privacy: .public): on \(self.light.isOn), sent [\(sent, privacy: .public)]")
+        }
         switch response.grace {
         case .start: startGrace(gracePeriod)
         case .startAtLaunch: startGrace(launchGracePeriod)
