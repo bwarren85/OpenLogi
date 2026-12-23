@@ -181,9 +181,11 @@ final class PreviewLayerView: NSView {
     init(session: AVCaptureSession) {
         previewLayer = AVCaptureVideoPreviewLayer(session: session)
         super.init(frame: .zero)
+        // The view's own layer, so it is always the view's size. As a
+        // sublayer sized in `layout()` it could be left at an earlier, smaller
+        // size when the picture's frame changed without the window's.
+        layer = previewLayer
         wantsLayer = true
-        layer = CALayer()
-        layer?.addSublayer(previewLayer)
     }
 
     @available(*, unavailable)
@@ -191,10 +193,6 @@ final class PreviewLayerView: NSView {
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        previewLayer.frame = bounds
-        CATransaction.commit()
         // The connection exists once the session has its input.
         applyMirroring()
     }
