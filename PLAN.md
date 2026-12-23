@@ -178,6 +178,13 @@ Key facts from reading the upstream code:
 
 **Done when:** the light follows the drawn curve, everything set before still applies, the look matches the chosen mockups, and the user signs off. Built 23 Dec 2026; install, hardware checks and sign-off pending (Results in `docs/plans/phase-9.md`).
 
+## Phase 10: the main window's stage (added 23 Dec 2026)
+
+- The home page and pushed device pages become one stage per device: device tabs in the toolbar, the mouse's button map or the camera's picture filling the window, settings in floating glass panels, and profiles in a bottom bar (`docs/superpowers/specs/2026-12-23-main-window-stage-design.md`, `docs/plans/phase-10.md`).
+- The deployment target rises to macOS 27.
+
+**Done when:** every setting is still there, the camera's picture is whole and keeps running through a resize, and the user signs off the look. Built 23 Dec 2026; hardware checks and sign-off pending.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -191,7 +198,7 @@ Key facts from reading the upstream code:
 | Brio vendor selectors not readable back (2a) | Windows USB capture. FOV falls back to zoom presets; HDR-off may persist on the camera anyway. |
 | Upstream churn (pre-1.0, protocol bumps every release, `openlogi-core` types change) | Never edit upstream crates. Rebase on upstream regularly; bridge fixes are the only expected conflicts. |
 | TCC permissions reset on every rebuild | Resolved in Phase 5: the embedded MXBar Agent helper, signed with the Personal Team certificate, keeps its grants across reinstalls. |
-| Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. macOS 26 target keeps the option open; add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
+| Work Mac blocks the app (MDM, Input Monitoring/Accessibility) | Deferred. MXBar needs macOS 27 (Phase 10); add Developer ID + notarisation from the backlog if a work Mac ever needs it, and ask IT first. |
 | Preview capture changes the format another app gets | Only set the device format while another client holds the camera when the user picks a resolution; never automatically. |
 
 ## Decisions log (21 Dec 2026)
@@ -242,3 +249,11 @@ Phase 9 (22 Dec 2026), which replaces the Phase 8 entries it contradicts:
 - The location comes from a city search. The search text goes to Apple's Maps service; there are no typed coordinates and no Location permission.
 - The menu bar icon shows light, camera and low battery at one fixed width. The floating preview stays MXBar's own window, hidden from screen sharing, with the feel of the system's picture in picture.
 - The mouse page's cards are Pointer, Scrolling, Wheel & Panel and Advanced. Tracking speed stays in DPI and can be typed. The home page stays, with no sidebar.
+
+Phase 10 (23 Dec 2026), which replaces the entries it contradicts:
+
+- The window is the open device's stage, chosen from mockups over a sidebar and over a light refresh of the home page. There's no home page: devices are tabs in the system toolbar, the device fills the window, its settings float at the trailing edge and its profiles sit in a bottom bar.
+- macOS 27 only: MXBar no longer runs on macOS 26.
+- A fresh launch opens on the first shown device, so neither the camera nor the key light starts without the Brio being chosen. The device last shown isn't remembered across launches.
+- Settings are in glass panels, with a still grey light behind them at half the strength first tried. The camera's picture glows in the window behind the stage.
+- The window has a tab for each device in `DeviceID.shown`: the MX Master 4 and the MX Brio, and the MX Anywhere 3S when it's added back.
