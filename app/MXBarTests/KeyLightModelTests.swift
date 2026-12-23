@@ -52,7 +52,7 @@ final class KeyLightModelTests {
         model.cameraChanged(isStreaming: false)
         #expect(model.isOn)
         try await wait { !model.isOn }
-        #expect(driver.sent == [.ordered([.temperature(5600), .brightness(80)]), .ordered([.brightness(0)])])
+        #expect(driver.sent == [.ordered([.temperature(5600), .brightness(95)]), .ordered([.brightness(0)])])
     }
 
     @Test func aHandoverStopsTheGraceTimer() async throws {
@@ -90,25 +90,27 @@ final class KeyLightModelTests {
         let model = model(interval: .milliseconds(10))
         model.commitBrightness(50)
         #expect(model.kelvin == 5600)
-        time += 6 * 3600 // 18:00, halfway down
-        try await wait { model.kelvin == 4400 }
-        #expect(driver.sent.last == .ordered([.temperature(4400)]))
+        time += 6 * 3600 // 18:00, an hour before sunset
+        try await wait { model.kelvin == 3900 }
+        #expect(driver.sent.last == .ordered([.temperature(3900)]))
         #expect(driver.sent.count == 2)
     }
 
     @Test func theBrightnessFollowsTheClock() async throws {
         let model = model(interval: .milliseconds(10))
         model.setOn(true)
-        time += 6 * 3600 // 18:00, halfway down
-        try await wait { model.brightness == 45 }
-        #expect(driver.sent.last == .ordered([.temperature(4400), .brightness(45)]))
+        time += 6 * 3600 // 18:00, an hour before sunset
+        try await wait { model.brightness == 48 }
+        #expect(driver.sent.last == .ordered([.temperature(3900), .brightness(48)]))
         #expect(driver.sent.count == 2)
     }
 
-    /// A curve with its points by day at `brightness` and `kelvin`.
+    /// A curve with its two points furthest into the day, those either side
+    /// of noon, at `brightness` and `kelvin`.
     private func curve(_ curve: LightCurve, brightness: Int = 80, kelvin: Int = 5600) -> LightCurve {
+        let furthest = curve.points.map { abs($0.offsetMinutes) }.max()
         var curve = curve
-        for id in [1, 2] {
+        for id in curve.points.filter({ abs($0.offsetMinutes) == furthest }).map(\.id) {
             curve.setBrightness(brightness, of: id)
             curve.setKelvin(kelvin, of: id)
         }
@@ -152,16 +154,16 @@ final class KeyLightModelTests {
     @Test func aSteadyValueIsOfferedAndKept() async throws {
         let model = model(keepDelay: .milliseconds(20))
         model.setOn(true)
-        model.commitBrightness(95)
+        model.commitBrightness(70)
         #expect(model.keepPrompt == nil)
-        let offer = KeepOffer(brightness: 95, kelvin: nil, differences: [.brighter])
+        let offer = KeepOffer(brightness: 70, kelvin: nil, differences: [.dimmer])
         try await wait { model.keepPrompt == .offer(offer, at: time) }
         driver.sent = []
         model.keep()
         #expect(model.keepPrompt == .kept(offer, at: time, isWholeNight: false))
         #expect(model.brightnessMode == .auto)
-        #expect(model.brightness == 95)
-        #expect(model.schedule.level(at: time).percent == 95)
+        #expect(model.brightness == 70)
+        #expect(model.schedule.level(at: time).percent == 70)
         // The light already has it.
         #expect(driver.sent.isEmpty)
         #expect(self.model().schedule.curve == model.schedule.curve)
@@ -170,7 +172,7 @@ final class KeyLightModelTests {
     @Test func undoPutsTheCurveBackAndLeavesTheLightAsItIs() async throws {
         let model = model(keepDelay: .milliseconds(20))
         model.setOn(true)
-        model.commitBrightness(95)
+        model.commitBrightness(70)
         model.commitTemperature(4000)
         try await wait { model.keepPrompt != nil }
         model.keep()
@@ -178,7 +180,7 @@ final class KeyLightModelTests {
         #expect(model.schedule.curve == LightCurve())
         #expect(self.model().schedule.curve == LightCurve())
         #expect(model.brightnessMode == .manual)
-        #expect(model.brightness == 95)
+        #expect(model.brightness == 70)
         #expect(model.temperatureMode == .manual(4000))
         // Taken back, so not offered again until something else is set.
         try await Task.sleep(for: .milliseconds(60))
@@ -197,7 +199,7 @@ final class KeyLightModelTests {
         driver.sent = []
         model.keep()
         #expect(model.keepPrompt == .kept(offer, at: time, isWholeNight: true))
-        #expect(model.schedule.curve == LightCurve(nightBrightness: 15))
+        #expect(model.schedule.curve.points.map(\.brightness) == LightCurve().points.map { $0.brightness == 10 ? 15 : $0.brightness })
         #expect(model.brightnessMode == .auto)
         #expect(driver.sent.isEmpty)
         model.undoKeep()
@@ -208,7 +210,7 @@ final class KeyLightModelTests {
 
     @Test func undoAfterTheLightWentDarkOnlyPutsTheCurveBack() async throws {
         let model = model(keepDelay: .milliseconds(20))
-        model.commitBrightness(95)
+        model.commitBrightness(70)
         try await wait { model.keepPrompt != nil }
         model.keep()
         model.setOn(false)
@@ -222,7 +224,7 @@ final class KeyLightModelTests {
     @Test func theOfferGoesWithAutoOrTheLight() async throws {
         let model = model(keepDelay: .milliseconds(20))
         for end in [{ model.useAutoBrightness() }, { model.setOn(false) }] {
-            model.commitBrightness(95)
+            model.commitBrightness(70)
             try await wait { model.keepPrompt != nil }
             #expect(model.keepPrompt != nil)
             end()
@@ -247,12 +249,12 @@ final class KeyLightModelTests {
     /// The curve moves on while the light stays as set.
     @Test func theOfferFollowsTheClock() async throws {
         let model = model(interval: .milliseconds(10), keepDelay: .zero)
-        model.commitBrightness(80)
+        model.commitBrightness(95)
         model.commitTemperature(5600)
         #expect(model.keepPrompt == nil)
         time += 7 * 3600
         try await wait { model.keepPrompt != nil }
-        let offer = KeepOffer(brightness: 80, kelvin: 5600, differences: [.brighter, .cooler])
+        let offer = KeepOffer(brightness: 95, kelvin: 5600, differences: [.brighter, .cooler])
         #expect(model.keepPrompt == .offer(offer, at: time))
     }
 
@@ -311,7 +313,7 @@ final class KeyLightModelTests {
         model.setOn(true)
         driver.onDongleChange?(false)
         driver.onDongleChange?(true)
-        #expect(driver.sent == Array(repeating: .ordered([.temperature(5600), .brightness(80)]), count: 2))
+        #expect(driver.sent == Array(repeating: .ordered([.temperature(5600), .brightness(95)]), count: 2))
     }
 
     @Test func settingsSurviveARelaunch() throws {
@@ -351,6 +353,26 @@ final class KeyLightModelTests {
         first.commitCurve(edited, as: .movePoint(1))
         // The old values are still there, and aren't read again.
         #expect(model().schedule == SunSchedule(curve: edited))
+    }
+
+    private var savedCurve: LightCurve? {
+        store.data(forKey: "keyLight.curve").flatMap { try? JSONDecoder().decode(LightCurve.self, from: $0) }
+    }
+
+    /// The four points every setup began with, until the curve of ten.
+    @Test func aSavedCurveNeverChangedFromTheFirstDefaultGetsTheNewOne() throws {
+        store.set(try JSONEncoder().encode(LightCurve.firstDefault), forKey: "keyLight.curve")
+        #expect(model().schedule.curve == LightCurve())
+        #expect(savedCurve == LightCurve())
+        #expect(model().schedule.curve == LightCurve())
+    }
+
+    @Test func aSavedCurveThatWasChangedIsLeftAlone() throws {
+        var changed = LightCurve.firstDefault
+        changed.setBrightness(81, of: 1)
+        store.set(try JSONEncoder().encode(changed), forKey: "keyLight.curve")
+        #expect(model().schedule.curve == changed)
+        #expect(savedCurve == changed)
     }
 
     @Test func aSavedCurveThatCannotBeReadFallsBack() {

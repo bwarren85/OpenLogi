@@ -48,7 +48,7 @@ struct LightCurve: Equatable, Sendable {
         let minute: Double
     }
 
-    static let pointLimits = 2...8
+    static let pointLimits = 2...12
     /// The closest two points may be put, in minutes.
     static let minimumGap = 15.0
     static let dayMinutes = 1440.0
@@ -66,9 +66,35 @@ struct LightCurve: Equatable, Sendable {
         }
     }
 
+    /// The curve a new setup starts with, and Reset Curve returns to. The
+    /// temperature follows the sun's height the way Home Assistant's Adaptive
+    /// Lighting does: warmest at the horizon, rising as one minus the square
+    /// of the distance from noon, here for a twelve-hour day between 3200 and
+    /// 5600 K. The brightness rises with it from 10% overnight to 95%. Apple
+    /// publishes no figures for the Home app's Adaptive Lighting.
+    init() {
+        let rise: [(offset: Int, brightness: Int, kelvin: Int)] = [
+            (-30, 10, 3200), (30, 35, 3600), (90, 60, 4300), (180, 82, 5000), (300, 95, 5600),
+        ]
+        let morning = rise.enumerated().map { index, step in
+            Point(id: index, anchor: .sunrise, offsetMinutes: step.offset, brightness: step.brightness, kelvin: step.kelvin)
+        }
+        // The evening is the morning backwards.
+        let evening = rise.reversed().enumerated().map { index, step in
+            Point(id: rise.count + index, anchor: .sunset, offsetMinutes: -step.offset,
+                  brightness: step.brightness, kelvin: step.kelvin)
+        }
+        points = morning + evening
+    }
+
+    /// What `init()` gave before the curve above: four points, from 10% and
+    /// 3200 K to 80% and 5600 K. A saved curve still equal to it was never
+    /// changed, so it's replaced.
+    static let firstDefault = LightCurve(day: 5600, evening: 3200, dayBrightness: 80, nightBrightness: 10)
+
     /// From a value by day and one by night: the night's at sunrise and
     /// sunset, the day's from two hours after sunrise to two before sunset.
-    init(day: Int = 5600, evening: Int = 3200, dayBrightness: Int = 80, nightBrightness: Int = 10) {
+    init(day: Int, evening: Int, dayBrightness: Int, nightBrightness: Int) {
         let brightness = [nightBrightness, dayBrightness].map { $0.clamped(to: KeyLightAutomation.brightnessRange) }
         let kelvin = [evening, day].map(KeyLightCommand.steppedKelvin)
         func point(_ id: Int, _ anchor: Point.Anchor, _ offset: Int, day: Int) -> Point {
