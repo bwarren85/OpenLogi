@@ -276,6 +276,8 @@ private struct Layout {
     private var heights: [MouseControl: CGFloat]
 
     private static let gap: CGFloat = 16
+    /// How much of the stage's height the mouse may take.
+    private static let heightShare: CGFloat = 0.78
     /// Space between stacked callouts.
     private static let spacing: CGFloat = 6
 
@@ -285,7 +287,9 @@ private struct Layout {
         self.heights = heights
         let controls = Array(heights.keys)
         let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
-        let height = min(size.height, maxWidth / aspect)
+        // Short of the stage's height, to stand clear of the toolbar above
+        // and the bottom bar below.
+        let height = min(size.height * Self.heightShare, maxWidth / aspect)
         let width = height * aspect
         image = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
                        width: width, height: height)
