@@ -80,7 +80,7 @@ final class StatusItem: NSObject {
         // time it without a click.
         if ProcessInfo.processInfo.environment["MXBAR_PANEL"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.open() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.close() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.close(animated: true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in self?.open() }
         }
         #endif

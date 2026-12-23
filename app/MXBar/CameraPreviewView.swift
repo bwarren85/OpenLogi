@@ -223,9 +223,15 @@ final class PreviewLayerView: NSView {
     private func renew() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        previewLayer?.removeFromSuperlayer()
-        previewLayer?.session = nil
-        previewLayer = nil
+        if let old = previewLayer {
+            old.removeFromSuperlayer()
+            previewLayer = nil
+            // Leaving a session that's stopping waits for it, some 0.4 s, so
+            // that's done off the main thread, where it held up the panel's
+            // closing. The layer is out of the view by then.
+            nonisolated(unsafe) let leaving = old
+            DispatchQueue.global(qos: .utility).async { leaving.session = nil }
+        }
         CATransaction.commit()
         // Joining a running session can hold the main thread for a moment, so
         // it waits until what's showing this view is on screen.
