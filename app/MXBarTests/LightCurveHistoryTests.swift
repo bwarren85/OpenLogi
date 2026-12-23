@@ -23,8 +23,7 @@ final class LightCurveHistoryTests {
     private let light = SilentLight()
     private let clock: Clock
     private let manager = UndoManager()
-    private let suite = "mxbar-tests-\(UUID().uuidString)"
-    private let store: UserDefaults
+    private let store = TestStore()
     private let model: KeyLightModel
     private var history: LightCurveHistory { model.curveHistory }
 
@@ -34,12 +33,10 @@ final class LightCurveHistoryTests {
         let clock = Clock(try #require(
             Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 5, hour: 12))))
         self.clock = clock
-        store = try #require(UserDefaults(suiteName: suite))
         model = KeyLightModel(driver: light, store: store, now: { clock.now }, keepDelay: .zero)
         model.curveHistory.use(manager)
     }
 
-    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
     /// The default curve with its two points either side of noon at `brightness`.
     private func curve(_ brightness: Int) -> LightCurve {

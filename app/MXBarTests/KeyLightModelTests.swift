@@ -23,18 +23,15 @@ private final class FakeLight: KeyLightSending {
 
 @MainActor
 final class KeyLightModelTests {
-    private let suite = "mxbar-tests-\(UUID().uuidString)"
-    private let store: UserDefaults
+    private let store = TestStore()
     private let driver = FakeLight()
     /// Noon, by the clock the fixed times use.
     private var time: Date
 
     init() throws {
-        store = try #require(UserDefaults(suiteName: suite))
         time = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 5, hour: 12)))
     }
 
-    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
     private func model(grace: Duration = .seconds(60), launchGrace: Duration = .seconds(60),
                        interval: Duration = .seconds(60), keepDelay: Duration = .seconds(60)) -> KeyLightModel {
