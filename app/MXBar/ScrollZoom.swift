@@ -2,10 +2,18 @@ import AppKit
 
 /// Scroll-wheel zoom over the preview. SwiftUI has no scroll-wheel gesture on
 /// the Mac, so a local event monitor takes wheel events while the pointer is
-/// over the preview, and saves the zoom once the wheel rests.
+/// over the preview, and saves the zoom once the wheel rests. The monitor sees
+/// every event in the app, so those over a panel covering the preview are left
+/// to scroll the panel.
 @MainActor
 final class ScrollZoom {
-    var hovering = false
+    /// Where the pointer is on the preview, covered or not.
+    var pointer: CGPoint?
+    /// The part of the preview no panel covers.
+    var clearPart = CGRect.zero
+    /// Whether the wheel zooms. Worked out for each event, as panels come and
+    /// go under a pointer that stays still.
+    var isOverPicture: Bool { pointer.map(clearPart.contains) ?? false }
     /// The zoom last sent while scrolling, until it's saved.
     private(set) var zoom: Int32?
     private var monitor: Any?
@@ -20,7 +28,7 @@ final class ScrollZoom {
     func start(_ handle: @escaping (NSEvent) -> Void) {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, self.hovering, event.scrollingDeltaY != 0 else { return event }
+            guard let self, self.isOverPicture, event.scrollingDeltaY != 0 else { return event }
             handle(event)
             return nil
         }
@@ -32,7 +40,7 @@ final class ScrollZoom {
     func stop(saving: Bool = true) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
-        hovering = false
+        pointer = nil
         if !saving { save = nil }
         finish()
     }

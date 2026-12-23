@@ -32,4 +32,18 @@ struct StageLayoutTests {
     func aPictureWithoutRoomHasNoSize(room: CGSize) {
         #expect(StageLayout.fitted(aspect: 16.0 / 9, in: room) == .zero)
     }
+
+    @Test(arguments: [
+        (x: 100, covered: 376, isClear: true),   // left of the panels
+        (x: 323.5, covered: 376, isClear: true),
+        (x: 324, covered: 376, isClear: false),  // on their edge
+        (x: 600, covered: 376, isClear: false),  // over them
+        (x: 600, covered: 0, isClear: true),     // panels hidden, or beside
+        (x: 100, covered: 700, isClear: false),  // nothing left
+        (x: 100, covered: 900, isClear: false),
+    ] as [(x: CGFloat, covered: CGFloat, isClear: Bool)])
+    func panelsOverThePictureTakeTheirPart(x: CGFloat, covered: CGFloat, isClear: Bool) {
+        let clear = StageLayout.clearPart(of: CGSize(width: 700, height: 400), covered: covered)
+        #expect(clear.contains(CGPoint(x: x, y: 200)) == isClear)
+    }
 }
