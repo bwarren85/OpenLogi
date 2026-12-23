@@ -155,8 +155,8 @@ private struct ThirdsGrid: Shape {
 /// Hosts an `AVCaptureVideoPreviewLayer` on the shared session.
 struct PreviewLayer: NSViewRepresentable {
     let session: AVCaptureSession
-    /// Each start of the session gives the layer a new connection, which has
-    /// to be told to mirror. This changing is what has that done.
+    /// Each start of the session is given a new layer: one that was there
+    /// before the session had its picture draws it small in its frame.
     let isRunning: Bool
     let mirrored: Bool
     let gravity: AVLayerVideoGravity
@@ -166,25 +166,32 @@ struct PreviewLayer: NSViewRepresentable {
     }
 
     func updateNSView(_ view: PreviewLayerView, context: Context) {
-        view.previewLayer.videoGravity = gravity
+        view.isRunning = isRunning
+        view.gravity = gravity
         view.mirrored = mirrored
     }
 }
 
 final class PreviewLayerView: NSView {
-    let previewLayer: AVCaptureVideoPreviewLayer
+    private let session: AVCaptureSession
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+
+    var isRunning = false {
+        didSet { if isRunning != oldValue { renew() } }
+    }
+
+    var gravity: AVLayerVideoGravity = .resizeAspect {
+        didSet { previewLayer?.videoGravity = gravity }
+    }
 
     var mirrored = true {
         didSet { applyMirroring() }
     }
 
     init(session: AVCaptureSession) {
-        previewLayer = AVCaptureVideoPreviewLayer(session: session)
+        self.session = session
         super.init(frame: .zero)
-        // The view's own layer, so it is always the view's size. As a
-        // sublayer sized in `layout()` it could be left at an earlier, smaller
-        // size when the picture's frame changed without the window's.
-        layer = previewLayer
+        layer = CALayer()
         wantsLayer = true
     }
 
@@ -193,12 +200,33 @@ final class PreviewLayerView: NSView {
 
     override func layout() {
         super.layout()
-        // The connection exists once the session has its input.
-        applyMirroring()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer?.frame = bounds
+        CATransaction.commit()
+    }
+
+    /// A layer for this run of the session, or none while it isn't running.
+    private func renew() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer?.removeFromSuperlayer()
+        previewLayer?.session = nil
+        previewLayer = nil
+        if isRunning {
+            let fresh = AVCaptureVideoPreviewLayer(session: session)
+            fresh.videoGravity = gravity
+            fresh.frame = bounds
+            fresh.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            layer?.addSublayer(fresh)
+            previewLayer = fresh
+            applyMirroring()
+        }
+        CATransaction.commit()
     }
 
     private func applyMirroring() {
-        guard let connection = previewLayer.connection, connection.isVideoMirroringSupported else { return }
+        guard let connection = previewLayer?.connection, connection.isVideoMirroringSupported else { return }
         connection.automaticallyAdjustsVideoMirroring = false
         connection.isVideoMirrored = mirrored
     }
