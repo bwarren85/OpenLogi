@@ -4,9 +4,14 @@
 Run from Terminal, with Full Disk Access turned on for Terminal:
   /usr/bin/python3 scripts/reset-menu-bar-entry.py
   /usr/bin/python3 scripts/reset-menu-bar-entry.py --restore <backup>
+  /usr/bin/python3 scripts/reset-menu-bar-entry.py --forget <bundle id> [<bundle id> …]
 
 Quits Emmex and Tuck, backs up macOS's list, removes only Emmex's entries,
 then reopens both. Why: docs/plans/phase-5.md, "Menu bar icon on macOS 27".
+
+--forget removes other apps' entries by bundle identifier and leaves Emmex's
+alone: for an app that's gone but still listed in System Settings > Menu Bar,
+such as a test build (com.bwarren85.mxbar.debug).
 """
 import json, os, plistlib, subprocess, sys, tempfile, time
 
@@ -49,8 +54,17 @@ def write(domain):
         subprocess.run(["defaults", "import", PLIST, f.name], check=True)
 
 
+FORGET = sys.argv[2:] if sys.argv[1:2] == ["--forget"] else []
+if sys.argv[1:2] == ["--forget"] and not FORGET:
+    sys.exit("Give at least one bundle identifier after --forget.")
+NAME = ", ".join(FORGET) or "Emmex"
+
+
 def ours(value):
-    return "com.bwarren85.mxbar" in json.dumps(value, default=str)
+    text = json.dumps(value, default=str)
+    if FORGET:
+        return any(bundle_id in text for bundle_id in FORGET)
+    return "com.bwarren85.mxbar" in text
 
 
 def show(title, pairs):
@@ -79,15 +93,17 @@ def restart_menu_bar():
 
 
 def reopen():
-    subprocess.run(["open", "-g", "/Applications/Emmex.app"], check=False)
-    time.sleep(5)
-    show("Rebuilt entry:", read()[1])
+    if not FORGET:
+        subprocess.run(["open", "-g", "/Applications/Emmex.app"], check=False)
+        time.sleep(5)
+        show("Rebuilt entry:", read()[1])
     subprocess.run(["open", "-g", "/Applications/Tuck.app"], check=False)
 
 
 read()  # Stop before quitting anything if the list can't be read.
 if not TEST:
-    quit_app("com.bwarren85.mxbar")
+    if not FORGET:
+        quit_app("com.bwarren85.mxbar")
     quit_app("local.brad.Tuck")
     time.sleep(1)
 
@@ -97,7 +113,7 @@ if sys.argv[1:2] == ["--restore"]:
     say("Restored.")
 else:
     domain, pairs = read()
-    show("Entries that mention Emmex:", pairs)
+    show(f"Entries that mention {NAME}:", pairs)
     kept = []
     for key, entry in pairs:
         if ours(key):
@@ -106,17 +122,17 @@ else:
             left = [m for m in entry.get("menuItemLocations", []) if not ours(m)]
             entry = {**entry, "menuItemLocations": left}
             if not left or ours(entry):
-                stop("another app's entry is tied to Emmex in a way this script doesn't handle.")
+                stop(f"another app's entry is tied to {NAME} in a way this script doesn't handle.")
         kept.append((key, entry))
     if kept == pairs:
-        stop("nothing in it mentions Emmex.")
+        stop(f"nothing in it mentions {NAME}.")
     backup = os.path.join(OUT, time.strftime("menu-bar-backup-%Y%m%d-%H%M%S.plist"))
     with open(backup, "wb") as f:
         plistlib.dump(domain, f)
     flat = [x for pair in kept for x in pair]
     domain[KEY] = plistlib.dumps(flat, fmt=plistlib.FMT_BINARY) if isinstance(domain[KEY], bytes) else flat
     write(domain)
-    show(f"Removed; {len(pairs)} entries -> {len(kept)}. Left that mention Emmex:", read()[1])
+    show(f"Removed; {len(pairs)} entries -> {len(kept)}. Left that mention {NAME}:", read()[1])
     say(f"Backup: {os.path.abspath(backup)}")
 
 if not TEST:
