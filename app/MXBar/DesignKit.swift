@@ -80,11 +80,30 @@ extension View {
     }
 }
 
+extension View {
+    /// A borderless text button in a settings panel. The system's own grey is
+    /// too faint for text on glass in light appearance.
+    func panelTextButton() -> some View { modifier(PanelTextButton()) }
+}
+
+private struct PanelTextButton: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
+            // A colour of its own stops it dimming when it's disabled.
+            .opacity(isEnabled ? 1 : 0.35)
+    }
+}
+
 /// A selectable capsule, for camera profiles.
 struct Chip: View {
     let title: String
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.self) private var environment
     @State private var hovering = false
 
     var body: some View {
@@ -93,7 +112,7 @@ struct Chip: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(isSelected ? AnyShapeStyle(textOnAccent) : AnyShapeStyle(.primary))
                 .background(background, in: .capsule)
                 .contentShape(.capsule)
         }
@@ -102,6 +121,9 @@ struct Chip: View {
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    /// Black or white, whichever reads on the user's accent colour.
+    private var textOnAccent: Color { Color.accentColor.resolve(in: environment).readableText }
 
     private var background: AnyShapeStyle {
         if isSelected { return AnyShapeStyle(Color.accentColor) }

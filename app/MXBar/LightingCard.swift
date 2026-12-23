@@ -84,7 +84,7 @@ private struct ThroughTheDay: View {
                 }
                 Spacer(minLength: 0)
                 Button("Reset Curve…") { isConfirmingReset = true }
-                    .buttonStyle(.borderless)
+                    .panelTextButton()
                     .disabled(curve == LightCurve())
                     .help("Go back to MXBar's starting curve")
                     .confirmationDialog("Reset the curve?", isPresented: $isConfirmingReset) {

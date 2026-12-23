@@ -58,7 +58,7 @@ components:
     padding: "4px 10px"
   chip-selected:
     backgroundColor: "{colors.accent}"
-    textColor: "#FFFFFF"
+    textColor: "#000000"
     rounded: "{rounded.capsule}"
     padding: "4px 10px"
   capsule-slider:
@@ -122,7 +122,7 @@ A neutral system palette with one user-chosen accent and a small set of state co
 ### Hierarchy
 - **Card title** (`.headline`, 13 pt semibold): settings panel titles, notice titles, "Key Light" in the menu bar panel.
 - **Body** (`.body`, 13 pt): row names, values (monospaced digits), the panel's warning line.
-- **Away line** (`.title3`, secondary): under the render of a mouse MXBar can't find, what to do about it.
+- **Away line** (`.title3`): under the render of a mouse MXBar can't find, what to do about it.
 - **Note** (`.callout`, 12 pt): panel notes, the resolution note in Framing, the wheel mode's description, the chart's value tags, the legend over the apps capsule; in the menu bar panel, the capsules over the picture, the battery line, the Keep line and the light's problem line.
 - **Caption** (`.caption`, 10 pt): a callout's control name, the chart's axes.
 
@@ -138,7 +138,7 @@ The toolbar's tabs and status use the system's own text sizes.
 - **Settings panels:** a column 360 pt wide, 16 pt in from the trailing edge, scrolling under a 24 pt fade at its top. 10 pt between panels. The stage, banner and bar take the space the column leaves. In a window narrower than 860 pt the stage takes the full width and the column floats over it; the banner and bar stay centred in the space the column leaves.
 - **Hiding the panels:** the toolbar's Show/Hide Settings Panels button (⌃⌘I, also in the View menu) slides the column out and the stage takes the full width. One choice for the whole window, remembered across launches. The slide is 0.25 s ease-out, instant under Reduce Motion. The stage is the same view in every arrangement, so a live picture keeps running through a resize or a toggle.
 - **Mouse page:** the button map on the stage, as large as fits (at least 360 pt tall), with the apps capsule centred under it. While the buttons are being read there's a spinner, or a Try Again button. The panels, in order: the open app's scrolling (only while an app's profile is open on the MX Master 4), Pointer, Scrolling, Wheel & Panel ("Wheel" on the MX Anywhere 3S, which has no panel), Advanced. A mouse MXBar can't find keeps its tab and page: its render (or symbol) at 40% with a line saying what to do, no bottom bar and no panels, and the toggle disabled.
-- **Camera page:** the picture on the stage, whole, in the stream's shape (16:9 until it's known), with 16 pt corners; the bottom bar under it. The panels, in order: Framing (field of view, zoom, pan, tilt, resolution and frame rate), Lighting, Exposure, Colour, Focus. Lighting doesn't wait for the camera to be read. Without the camera a placeholder takes the picture's shape and says "The camera isn't connected", the bottom bar goes and Lighting is the only panel; everything comes back in place when the camera does. Once visited the page stays in the window, out of sight and with the camera let go while another tab is shown.
+- **Camera page:** the picture on the stage, whole, in the stream's shape (16:9 until it's known), with 16 pt corners; the bottom bar under it. The panels, in order: Framing (field of view, zoom, pan, tilt, resolution and frame rate), Lighting, Exposure, Colour, Focus. Lighting doesn't wait for the camera to be read. Without the camera a placeholder takes the picture's shape and says "The camera isn't connected", the bottom bar goes and Lighting is the only panel; a message on the stage is centred in what the panels leave uncovered; everything comes back in place when the camera does. Once visited the page stays in the window, out of sight and with the camera let go while another tab is shown.
 - **Inside panels:** 4 pt stack, each row padded 6 pt vertically with a hairline divider between rows; rows put the name leading and the control trailing (12 pt minimum gap, 22 pt minimum height). Slider rows put name and value above the track.
 - **Choices** (chips) sit in a row. DPI presets go under their name when they don't fit beside it; camera profiles collapse into one menu when they don't fit the bottom bar.
 
@@ -181,15 +181,15 @@ A 340 pt popover from the callout: headline control name, then one row per slot 
 How a connected mouse reaches the Mac, after its battery: the Logi Bolt mark (traced from upstream's `bolt.svg`, drawn as a SwiftUI shape in the text's colour, 13 pt in the toolbar's status, labelled "Logi Bolt" for VoiceOver and on hover), or the Bluetooth mark, drawn the same way as a 2.2-unit stroke on a 24-unit grid (SF Symbols has no Bluetooth glyph for apps) and labelled "Bluetooth".
 
 ### Battery Meter
-Percentage (monospaced, secondary) then a capsule bar: track in quiet fill, fill in green, amber or red by level, minimum 4 pt so empty still shows. Bar 26 pt long in the menu panel, 34 pt in the toolbar, height 38% of its length. A white bolt overlays it while charging. Reads as one accessibility element.
+Percentage (monospaced; secondary in the menu panel, primary in the toolbar) then a capsule bar: track in quiet fill, fill in green, amber or red by level, minimum 4 pt so empty still shows. Bar 26 pt long in the menu panel, 34 pt in the toolbar, height 38% of its length. A white bolt overlays it while charging. Reads as one accessibility element.
 
 ### Panels and Cards
-- **Settings Panel:** content-sized regular glass, 16 pt corners, 14 pt padding. Headline title with no symbol (the device is the only image), hairline-split rows, optional callout note. All text is primary: secondary is too faint on glass, so size and weight carry the hierarchy.
+- **Settings Panel:** content-sized regular glass, 16 pt corners, 14 pt padding. Headline title with no symbol (the device is the only image), hairline-split rows, optional callout note. All text is primary, borderless text buttons (Reset, Add) included: secondary is too faint on glass, so size and weight carry the hierarchy.
 - **Disclosure Panel:** a settings panel that opens from its title, for what's set once if ever. A chevron leads the title and turns a quarter as the rows fade in over 0.2 s (at once under Reduce Motion). Closed until it's opened, then remembered. Only the mouse page's Advanced panel is one.
 - **Card:** content-sized, card fill, 12 pt corners, 12 pt padding. In the menu bar panel, and the button map's fallback grid when there's no render (4 pt padding).
 
 ### Chips
-Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill and white text when selected, with the selected trait for accessibility. Unselected chips darken to `.fill.secondary` on hover; selection changes ease over 0.15 s. "Custom" shows as a selected, inert chip when no profile matches. Camera profile chips are in the bottom bar, DPI presets in the Pointer panel.
+Capsule buttons for camera profiles and DPI presets: 10 by 4 pt padding, quiet fill and primary text at rest; accent fill when selected, with the selected trait for accessibility. The text on it is white where white has 4.5:1 on the user's accent colour, else black, as on the default blue. Unselected chips darken to `.fill.secondary` on hover; selection changes ease over 0.15 s. "Custom" shows as a selected, inert chip when no profile matches. Camera profile chips are in the bottom bar, DPI presets in the Pointer panel.
 
 ### Inputs / Fields
 Native controls, small control size for switches and buttons inside panels: `.switch` toggles, sliders without tick marks (values snap in code), segmented pickers for the field of view and the scroll wheel, pop-up menus for resolution and frame rate (in Framing, with a note on who else the choice affects), report rate, anti-flicker and the light's channel, button-style "Auto" toggles beside the camera's sliders. While Auto is on its slider is disabled but keeps its value and position, showing what the camera had chosen at the last read (not polled, since every read seizes the camera); a slider another Auto sets, such as Gain under auto exposure, shows an "Auto" label instead of a toggle. The camera's sliders write to the device while dragging and save on release; a mouse's write on release.

@@ -132,6 +132,7 @@ struct PreviewMessage: View {
         }
         .multilineTextAlignment(.center)
         .padding()
+        .clearOfPanels()
     }
 }
 

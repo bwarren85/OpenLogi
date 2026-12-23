@@ -53,6 +53,7 @@ struct CameraPanelView: View {
 /// it while the camera is away.
 private struct CameraStage: View {
     @Environment(CameraPreview.self) private var preview
+    @Environment(\.widthUnderPanels) private var covered
     let isConnected: Bool
     /// MXBar has looked, and the camera isn't there.
     let isMissing: Bool
@@ -71,6 +72,8 @@ private struct CameraStage: View {
                             .overlay { if isMissing { missing } }
                     }
                 }
+                // The picture's own share, where it's narrower than the stage.
+                .environment(\.widthUnderPanels, max(0, covered - (area.size.width - size.width) / 2))
                 .frame(width: size.width, height: size.height)
                 .clipShape(.rect(cornerRadius: Design.panelRadius, style: .continuous))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
