@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// MXBar's shared visual pieces. The direction lives in `DESIGN.md`: system
-/// materials and SF Pro, cards sized to their content, colour for state.
+/// materials and SF Pro, settings on glass panels, colour for state.
 enum Design {
     /// Corner radius of cards and chips' containers.
     static let cardRadius: CGFloat = 12
@@ -13,26 +13,6 @@ enum Design {
     static let panelGap: CGFloat = 10
     /// Width of the column of settings panels.
     static let panelColumnWidth: CGFloat = 360
-}
-
-/// A device's tile: its symbol on a rounded square, tinted while the device
-/// is connected.
-struct DeviceTile: View {
-    let id: DeviceID
-    var size: CGFloat = 32
-    var isPresent: Bool
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(isPresent ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(.fill.tertiary))
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: id.systemImage)
-                    .font(.system(size: size * 0.5, weight: .medium))
-                    .foregroundStyle(isPresent ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-            }
-            .accessibilityHidden(true)
-    }
 }
 
 /// A battery's charge as a small bar plus its percentage, coloured by level.
@@ -129,7 +109,7 @@ struct Chip: View {
     }
 }
 
-// MARK: Pages
+// MARK: Panels
 
 /// A glass panel of settings: a title, rows split by hairlines, and an
 /// optional note under them.
@@ -293,73 +273,8 @@ private struct WriteSpinner: View {
     }
 }
 
-/// The large name at the top of a page.
-struct PageTitle: View {
-    let title: String
-
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        Text(title)
-            .font(.system(size: 40, weight: .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-    }
-}
-
-/// The top of a device's page: its render (or tile), name, state and battery.
-struct DeviceHeader: View {
-    @Environment(AgentModel.self) private var model
-    let id: DeviceID
-    let isPresent: Bool
-    let status: String
-    var battery: Battery?
-    /// How a connected mouse reaches the Mac, shown after the status.
-    var transport: Transport?
-    /// The camera is streaming: the dot turns red.
-    var isLive = false
-
-    var body: some View {
-        HStack(spacing: 16) {
-            picture
-            // The name fills the render's height, as Options+ heads a device.
-            PageTitle(id.displayName)
-            Spacer(minLength: 12)
-            // The status area: state, connection and battery together.
-            HStack(spacing: 8) {
-                StatusDot(isPresent: isPresent, isLive: isLive)
-                Text(status)
-                    .foregroundStyle(.secondary)
-                if let transport {
-                    TransportBadge(transport: transport, size: 15)
-                        .foregroundStyle(.secondary)
-                }
-                if let battery {
-                    BatteryMeter(battery: battery, width: 34)
-                        .padding(.leading, 8)
-                }
-            }
-            .font(.title3)
-            .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// The device's render when one is cached, its tile otherwise. Dimmed
-    /// while the device isn't connected.
-    @ViewBuilder private var picture: some View {
-        if let image = model.images?[id] {
-            DeviceRender(image: image)
-                .frame(maxWidth: id == .brio ? 132 : 64, maxHeight: 64)
-                .opacity(isPresent ? 1 : 0.6)
-        } else {
-            DeviceTile(id: id, size: 52, isPresent: isPresent)
-        }
-    }
-}
-
-/// A device's Logitech render, scaled to fit. Decorative: the name beside it
-/// carries the meaning.
+/// A device's Logitech render, scaled to fit. Decorative: the words with it
+/// carry the meaning.
 struct DeviceRender: View {
     let image: NSImage
 
@@ -369,37 +284,6 @@ struct DeviceRender: View {
             .interpolation(.high)
             .scaledToFit()
             .accessibilityHidden(true)
-    }
-}
-
-/// Why a page has nothing to show yet, and what to do about it.
-struct NoticeCard: View {
-    let title: String
-    let message: String
-    let systemImage: String
-    var tint: Color = .secondary
-    /// A button that fixes it, such as opening System Settings.
-    var action: (title: String, perform: () -> Void)?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: systemImage)
-                .foregroundStyle(tint)
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Text(message)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let action {
-                    Button(action.title, action: action.perform)
-                        .padding(.top, 6)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 14)
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -832,42 +716,6 @@ extension CapsuleSlider {
                       range: KeyLightCommand.temperatureRange.asDoubles, step: Double(KeyLightCommand.temperatureStep),
                       spokenValue: "\(spokenPrefix)\(kelvin) Kelvin", isLit: isLit,
                       drag: { drag(Int($0)) }, adjust: { adjust(Int($0)) }, commit: { commit(Int($0)) })
-    }
-}
-
-/// A device page: header, then content, in a scrolling column of readable width.
-struct DevicePage<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                content
-            }
-            .padding(24)
-            .frame(maxWidth: 1040)
-            .frame(maxWidth: .infinity)
-        }
-        .toolbar(removing: .title)
-    }
-}
-
-/// Something went wrong, with a way to dismiss it.
-struct ProblemBanner: View {
-    let message: String
-    let dismiss: () -> Void
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.yellow)
-                .frame(width: 20)
-            Text(message)
-            Spacer(minLength: 8)
-            Button("Dismiss", action: dismiss)
-                .controlSize(.small)
-        }
-        .card(padding: 14)
     }
 }
 

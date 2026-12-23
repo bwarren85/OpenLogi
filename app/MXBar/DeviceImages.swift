@@ -1,8 +1,9 @@
 import AppKit
 import Observation
 
-/// Each device's Logitech render, fetched by the bridge into MXBar's cache
-/// and shown at the top of its page. A device without one keeps its SF Symbol.
+/// Each device's Logitech render, fetched by the bridge into MXBar's cache.
+/// A mouse's is shown on its page while it can't be found; one without a
+/// render keeps its SF Symbol.
 @MainActor
 @Observable
 final class DeviceImages {
