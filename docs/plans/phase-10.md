@@ -374,7 +374,6 @@ What the review changed:
 | The tests keep their settings in memory; 4,861 leftover preference files were deleted | `985c6fa3` |
 
 Left open when the owner asked to finalise, 23 Dec 2026:
-- The menu bar panel opens just under a second after the click. MXBar's own part takes 0.03 to 0.05 s, so the wait is before macOS asks for the panel; the log's "Panel asked for" line measures it.
-- Once, the light didn't come on with the camera. Not reproduced; the log will say why if it repeats.
-- Not seen on screen by the builder: the dimming under floating panels, and the icon closing the panel.
-- A Debug build keeps its own settings (`com.bwarren85.mxbar.debug`) and macOS can launch it in place of the installed app. After building one, unregister it with `lsregister -u`.
+- The menu bar panel and its controls are on screen about 0.2 s after it's asked for, measured from screen captures. What arrives later is the camera's picture, which has to wait for the camera to start. Not changed.
+- The panels floating over the stage in a narrow window, and the dimming under them, weren't looked at: the owner doesn't use the window that narrow.
+- A Debug build keeps its own settings (`com.bwarren85.mxbar.debug`) and macOS can launch it in place of the installed app. Delete its app bundle from Xcode's build folder after using one.
