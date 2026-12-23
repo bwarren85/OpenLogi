@@ -158,15 +158,15 @@ struct LightCurveChart: View {
         let point = placed.point, isSelected = point.id == selected
         return Circle()
             .fill(LightTint.color(kelvin: Double(point.kelvin)))
-            .frame(width: isSelected ? 13 : 9, height: isSelected ? 13 : 9)
-            .padding(2.5)
+            .frame(width: isSelected ? 9 : 6, height: isSelected ? 9 : 6)
+            .padding(1.5)
             .background(Color(white: 0.13), in: .circle)
             .overlay {
-                if isSelected { Circle().stroke(Color.accentColor, lineWidth: 3).padding(-1.5) }
+                if isSelected { Circle().stroke(Color.accentColor, lineWidth: 2).padding(-1) }
             }
             .overlay {
                 if isSelected, focused == point.id {
-                    Circle().stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-6)
+                    Circle().stroke(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3).padding(-5)
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isSelected)
