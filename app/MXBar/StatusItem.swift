@@ -179,17 +179,19 @@ final class StatusItem: NSObject {
         self.presence = presence
         let clock = ContinuousClock(), began = clock.now
         let content = makeContent(presence)
-        panel.contentView = content
         let built = clock.now
+        // Sized and placed before the content goes in. The first panel after
+        // launch would otherwise be laid out in a window with no size yet,
+        // and slide from there to its place as it faded in.
         let fitting = content.fittingSize, room = 2 * PanelPlacement.shadowRoom
         place(CGSize(width: fitting.width - room, height: fitting.height - room))
+        panel.contentView = content
         let placed = clock.now
         panel.ignoresMouseEvents = false
         let fades = PanelMotion.isOn
         panel.alphaValue = fades ? 0 : 1
         panel.makeKeyAndOrderFront(nil)
         Self.log.notice("Panel open: built \(String(describing: began.duration(to: built)), privacy: .public), sized \(String(describing: built.duration(to: placed)), privacy: .public), shown \(String(describing: placed.duration(to: clock.now)), privacy: .public)")
-        DispatchQueue.main.async { Self.log.notice("Panel open: next turn \(String(describing: began.duration(to: clock.now)), privacy: .public)") }
         // Something closed it on the way in.
         guard isOpen else { return takeDown() }
         if fades { fade(to: 1) {} }
