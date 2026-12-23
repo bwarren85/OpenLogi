@@ -36,8 +36,8 @@ enum KeyLightFailure: Error, Equatable {
     /// What to tell the user. The error codes are in the log.
     var message: String {
         switch self {
-        case .open(kIOReturnNotPermitted): "macOS didn't let MXBar use the light's dongle."
-        case .open: "MXBar couldn't open the light's dongle."
+        case .open(kIOReturnNotPermitted): "macOS didn't let Emmex use the light's dongle."
+        case .open: "Emmex couldn't open the light's dongle."
         case .send: "The light's dongle didn't take the change."
         }
     }

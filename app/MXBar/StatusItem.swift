@@ -300,7 +300,7 @@ final class StatusItem: NSObject {
     private func makePanel() -> NSPanel {
         let panel = MenuBarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered, defer: true)
-        panel.title = "MXBar"
+        panel.title = "Emmex"
         panel.level = .popUpMenu
         // On the current desktop, over a full-screen app too.
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]

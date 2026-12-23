@@ -77,7 +77,7 @@ struct MainWindow: View {
             SettingsLink {
                 Label("Settings", systemImage: "gearshape")
             }
-            .help("MXBar Settings")
+            .help("Emmex Settings")
         }
         ToolbarSpacer(.fixed)
         ToolbarItem {
@@ -169,7 +169,7 @@ extension AgentModel {
         switch id {
         case .master, .anywhere:
             guard let mouse = mouse(id) else {
-                guard connection.isConnected else { return "Waiting for MXBar Agent" }
+                guard connection.isConnected else { return "Waiting for Emmex Agent" }
                 guard permissions?.inputMonitoring != false else { return "Waiting for Input Monitoring" }
                 return id == .anywhere ? "Not found. Is it on and paired?" : "Not found. Check the Bolt receiver."
             }

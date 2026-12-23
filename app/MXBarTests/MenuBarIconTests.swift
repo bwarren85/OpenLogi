@@ -45,9 +45,9 @@ struct MenuBarIconTests {
     }
 
     @Test func theLabelNamesTheState() {
-        #expect(MenuBarMark().label == "MXBar")
+        #expect(MenuBarMark().label == "Emmex")
         #expect(MenuBarMark(isCameraLive: true, isLightOn: true, isMouseLow: true).label
-            == "MXBar, camera live, key light on, mouse battery low")
+            == "Emmex, camera live, key light on, mouse battery low")
     }
 
     @Test func itFollowsTheMenuBarsAppearance() throws {

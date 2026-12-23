@@ -3,11 +3,11 @@ import Foundation
 extension ConnectionState {
     var summary: String {
         switch self {
-        case .connecting: "Connecting to MXBar Agent…"
-        case .connected: "Connected to MXBar Agent"
-        case .agentNotRunning: "MXBar Agent isn't running"
-        case .agentOutdated: "MXBar Agent is older than MXBar"
-        case .appOutdated: "MXBar is older than MXBar Agent"
+        case .connecting: "Connecting to Emmex Agent…"
+        case .connected: "Connected to Emmex Agent"
+        case .agentNotRunning: "Emmex Agent isn't running"
+        case .agentOutdated: "Emmex Agent is older than Emmex"
+        case .appOutdated: "Emmex is older than Emmex Agent"
         case .failed(let message): message
         }
     }
@@ -19,10 +19,10 @@ extension ConnectionState {
         switch self {
         case .connecting, .connected: nil
         case .agentNotRunning: agentIsRegistered
-            ? "MXBar starts it again within a few seconds. If this stays, open Settings to check Login Items."
+            ? "Emmex starts it again within a few seconds. If this stays, open Settings to check Login Items."
             : nil
         case .agentOutdated, .appOutdated: "Run scripts/install.sh to update both."
-        case .failed: "MXBar keeps retrying."
+        case .failed: "Emmex keeps retrying."
         }
     }
 

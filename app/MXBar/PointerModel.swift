@@ -188,7 +188,7 @@ extension PointerError {
     /// raw case.)
     var message: String {
         switch self {
-        case .NotConnected: "MXBar isn't connected to MXBar Agent."
+        case .NotConnected: "Emmex isn't connected to Emmex Agent."
         case .NotFound: "The agent doesn't list this mouse."
         case .Asleep: "The mouse is asleep or out of range. Move it to wake it, then try again."
         case .Device(let message): "The mouse didn't take the change: \(message)"

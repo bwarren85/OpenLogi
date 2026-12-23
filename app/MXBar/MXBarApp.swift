@@ -52,7 +52,7 @@ struct MXBarApp: App {
     }
 
     var body: some Scene {
-        Window("MXBar", id: Self.mainWindowID) {
+        Window("Emmex", id: Self.mainWindowID) {
             MainWindow()
                 .environment(model)
                 .environment(floating)

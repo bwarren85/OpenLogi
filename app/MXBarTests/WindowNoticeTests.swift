@@ -8,7 +8,7 @@ struct WindowNoticeTests {
 
     @Test func appWideProblemsComeBeforeTheDevices() {
         let permission = AgentPermissions(inputMonitoring: false, accessibility: true, deviceBlocked: false).notice
-        let list = WindowNotice.list(agentRecovery: ("MXBar Agent isn’t running", "Start it."), agentSetupProblem: "No.",
+        let list = WindowNotice.list(agentRecovery: ("Emmex Agent isn’t running", "Start it."), agentSetupProblem: "No.",
                                      permission: permission, needsLoginApproval: true,
                                      refusedChanges: ["The mouse didn’t take that."], mouseIsAsleep: true)
         #expect(list.map(\.kind) == [.agentNotRunning, .agentSetup, .permission, .loginApproval, .refusedChange, .asleep])

@@ -9,9 +9,9 @@ enum StatusMenuEntry: CaseIterable {
 
     var title: String {
         switch self {
-        case .openMXBar: "Open MXBar"
+        case .openMXBar: "Open Emmex"
         case .settings: "Settings…"
-        case .quit: "Quit MXBar"
+        case .quit: "Quit Emmex"
         }
     }
 

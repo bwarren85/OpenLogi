@@ -274,7 +274,7 @@ private struct AppScrollCard: View {
     var body: some View {
         let scroll = model.scroll(for: app)
         SettingsCard(title: "Scrolling in \(AppInfo.name(app))",
-                     note: "In effect while the app is in front and MXBar is running. The other panels stay the same for all apps.") {
+                     note: "In effect while the app is in front and Emmex is running. The other panels stay the same for all apps.") {
             row("Scroll speed", value: scroll.speed == nil ? nil : true,
                 choices: [(true, "Custom")]) { custom in
                 change { $0.speed = custom == nil ? nil : Self.normalSpeed }

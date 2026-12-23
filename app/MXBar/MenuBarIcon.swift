@@ -16,7 +16,7 @@ struct MenuBarMark: Equatable, Sendable {
 
     /// For VoiceOver.
     var label: String {
-        ["MXBar",
+        ["Emmex",
          isCameraLive ? "camera live" : nil,
          isLightOn ? "key light on" : nil,
          isMouseLow ? "mouse battery low" : nil]
