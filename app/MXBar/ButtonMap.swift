@@ -23,7 +23,6 @@ struct ButtonMap: View {
             calloutList(panel.controls)
         } else {
             ProgressView()
-                .frame(maxWidth: .infinity, minHeight: 200)
         }
     }
 
@@ -43,25 +42,11 @@ struct ButtonMap: View {
                     .frame(width: layout.image.width, height: layout.image.height)
                     .offset(x: layout.image.minX, y: layout.image.minY)
                     .accessibilityHidden(true)
-                Canvas { context, _ in
-                    for state in shown {
-                        guard let line = layout.leader(for: state.control) else { continue }
-                        let active = isActive(state.control)
-                        var path = Path()
-                        path.move(to: line.from)
-                        path.addLine(to: line.elbow)
-                        path.addLine(to: line.to)
-                        // A dark halo under a light line, so it reads on both
-                        // the pale and the graphite renders.
-                        context.stroke(path, with: .color(.black.opacity(0.45)), lineWidth: active ? 3.5 : 3)
-                        context.stroke(path, with: active ? .color(.accentColor) : .color(.white.opacity(0.85)),
-                                       lineWidth: active ? 1.5 : 1)
-                        let dot = Path(ellipseIn: CGRect(x: line.to.x - 4, y: line.to.y - 4, width: 8, height: 8))
-                        context.fill(dot, with: active ? .color(.accentColor) : .color(.white))
-                        context.stroke(dot, with: .color(.black.opacity(0.55)), lineWidth: 1.5)
+                ForEach(shown, id: \.control) { state in
+                    if let leader = layout.leader(for: state.control) {
+                        LeaderLine(leader: leader, isActive: isActive(state.control))
                     }
                 }
-                .allowsHitTesting(false)
                 ForEach(shown, id: \.control) { state in
                     if let frame = layout.callouts[state.control] {
                         let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
@@ -72,7 +57,7 @@ struct ButtonMap: View {
                 }
             }
         }
-        .frame(minHeight: 360, idealHeight: 460, maxHeight: 560)
+        .frame(minHeight: 360)
     }
 
     // MARK: Callouts
@@ -233,15 +218,56 @@ extension ControlState {
     var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
 }
 
+/// The line from a callout to its button: level out of the callout, then
+/// straight to the button. A shape, so it moves with them as the stage changes
+/// size.
+private struct Leader: Shape {
+    var from: CGPoint
+    var to: CGPoint
+    /// How far it runs level, and which way.
+    let bend: CGFloat
+
+    var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
+        get { AnimatablePair(from.animatableData, to.animatableData) }
+        set {
+            from.animatableData = newValue.first
+            to.animatableData = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: from)
+            path.addLine(to: CGPoint(x: from.x + bend, y: from.y))
+            path.addLine(to: to)
+        }
+    }
+}
+
+/// A leader and the dot on its button, with a dark halo under a light line, so
+/// they read on both the pale and the graphite renders.
+private struct LeaderLine: View {
+    let leader: Leader
+    let isActive: Bool
+
+    var body: some View {
+        ZStack {
+            leader.stroke(.black.opacity(0.45), lineWidth: isActive ? 3.5 : 3)
+            leader.stroke(isActive ? Color.accentColor : .white.opacity(0.85), lineWidth: isActive ? 1.5 : 1)
+            Circle()
+                .fill(isActive ? Color.accentColor : .white)
+                .stroke(.black.opacity(0.55), lineWidth: 1.5)
+                .frame(width: 8, height: 8)
+                .position(leader.to)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Places the render in the middle and the callouts in a column either side,
 /// each beside its button's height, pushed apart so none overlap.
 private struct Layout {
-    struct Leader {
-        let from: CGPoint
-        let elbow: CGPoint
-        let to: CGPoint
-    }
-
     let image: CGRect
     private(set) var callouts: [MouseControl: CGRect] = [:]
     private var points: [MouseControl: CGPoint] = [:]
@@ -297,8 +323,7 @@ private struct Layout {
         guard let frame = callouts[control], let point = points[control] else { return nil }
         let onLeft = frame.midX < point.x
         let from = CGPoint(x: onLeft ? frame.maxX : frame.minX, y: frame.midY)
-        let elbow = CGPoint(x: from.x + (onLeft ? 10 : -10), y: frame.midY)
-        return Leader(from: from, elbow: elbow, to: point)
+        return Leader(from: from, to: point, bend: onLeft ? 10 : -10)
     }
 }
 
@@ -488,12 +513,18 @@ extension ActionChoice {
     var isNothing: Bool { label == "Do Nothing" }
 }
 
-/// Which profile the button map shows and edits: all apps, or one app's.
+/// Which profile the button map shows and edits: all apps, or one app's. One
+/// glass capsule under the stage, whose menu holds every app, so it's the same
+/// size however many there are.
 struct AppProfileBar: View {
     @Environment(ButtonsModel.self) private var buttons
     /// The apps' scroll settings, on the mouse that has them.
-    let appScroll: AppScrollModel?
+    private let appScroll: AppScrollModel?
     @State private var confirmingRemoval = false
+    /// The app the confirmation is about.
+    @State private var removing: String?
+
+    init(appScroll: AppScrollModel?) { self.appScroll = appScroll }
 
     /// Every app with its own buttons or scrolling.
     private var apps: [String] {
@@ -502,60 +533,79 @@ struct AppProfileBar: View {
         return withButtons + onlyScrolling
     }
 
-    /// What an app can have of its own here, for the button titles.
+    /// What an app can have of its own here, for the menu's items.
     private var settings: String { appScroll == nil ? "buttons" : "buttons and scrolling" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            bar
+        VStack(spacing: 8) {
             if let app = buttons.app {
                 Text("Dimmed buttons do what they do in All Apps. Click one to change it in \(AppInfo.name(app)) only.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            menu
         }
     }
 
-    private var bar: some View {
-        HStack(spacing: 8) {
-            Picker("Profile", selection: Binding {
-                buttons.app
-            } set: { buttons.show(app: $0) }) {
-                Label("All Apps", systemImage: "square.grid.2x2").tag(String?.none)
-                if !apps.isEmpty { Divider() }
-                ForEach(apps, id: \.self) { id in
-                    appLabel(id).tag(String?.some(id))
+    private var menu: some View {
+        Menu {
+            profileItem(nil) { allAppsLabel }
+            if !apps.isEmpty { Divider() }
+            ForEach(apps, id: \.self) { id in
+                profileItem(id) { appLabel(id) }
+            }
+            Divider()
+            Button("Add App…", systemImage: "plus", action: chooseApp)
+            if let app = buttons.app {
+                Button("Remove \(AppInfo.name(app))'s \(settings)…", systemImage: "minus") {
+                    removing = app
+                    confirmingRemoval = true
                 }
             }
-            .labelsHidden()
-            .fixedSize()
-            Button("Add App…", systemImage: "plus", action: chooseApp)
-                .labelStyle(.iconOnly)
-                .help("Give an app its own \(settings)")
-            if let app = buttons.app {
-                Button("Remove", systemImage: "minus") { confirmingRemoval = true }
-                    .labelStyle(.iconOnly)
-                    .help("Remove \(AppInfo.name(app))'s \(settings)")
-                    .confirmationDialog("Remove \(AppInfo.name(app))'s \(settings)?",
-                                        isPresented: $confirmingRemoval) {
-                        Button("Remove", role: .destructive) {
-                            appScroll?.remove(app)
-                            buttons.removeApp(app)
-                        }
-                    } message: {
-                        Text("The app goes back to the All Apps settings.")
-                    }
+        } label: {
+            Group {
+                if let app = buttons.app { appLabel(app) } else { allAppsLabel }
             }
-            Spacer()
+            .lineLimit(1)
         }
-        .controlSize(.small)
+        // macOS leaves the icons out of menus otherwise.
+        .labelStyle(.titleAndIcon)
+        .menuStyle(.button)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .help("Choose whose \(settings) to change")
+        .accessibilityLabel("Profile, \(buttons.app.map(title) ?? "All Apps")")
+        .confirmationDialog("Remove \(removing.map(AppInfo.name) ?? "the app")'s \(settings)?",
+                            isPresented: $confirmingRemoval, presenting: removing) { app in
+            Button("Remove", role: .destructive) {
+                appScroll?.remove(app)
+                buttons.removeApp(app)
+            }
+        } message: { _ in
+            Text("The app goes back to the All Apps settings.")
+        }
+    }
+
+    /// A profile in the menu, ticked while it's the one shown.
+    private func profileItem(_ app: String?, @ViewBuilder label: () -> some View) -> some View {
+        Toggle(isOn: Binding { buttons.app == app } set: { _ in buttons.show(app: app) }, label: label)
+    }
+
+    private var allAppsLabel: some View {
+        Label("All Apps", systemImage: "square.grid.2x2")
+    }
+
+    /// The app's name, marked if it has scroll settings.
+    private func title(_ id: String) -> String {
+        AppInfo.name(id) + (appScroll?.profiles[id] == nil ? "" : " (scrolling)")
     }
 
     private func appLabel(_ id: String) -> some View {
         Label {
-            // Marks the apps with scroll settings, in the menu and when chosen.
-            Text(AppInfo.name(id) + (appScroll?.profiles[id] == nil ? "" : " (scrolling)"))
+            Text(title(id))
         } icon: {
             if let icon = AppInfo.icon(id) {
                 Image(nsImage: icon)

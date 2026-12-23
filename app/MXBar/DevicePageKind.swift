@@ -16,4 +16,8 @@ enum DevicePageKind: Equatable {
         case .brio: isFound ? .camera : .cameraAway
         }
     }
+
+    /// Whether the page has settings panels to show or hide. The camera's has
+    /// the light's without the camera; a mouse's has none without the mouse.
+    var hasPanels: Bool { self != .mouseAway }
 }

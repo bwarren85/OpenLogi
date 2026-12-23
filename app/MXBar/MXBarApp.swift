@@ -74,7 +74,7 @@ struct MXBarApp: App {
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
                 Divider()
-                PanelsToggle()
+                PanelsToggle(model: model)
                     .keyboardShortcut("i", modifiers: [.command, .control])
                 Divider()
             }

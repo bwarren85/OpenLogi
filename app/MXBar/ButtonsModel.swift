@@ -254,6 +254,8 @@ enum AppInfo {
         if let icon = icons[id] { return icon }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
         let icon = NSWorkspace.shared.icon(forFile: url.path)
+        // A menu item draws it at its own size, whatever the view's frame.
+        icon.size = NSSize(width: 16, height: 16)
         icons[id] = icon
         return icon
     }
