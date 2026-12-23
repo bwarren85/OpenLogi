@@ -368,3 +368,13 @@ What the review changed:
 | The curve's chart is 150 pt tall with smaller points, and a tag under the pointer in place of the temperature labels | `4153f42d`, `5e53a0de`, `61247e6f` |
 | The light's city and channel are in Settings, and its sliders are on the Lighting card | `c967b683` |
 | The menu bar panel's window leaves room for the glass's shadow, which had shown only in its corners | `5e2fbbf2`, `e667632f` |
+| Clicking the icon closes the menu bar panel again; three always-true macOS 27 checks went; the panel's opening is timed in the log | `fd737c52` |
+| The panels float over the stage below 920 pt, up from 860, and the camera's picture is dimmed under them. This settles both of the owner's decisions above | `c0e5d494` |
+| MXBar logs why the key light changes and whether it's watching the camera | `67f57959` |
+| The tests keep their settings in memory; 4,861 leftover preference files were deleted | `985c6fa3` |
+
+Left open when the owner asked to finalise, 23 Dec 2026:
+- The menu bar panel opens just under a second after the click. MXBar's own part takes 0.03 to 0.05 s, so the wait is before macOS asks for the panel; the log's "Panel asked for" line measures it.
+- Once, the light didn't come on with the camera. Not reproduced; the log will say why if it repeats.
+- Not seen on screen by the builder: the dimming under floating panels, and the icon closing the panel.
+- A Debug build keeps its own settings (`com.bwarren85.mxbar.debug`) and macOS can launch it in place of the installed app. After building one, unregister it with `lsregister -u`.
