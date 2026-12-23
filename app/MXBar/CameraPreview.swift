@@ -39,6 +39,9 @@ final class CameraPreview {
     /// The preview left the other app's format alone. It only changes it when
     /// a resolution is picked, never on its own.
     private(set) var keptOtherAppsFormat = false
+    /// How the picture looked when the preview last stopped, to stand in
+    /// while the camera starts again. Kept in memory only.
+    private(set) var lastPicture: CGImage?
 
     var mirrored: Bool {
         didSet { UserDefaults.standard.set(mirrored, forKey: Keys.mirrored) }
@@ -51,6 +54,10 @@ final class CameraPreview {
     /// layers, which AVFoundation allows from the main thread.
     @ObservationIgnored nonisolated(unsafe) let session = AVCaptureSession()
     @ObservationIgnored private let sessionQueue = DispatchQueue(label: "mxbar.preview")
+    /// Hands each frame, untouched, to `lastFrame`. Only touched on
+    /// `sessionQueue` once made.
+    @ObservationIgnored nonisolated(unsafe) private let frames = AVCaptureVideoDataOutput()
+    @ObservationIgnored private let lastFrame = LastFrame()
     /// The device whose configuration lock the running session holds. Only
     /// touched on `sessionQueue`.
     @ObservationIgnored nonisolated(unsafe) private var lockedDevice: AVCaptureDevice?
@@ -73,6 +80,10 @@ final class CameraPreview {
         let defaults = UserDefaults.standard
         mirrored = defaults.object(forKey: Keys.mirrored) as? Bool ?? true
         showsGrid = defaults.bool(forKey: Keys.grid)
+        // As the camera sends them: nothing is converted for this output.
+        frames.videoSettings = [:]
+        frames.alwaysDiscardsLateVideoFrames = true
+        frames.setSampleBufferDelegate(lastFrame, queue: DispatchQueue(label: "mxbar.preview.frames"))
         // Camera access is allowed in System Settings, outside MXBar; look
         // again when the user comes back.
         NotificationCenter.default.addObserver(
@@ -98,6 +109,8 @@ final class CameraPreview {
     func setCamera(_ uniqueID: String?) {
         guard uniqueID != self.uniqueID else { return }
         self.uniqueID = uniqueID
+        // Another camera's picture, or none, isn't this one's.
+        lastPicture = nil
         restartIfShowing()
     }
 
@@ -171,8 +184,14 @@ final class CameraPreview {
         // The session is only ever touched on `sessionQueue`, which is
         // where this closure runs.
         nonisolated(unsafe) let session = session
+        let lastFrame = lastFrame
         sessionQueue.async { [weak self] in
             session.stopRunning()
+            if let picture = lastFrame.image() {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self?.lastPicture = picture }
+                }
+            }
             session.beginConfiguration()
             session.inputs.forEach(session.removeInput)
             session.commitConfiguration()
@@ -230,6 +249,7 @@ final class CameraPreview {
             return Outcome(failure: .failed("The camera couldn't be added to the preview."))
         }
         session.addInput(input)
+        if !session.outputs.contains(frames), session.canAddOutput(frames) { session.addOutput(frames) }
         let locked = (try? device.lockForConfiguration()) != nil
         if locked, setsFormat,
            let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {

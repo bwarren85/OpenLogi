@@ -30,7 +30,20 @@ struct LivePreview: View {
     var body: some View {
         let isRunning = preview.status == .running
         ZStack {
-            PreviewPlaceholder(showsSymbol: preview.status == .starting || preview.status == .idle)
+            let isWaiting = preview.status == .starting || preview.status == .idle
+            PreviewPlaceholder(showsSymbol: isWaiting && preview.lastPicture == nil)
+            if isWaiting || isRunning, let picture = preview.lastPicture {
+                // How it last looked, dimmed so it isn't taken for live. It
+                // stays under the live picture, whose layer is clear until
+                // its first frame, a moment after the camera says it's running.
+                Image(decorative: picture, scale: 1)
+                    .resizable()
+                    .aspectRatio(contentMode: gravity == .resizeAspectFill ? .fill : .fit)
+                    .scaleEffect(x: preview.mirrored ? -1 : 1)
+                    .overlay(.black.opacity(0.45))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            }
             // Always here, clear until there's a picture, so it's the same
             // layer as the camera comes and goes.
             PreviewLayer(session: preview.session, isRunning: isRunning, mirrored: preview.mirrored, gravity: gravity)
