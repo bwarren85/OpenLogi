@@ -213,15 +213,23 @@ final class PreviewLayerView: NSView {
         previewLayer?.removeFromSuperlayer()
         previewLayer?.session = nil
         previewLayer = nil
-        if isRunning {
-            let fresh = AVCaptureVideoPreviewLayer(session: session)
-            fresh.videoGravity = gravity
-            fresh.frame = bounds
-            fresh.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
-            layer?.addSublayer(fresh)
-            previewLayer = fresh
-            applyMirroring()
-        }
+        CATransaction.commit()
+        // Joining a running session can hold the main thread for a moment, so
+        // it waits until what's showing this view is on screen.
+        if isRunning { DispatchQueue.main.async { [weak self] in self?.attach() } }
+    }
+
+    private func attach() {
+        guard isRunning, previewLayer == nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let fresh = AVCaptureVideoPreviewLayer(session: session)
+        fresh.videoGravity = gravity
+        fresh.frame = bounds
+        fresh.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        layer?.addSublayer(fresh)
+        previewLayer = fresh
+        applyMirroring()
         CATransaction.commit()
     }
 
