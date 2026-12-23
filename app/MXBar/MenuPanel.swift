@@ -20,11 +20,9 @@ struct MenuPanel: View {
             warning: PanelWarning.first(connection: model.connection, permissions: model.permissions,
                                         loginItems: loginItems),
             mice: PanelMouse.connected(model.mouse),
-            showProblem: {
-                // The home page has the whole story and the buttons.
-                model.selection = nil
-                choose(.openMXBar)
-            },
+            // The window's banner has the whole story and the buttons, on
+            // whichever device it's showing.
+            showProblem: { choose(.openMXBar) },
             choose: choose,
             video: { LivePreview() })
             .environment(model.preview)

@@ -1,68 +1,56 @@
 import SwiftUI
 
-/// A mouse's page, laid out like the camera page: the mouse and what each
-/// button does stay in view on the left while the settings cards scroll on the
-/// right. Narrow, everything stacks.
+/// A mouse's page: the mouse and what each button does on the stage, and its
+/// settings in the panels.
 struct MousePanelView: View {
     @Environment(AgentModel.self) private var model
+    @Environment(LoginItems.self) private var loginItems
     @Environment(PointerModel.self) private var pointer
     @Environment(ButtonsModel.self) private var buttons
     let id: DeviceID
 
-    /// Below this page width the settings go under the buttons.
-    private static let wideWidth: CGFloat = 900
-
-    @State private var width: CGFloat = 0
-
     var body: some View {
+        let isAway = model.page(of: id) == .mouseAway
         Group {
-            // Nothing until the page is measured, so the first layout is the
-            // right one.
-            if width == 0 {
-                Color.clear
-            } else if width >= Self.wideWidth {
-                HStack(spacing: 32) {
-                    stage
-                        .padding([.leading, .vertical], 24)
-                    PanelColumn { settings }
-                        .padding(.trailing, 24)
-                        .frame(minHeight: 0, maxHeight: .infinity)
+            if isAway {
+                // Nothing can be read or set, so a failed read isn't news.
+                StageScaffold(deviceNotices: WindowNotice.list(model: model, loginItems: loginItems),
+                              dismiss: { _ in }) {
+                } stage: {
+                    ContentUnavailableView(model.status(of: id), systemImage: id.systemImage)
+                } bottomBar: {
+                } panels: {
                 }
-                .stillLightBehindPanels()
             } else {
-                DevicePage {
+                StageScaffold(deviceNotices: notices, dismiss: dismiss) {
+                } stage: {
                     stage
-                    // The whole page scrolls, so the panels don't by themselves.
-                    PanelStack { settings }
-                        .frame(width: Design.panelColumnWidth)
-                        .frame(maxWidth: .infinity)
+                } bottomBar: {
+                } panels: {
+                    settings
                 }
-                // Behind the scroll view, so it stays put.
-                .background { StillLight().frame(width: Design.panelColumnWidth) }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .onAppear { buttons.refresh() }
-        .navigationTitle(id.displayName)
-        .toolbar(removing: .title)
+        .onChange(of: isAway, initial: true) { if !isAway { buttons.refresh() } }
     }
 
-    /// The header, any notices, and the buttons on the mouse.
+    private var notices: [WindowNotice] {
+        WindowNotice.list(model: model, loginItems: loginItems,
+                          refusedChanges: [pointer.problem, buttons.problem].compactMap(\.self),
+                          mouseIsAsleep: model.mouse(id)?.online == false)
+    }
+
+    private func dismiss(_ notice: WindowNotice) {
+        if notice.title == pointer.problem {
+            pointer.dismissProblem()
+        } else {
+            buttons.dismissProblem()
+        }
+    }
+
+    /// The buttons on the mouse, and whose they are.
     private var stage: some View {
-        let mouse = model.mouse(id)
-        return VStack(alignment: .leading, spacing: 16) {
-            MouseHeader(id: id, mouse: mouse)
-            if let problem = pointer.problem {
-                ProblemBanner(message: problem, dismiss: pointer.dismissProblem)
-            }
-            if let problem = buttons.problem {
-                ProblemBanner(message: problem, dismiss: buttons.dismissProblem)
-            }
-            if let mouse, !mouse.online {
-                NoticeCard(title: "Asleep or out of range",
-                           message: "Move the mouse to wake it. Until then, settings stored on the mouse can't change.",
-                           systemImage: "moon.zzz.fill")
-            }
+        VStack(alignment: .leading, spacing: 16) {
             AppProfileBar(appScroll: id == .master ? model.appScroll : nil)
             if let panel = buttons.panel {
                 ButtonMap(panel: panel)
@@ -73,7 +61,6 @@ struct MousePanelView: View {
                     .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// The settings cards, led by the app's own while one has a profile open.
@@ -105,29 +92,6 @@ private struct MouseSettings: View {
         ScrollingCard(panel: panel)
         WheelCard(panel: panel)
         AdvancedCard(panel: panel)
-    }
-}
-
-/// The mouse's tile, name, connection and battery.
-struct MouseHeader: View {
-    @Environment(AgentModel.self) private var model
-    let id: DeviceID
-    let mouse: Mouse?
-
-    var body: some View {
-        let isOnline = mouse?.online == true
-        DeviceHeader(id: id,
-                     isPresent: isOnline,
-                     status: status,
-                     battery: isOnline ? mouse?.battery : nil,
-                     transport: isOnline ? mouse?.transport : nil)
-    }
-
-    private var status: String {
-        guard let mouse else {
-            return model.connection.isConnected ? "Not found" : "Waiting for MXBar Agent"
-        }
-        return mouse.online ? "Connected" : "Asleep or out of range"
     }
 }
 

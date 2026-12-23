@@ -20,4 +20,15 @@ struct WindowNoticeTests {
                                      needsLoginApproval: false, refusedChanges: ["x", "y"], mouseIsAsleep: true)
         #expect(list.map(\.isProblem) == [true, true, false])
     }
+
+    /// Or an open list would redraw every row when the first problem clears.
+    @Test func aNoticeStaysTheSameWhenAnEarlierOneClears() {
+        func list(setupProblem: String?) -> [WindowNotice] {
+            WindowNotice.list(agentRecovery: nil, agentSetupProblem: setupProblem, permission: nil,
+                              needsLoginApproval: true, refusedChanges: ["x", "x"], mouseIsAsleep: true)
+        }
+        let before = list(setupProblem: "No.")
+        #expect(Set(before.map(\.id)).count == before.count)
+        #expect(list(setupProblem: nil) == Array(before.dropFirst()))
+    }
 }

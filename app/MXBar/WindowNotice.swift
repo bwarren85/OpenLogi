@@ -5,7 +5,9 @@ struct WindowNotice: Equatable, Identifiable {
     let kind: Kind
     let title: String
     let message: String?
-    /// Where it is in its list, which tells two alike refused changes apart.
+    /// Which of its kind it is, which tells two alike refused changes apart.
+    /// Not its place in the list: a notice stays the same one when an earlier
+    /// notice clears.
     private let position: Int
 
     var id: String { "\(kind)-\(position)" }
@@ -22,7 +24,8 @@ struct WindowNotice: Equatable, Identifiable {
                      mouseIsAsleep: Bool) -> [WindowNotice] {
         var notices: [WindowNotice] = []
         func add(_ kind: Kind, _ title: String, _ message: String? = nil) {
-            notices.append(WindowNotice(kind: kind, title: title, message: message, position: notices.count))
+            notices.append(WindowNotice(kind: kind, title: title, message: message,
+                                        position: notices.count { $0.kind == kind }))
         }
 
         if let agentRecovery {
