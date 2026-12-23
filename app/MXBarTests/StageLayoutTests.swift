@@ -4,11 +4,11 @@ import Testing
 struct StageLayoutTests {
     @Test func panelsSitBesideAWideStage() {
         #expect(StageLayout(windowWidth: 1280, panelsShown: true).panels == .beside)
-        #expect(StageLayout(windowWidth: 860, panelsShown: true).panels == .beside)
+        #expect(StageLayout(windowWidth: 920, panelsShown: true).panels == .beside)
     }
 
     @Test func panelsFloatOverANarrowStage() {
-        #expect(StageLayout(windowWidth: 859, panelsShown: true).panels == .over)
+        #expect(StageLayout(windowWidth: 919, panelsShown: true).panels == .over)
     }
 
     @Test func hiddenPanelsAreHiddenAtAnyWidth() {

@@ -54,6 +54,7 @@ struct CameraPanelView: View {
 private struct CameraStage: View {
     @Environment(CameraPreview.self) private var preview
     @Environment(\.widthUnderPanels) private var covered
+    @Environment(\.colorScheme) private var scheme
     let isConnected: Bool
     /// MXBar has looked, and the camera isn't there.
     let isMissing: Bool
@@ -61,6 +62,8 @@ private struct CameraStage: View {
     var body: some View {
         GeometryReader { area in
             let size = StageLayout.fitted(aspect: aspectRatio, in: area.size)
+            // The picture's own share, where it's narrower than the stage.
+            let under = max(0, covered - (area.size.width - size.width) / 2)
             LivePreview()
                 .modifier(FramingGestures(isConnected: isConnected))
                 .disabled(!isConnected)
@@ -72,8 +75,10 @@ private struct CameraStage: View {
                             .overlay { if isMissing { missing } }
                     }
                 }
-                // The picture's own share, where it's narrower than the stage.
-                .environment(\.widthUnderPanels, max(0, covered - (area.size.width - size.width) / 2))
+                .overlay(alignment: .trailing) {
+                    if under > 0 { PictureGlow.dimming(scheme).frame(width: under).allowsHitTesting(false) }
+                }
+                .environment(\.widthUnderPanels, under)
                 .frame(width: size.width, height: size.height)
                 .clipShape(.rect(cornerRadius: Design.panelRadius, style: .continuous))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

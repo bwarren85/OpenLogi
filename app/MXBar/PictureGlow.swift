@@ -17,7 +17,9 @@ struct PictureGlow: View {
     private static let blur: CGFloat = 80
     /// Enough for text on the clearest glass to stay above 4.5:1 over a white
     /// picture in dark appearance, and over a black one in light.
-    private static let dimming = (dark: Color.black.opacity(0.72), light: Color.white.opacity(0.7))
+    static func dimming(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? .black.opacity(0.72) : .white.opacity(0.7)
+    }
 
     var body: some View {
         if !reduceTransparency {
@@ -28,7 +30,7 @@ struct PictureGlow: View {
                 // Past the window's edges, where the blur would pick up black.
                 .padding(-Self.blur * 2)
                 .blur(radius: Self.blur, opaque: true)
-                .overlay { scheme == .dark ? Self.dimming.dark : Self.dimming.light }
+                .overlay { Self.dimming(scheme) }
                 .clipped()
                 .opacity(isRunning ? 1 : 0)
                 .animation(reduceMotion ? nil : .easeOut(duration: LivePreview.crossFade), value: isRunning)

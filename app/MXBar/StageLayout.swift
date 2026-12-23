@@ -5,7 +5,7 @@ struct StageLayout: Equatable {
     enum Panels: Equatable { case hidden, beside, over }
 
     /// Below this window width the panels float over the stage.
-    static let narrowWidth: CGFloat = 860
+    static let narrowWidth: CGFloat = 920
 
     let panels: Panels
 
