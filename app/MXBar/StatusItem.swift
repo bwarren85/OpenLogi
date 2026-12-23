@@ -170,7 +170,8 @@ final class StatusItem: NSObject {
         self.presence = presence
         let content = makeContent(presence)
         panel.contentView = content
-        place(content.fittingSize)
+        let fitting = content.fittingSize, room = 2 * PanelPlacement.shadowRoom
+        place(CGSize(width: fitting.width - room, height: fitting.height - room))
         panel.ignoresMouseEvents = false
         let fades = PanelMotion.isOn
         panel.alphaValue = fades ? 0 : 1
@@ -230,12 +231,13 @@ final class StatusItem: NSObject {
         if !panel.isVisible { close() }
     }
 
-    /// Put the panel under the icon at its content's size.
+    /// Put the panel's glass under the icon at its content's size, in a
+    /// window larger by the room for its shadow.
     private func place(_ size: CGSize) {
         guard isOpen, let icon = item?.button?.window,
               let screen = icon.screen ?? NSScreen.main else { return }
         let frame = PanelPlacement.frame(size: size, under: icon.frame, within: screen.visibleFrame)
-        panel.setFrame(frame, display: true)
+        panel.setFrame(frame.insetBy(dx: -PanelPlacement.shadowRoom, dy: -PanelPlacement.shadowRoom), display: true)
         if frame.width > 0 { presence?.anchor.x = (icon.frame.midX - frame.minX) / frame.width }
     }
 
@@ -382,6 +384,7 @@ private struct PanelBackground<Content: View>: View {
             .scaleEffect(isFullSize || !PanelMotion.isOn ? 1 : PanelMotion.scale, anchor: presence.anchor)
             .animation(.easeOut(duration: PanelMotion.duration), value: isFullSize)
             .onAppear { hasAppeared = true }
+            .padding(PanelPlacement.shadowRoom)
             // While the window catches up with a new height, the top stays put.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
