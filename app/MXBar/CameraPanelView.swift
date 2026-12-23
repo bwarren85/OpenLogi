@@ -45,10 +45,10 @@ struct CameraPanelView: View {
                 Divider()
             }
             PanelColumn { controls }
-                .background { StillLight() }
                 .padding(.trailing, wide ? 24 : 0)
                 .frame(minHeight: 0, maxHeight: .infinity)
         }
+        .stillLightBehindPanels()
     }
 
     /// The part that doesn't scroll: header, any problem, and the preview.
