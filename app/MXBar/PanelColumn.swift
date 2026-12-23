@@ -56,7 +56,7 @@ extension View {
     }
 }
 
-/// Settings panels one above another, for a page that scrolls as a whole.
+/// The column's panels, one above another, in one glass container.
 struct PanelStack<Content: View>: View {
     @ViewBuilder let content: Content
 
