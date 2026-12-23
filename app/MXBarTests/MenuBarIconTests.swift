@@ -10,31 +10,32 @@ struct MenuBarIconTests {
 
     private func reds(_ mark: MenuBarMark) -> Int { mark.parts.filter { $0.ink == .red }.count }
 
-    @Test func idleIsThePlainMark() {
+    @Test func idleIsThePlateTheMouseCutOutAndTheWheel() {
         let idle = MenuBarMark()
         #expect(!idle.hasColour)
-        #expect(idle.parts.map(\.style) == [.fill, .stroke(width: 3)])
+        #expect(idle.parts.map(\.ink) == [.mark, .cut, .mark])
     }
 
-    @Test func theLightFillsTheRingWithoutColour() {
+    @Test func theLightGrowsTheDotWithoutColour() throws {
         let lit = MenuBarMark(isLightOn: true)
         #expect(!lit.hasColour)
-        #expect(lit.parts.map(\.style) == [.fill, .fill])
+        let dot = try #require(lit.parts.last), plain = try #require(MenuBarMark().parts.last)
+        #expect(dot.rect.width > plain.rect.width)
+        #expect(dot.rect.midX == plain.rect.midX && dot.rect.midY == plain.rect.midY)
     }
 
-    @Test func theCameraAndALowMouseEachAddRed() {
+    @Test func theCameraTurnsTheDotRedAndALowMouseAddsASliver() {
+        #expect(MenuBarMark(isCameraLive: true).parts.last?.ink == .red)
         #expect(reds(MenuBarMark(isCameraLive: true)) == 1)
         #expect(reds(MenuBarMark(isMouseLow: true)) == 1)
         #expect(reds(MenuBarMark(isCameraLive: true, isLightOn: true, isMouseLow: true)) == 2)
     }
 
-    /// Its neighbours in the menu bar mustn't move.
+    /// Its neighbours in the menu bar mustn't move, and nothing is drawn
+    /// outside the plate.
     @Test(arguments: every) func everyStateKeepsTheMarksSize(mark: MenuBarMark) {
-        let outline = mark.parts.map { part -> CGRect in
-            guard case .stroke(let width) = part.style else { return part.rect }
-            return part.rect.insetBy(dx: -width / 2, dy: -width / 2)
-        }.reduce(CGRect.null) { $0.union($1) }
-        #expect(outline == CGRect(x: 5, y: 7, width: 29, height: 22))
+        #expect(mark.parts.first?.rect == MenuBarMark.plate)
+        #expect(mark.parts.allSatisfy { MenuBarMark.plate.contains($0.rect) })
         #expect(MenuBarIcon.image(mark, onDark: true).size == MenuBarIcon.size)
     }
 

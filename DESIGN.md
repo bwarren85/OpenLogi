@@ -251,12 +251,12 @@ On the camera page, a settings panel for how the picture is lit. It's all saved 
 - **Location**, in Settings' Key light section above the channel, is a city and today's sunrise and sunset, with a Change… button that opens a search in place: up to five cities, picked by click or with the arrow keys and Return, under a line saying what's typed goes to Apple Maps. While the text changes the last results keep their place at half strength, and nothing can be picked until the new ones are in. "Use Fixed Times Instead" goes back to 7:00 and 19:00, which also stand in where the sun doesn't rise or set that day. Coordinates typed into an older version show as "Custom location".
 
 ### Menu Bar Icon
-MXBar's "Pair" mark, the mouse and the camera's ring, drawn in code at 18 pt on a 36-unit grid. The image is that size in every state, so the icons beside it never move.
-- **Camera live** (to any app): a red centre in the ring, 3 units in radius, or 3.9 on a filled ring.
-- **Light on:** the ring fills in, to 8 units in radius. Only while the dongle is plugged in.
-- **A mouse low** (under 15% and not charging): the mouse drains to a 2.5-unit outline with a red sliver at the bottom.
+The app icon turned inside out, drawn in code at 18 pt on a 36-unit grid: a solid rounded square, 30 units with 7.5-unit corners, with the mouse cut out of it (12 by 20 units, so the menu bar shows through) and the wheel left as a dot 2.8 units in radius. The image is that size in every state, so the icons beside it never move.
+- **Camera live** (to any app): the dot is red. Colour alone, by the owner's choice (23 Dec 2026).
+- **Light on:** the dot grows to 3.8 units in radius. Only while the dongle is plugged in.
+- **A mouse low** (under 15% and not charging): a red sliver across the bottom of the cut-out mouse.
 
-With no red it's a template image, coloured by macOS as every plain icon is. With red it's drawn for the menu bar's own appearance, which follows the wallpaper. Each state changes the mark's shape as well as its colour. VoiceOver reads "MXBar, camera live, key light on, mouse battery low", naming only what applies.
+With no red it's a template image, coloured by macOS as every plain icon is. With red it's drawn for the menu bar's own appearance, which follows the wallpaper. VoiceOver reads "Emmex, camera live, key light on, mouse battery low", naming only what applies.
 
 ### Panel Motion
 The panel fades in and out over 0.15 s ease-out, growing from 96% and shrinking back to it about the icon's middle on its top edge, so it comes out of the icon. The camera is let go of as the fade starts, not when it ends. There's no motion under Reduce Motion, and it closes at once for the right-click menu, a choice from a menu, sleep, and a change of Space or display.
