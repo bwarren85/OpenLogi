@@ -29,6 +29,34 @@ struct PanelColumn<Content: View>: View {
             }
         }
         .padding(.horizontal, -Self.margin)
+        .anchorPreference(key: PanelColumnBounds.self, value: .bounds) { $0 }
+    }
+}
+
+/// Where the page's `PanelColumn` is, for the light behind it.
+private struct PanelColumnBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension View {
+    /// A `StillLight` behind the `PanelColumn` in this page. It goes on the
+    /// page, not the column: the light spills past the column, and a column's
+    /// own background would draw over the picture or mouse beside it.
+    func stillLightBehindPanels() -> some View {
+        backgroundPreferenceValue(PanelColumnBounds.self) { bounds in
+            GeometryReader { page in
+                if let bounds {
+                    let column = page[bounds]
+                    StillLight()
+                        .frame(width: column.width, height: column.height)
+                        .offset(x: column.minX, y: column.minY)
+                }
+            }
+        }
     }
 }
 

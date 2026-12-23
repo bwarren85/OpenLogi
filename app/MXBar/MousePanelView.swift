@@ -25,19 +25,20 @@ struct MousePanelView: View {
                     stage
                         .padding([.leading, .vertical], 24)
                     PanelColumn { settings }
-                        .background { StillLight() }
                         .padding(.trailing, 24)
                         .frame(minHeight: 0, maxHeight: .infinity)
                 }
+                .stillLightBehindPanels()
             } else {
                 DevicePage {
                     stage
                     // The whole page scrolls, so the panels don't by themselves.
                     PanelStack { settings }
                         .frame(width: Design.panelColumnWidth)
-                        .background { StillLight() }
                         .frame(maxWidth: .infinity)
                 }
+                // Behind the scroll view, so it stays put.
+                .background { StillLight().frame(width: Design.panelColumnWidth) }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
