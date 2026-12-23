@@ -77,15 +77,15 @@ enum PanelWarning {
     @MainActor
     static func first(connection: ConnectionState, permissions: AgentPermissions?,
                       loginItems: LoginItems) -> String? {
-        if loginItems.agentNeedsApproval { return "MXBar needs to be allowed in Login Items" }
-        if loginItems.agentSetupProblem != nil { return "MXBar Agent couldn't be set up" }
+        if loginItems.agentNeedsApproval { return "Emmex needs to be allowed in Login Items" }
+        if loginItems.agentSetupProblem != nil { return "Emmex Agent couldn't be set up" }
         switch connection {
         case .connected: return permissions?.notice?.title
         case .connecting: return nil
-        case .agentNotRunning: return "MXBar Agent isn't running"
-        case .agentOutdated: return "MXBar Agent is older than MXBar"
-        case .appOutdated: return "MXBar is older than MXBar Agent"
-        case .failed: return "MXBar can't reach its agent"
+        case .agentNotRunning: return "Emmex Agent isn't running"
+        case .agentOutdated: return "Emmex Agent is older than Emmex"
+        case .appOutdated: return "Emmex is older than Emmex Agent"
+        case .failed: return "Emmex can't reach its agent"
         }
     }
 }
@@ -254,9 +254,9 @@ private struct WarningLine: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Open MXBar to fix this")
+        .help("Open Emmex to fix this")
         .accessibilityLabel("Problem: \(message)")
-        .accessibilityHint("Opens MXBar")
+        .accessibilityHint("Opens Emmex")
     }
 }
 
@@ -286,7 +286,7 @@ private struct MoreMenu: View {
         .fixedSize()
         // Lines the dots up with the edge of the rows above.
         .padding(.trailing, -5)
-        .help("Open MXBar, Settings and Quit")
+        .help("Open Emmex, Settings and Quit")
         .accessibilityLabel("More")
     }
 }

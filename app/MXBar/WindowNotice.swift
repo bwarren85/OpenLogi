@@ -32,13 +32,13 @@ struct WindowNotice: Equatable, Identifiable {
             add(.agentNotRunning, agentRecovery.title, agentRecovery.message)
         }
         if let agentSetupProblem {
-            add(.agentSetup, "MXBar Agent couldn't be set up", agentSetupProblem)
+            add(.agentSetup, "Emmex Agent couldn't be set up", agentSetupProblem)
         }
         if let permission {
             add(.permission, permission.title, permission.message)
         }
         if needsLoginApproval {
-            add(.loginApproval, "MXBar needs to be allowed in Login Items",
+            add(.loginApproval, "Emmex needs to be allowed in Login Items",
                 "Until then the mice keep their default buttons after you log in.")
         }
         for change in refusedChanges {

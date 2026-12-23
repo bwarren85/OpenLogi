@@ -11,16 +11,16 @@ struct SettingsView: View {
         @Bindable var floating = floating
         Form {
             Section {
-                Toggle("Open MXBar at login", isOn: Binding {
+                Toggle("Open Emmex at login", isOn: Binding {
                     loginItems.opensAtLogin
                 } set: { loginItems.setOpensAtLogin($0) })
                 .disabled(!loginItems.isInstalled)
                 if loginItems.agentNeedsApproval {
-                    LabeledContent("Allow MXBar Agent so your buttons work") {
+                    LabeledContent("Allow Emmex Agent so your buttons work") {
                         Button("Open Login Items") { loginItems.openLoginItemsSettings() }
                     }
                 } else if loginItems.appIsOffInLoginItems {
-                    LabeledContent("MXBar is switched off in Login Items") {
+                    LabeledContent("Emmex is switched off in Login Items") {
                         Button("Open Login Items") { loginItems.openLoginItemsSettings() }
                     }
                 }
@@ -60,12 +60,12 @@ struct SettingsView: View {
 extension SettingsView {
     private var loginFooter: String {
         if !loginItems.isInstalled {
-            return "Only the copy of MXBar in Applications opens at login."
+            return "Only the copy of Emmex in Applications opens at login."
         }
         if let problem = loginItems.agentProblem ?? loginItems.problem {
             return problem
         }
-        return "MXBar opens in the menu bar. Your mouse buttons work from login either way."
+        return "Emmex opens in the menu bar. Your mouse buttons work from login either way."
     }
 }
 

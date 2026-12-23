@@ -3,7 +3,7 @@ import Testing
 
 struct StatusMenuEntryTests {
     @Test func theMenuInOrder() {
-        #expect(StatusMenuEntry.allCases.map(\.title) == ["Open MXBar", "Settings…", "Quit MXBar"])
+        #expect(StatusMenuEntry.allCases.map(\.title) == ["Open Emmex", "Settings…", "Quit Emmex"])
         #expect(StatusMenuEntry.allCases.filter(\.startsGroup) == [.quit])
         #expect(StatusMenuEntry.allCases.map(\.commandKey) == [nil, ",", nil])
     }

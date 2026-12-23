@@ -16,8 +16,8 @@ extension AgentPermissions {
         if !inputMonitoring {
             PermissionNotice(
                 kind: .inputMonitoring,
-                title: "MXBar Agent needs Input Monitoring",
-                message: "Without it MXBar can't see your mice. Turn on MXBar Agent in Privacy & Security > Input Monitoring.",
+                title: "Emmex Agent needs Input Monitoring",
+                message: "Without it Emmex can't see your mice. Turn on Emmex Agent in Privacy & Security > Input Monitoring.",
                 settingsURL: Self.pane("Privacy_ListenEvent"))
         } else if deviceBlocked {
             PermissionNotice(
@@ -28,8 +28,8 @@ extension AgentPermissions {
         } else if !accessibility {
             PermissionNotice(
                 kind: .accessibility,
-                title: "MXBar Agent needs Accessibility",
-                message: "Without it your buttons keep their default actions. Allow MXBar Agent in Privacy & Security > Accessibility. On macOS 27 it's under System & App Protection Override.",
+                title: "Emmex Agent needs Accessibility",
+                message: "Without it your buttons keep their default actions. Allow Emmex Agent in Privacy & Security > Accessibility. On macOS 27 it's under System & App Protection Override.",
                 settingsURL: Self.pane("Privacy_Accessibility"))
         } else {
             nil

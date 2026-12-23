@@ -68,12 +68,12 @@ struct LivePreview: View {
             EmptyView()
         case .needsAccess:
             PreviewMessage(
-                title: "MXBar needs Camera access to show a preview",
+                title: "Emmex needs Camera access to show a preview",
                 systemImage: "web.camera",
                 action: ("Allow Camera Access…", preview.requestAccess))
         case .denied:
             PreviewMessage(
-                title: "Camera access is off for MXBar",
+                title: "Camera access is off for Emmex",
                 detail: "Turn it on in System Settings › Privacy & Security › Camera.",
                 systemImage: "video.slash",
                 action: ("Open Privacy Settings…", openCameraPrivacy))

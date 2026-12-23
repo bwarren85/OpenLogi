@@ -21,7 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000027 /* MXBar Agent.app in Embed Login Items */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* MXBar Agent.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000027 /* Emmex Agent.app in Embed Login Items */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* Emmex Agent.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A1000000000000000000002A /* com.bwarren85.mxbar.agent.service.plist in Embed Launch Agents */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* com.bwarren85.mxbar.agent.service.plist */; };
 		A10000000000000000000001 /* MXBarBridge.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MXBarBridge.xcframework */; };
 		A10000000000000000000030 /* MXBarBridge.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MXBarBridge.xcframework */; };
@@ -58,7 +58,7 @@
 			dstPath = Contents/Library/LoginItems;
 			dstSubfolderSpec = 1;
 			files = (
-				A10000000000000000000027 /* MXBar Agent.app in Embed Login Items */,
+				A10000000000000000000027 /* Emmex Agent.app in Embed Login Items */,
 			);
 			name = "Embed Login Items";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -78,8 +78,8 @@
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* MXBarBridge.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = MXBarBridge.xcframework; sourceTree = "<group>"; };
-		A10000000000000000000003 /* MXBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MXBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000025 /* MXBar Agent.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MXBar Agent.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000003 /* Emmex.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Emmex.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000025 /* Emmex Agent.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Emmex Agent.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000029 /* com.bwarren85.mxbar.agent.service.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = com.bwarren85.mxbar.agent.service.plist; sourceTree = "<group>"; };
 		A10000000000000000000032 /* MXBarTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MXBarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -192,8 +192,8 @@
 		A10000000000000000000008 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000003 /* MXBar.app */,
-				A10000000000000000000025 /* MXBar Agent.app */,
+				A10000000000000000000003 /* Emmex.app */,
+				A10000000000000000000025 /* Emmex Agent.app */,
 				A10000000000000000000032 /* MXBarTests.xctest */,
 			);
 			name = Products;
@@ -223,7 +223,7 @@
 			);
 			name = MXBar;
 			productName = MXBar;
-			productReference = A10000000000000000000003 /* MXBar.app */;
+			productReference = A10000000000000000000003 /* Emmex.app */;
 			productType = "com.apple.product-type.application";
 		};
 		A10000000000000000000020 /* MXBar Agent */ = {
@@ -238,7 +238,7 @@
 			);
 			name = "MXBar Agent";
 			productName = "MXBar Agent";
-			productReference = A10000000000000000000025 /* MXBar Agent.app */;
+			productReference = A10000000000000000000025 /* Emmex Agent.app */;
 			productType = "com.apple.product-type.application";
 		};
 		A10000000000000000000034 /* MXBarTests */ = {
@@ -430,9 +430,9 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "MXBar Debug";
+				INFOPLIST_KEY_CFBundleDisplayName = "Emmex Debug";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "MXBar shows a live preview from your MX Brio while you adjust it.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Emmex shows a live preview from your MX Brio while you adjust it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -440,7 +440,8 @@
 				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar.debug;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = MXBar;
+				PRODUCT_NAME = Emmex;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_INCLUDE_PATHS = "$(BUILT_PRODUCTS_DIR)/include";
 				SWIFT_VERSION = 6.0;
@@ -461,9 +462,9 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_RESOURCE_ACCESS_CAMERA = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = MXBar;
+				INFOPLIST_KEY_CFBundleDisplayName = Emmex;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "MXBar shows a live preview from your MX Brio while you adjust it.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Emmex shows a live preview from your MX Brio while you adjust it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -471,7 +472,8 @@
 				);
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = MXBar;
+				PRODUCT_NAME = Emmex;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_INCLUDE_PATHS = "$(BUILT_PRODUCTS_DIR)/include";
 				SWIFT_VERSION = 6.0;
@@ -502,12 +504,12 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				EXECUTABLE_NAME = "openlogi-agent";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "MXBar Agent Debug";
+				INFOPLIST_KEY_CFBundleDisplayName = "Emmex Agent Debug";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar.debug.agent;
-				PRODUCT_NAME = "MXBar Agent";
+				PRODUCT_NAME = "Emmex Agent";
 				SKIP_INSTALL = YES;
 			};
 			name = Debug;
@@ -524,12 +526,12 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				EXECUTABLE_NAME = "openlogi-agent";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "MXBar Agent";
+				INFOPLIST_KEY_CFBundleDisplayName = "Emmex Agent";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bwarren85.mxbar.agent;
-				PRODUCT_NAME = "MXBar Agent";
+				PRODUCT_NAME = "Emmex Agent";
 				SKIP_INSTALL = YES;
 			};
 			name = Release;

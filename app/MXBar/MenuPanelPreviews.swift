@@ -68,7 +68,7 @@ import SwiftUI
 }
 
 #Preview("I Agent problem", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), warning: "MXBar Agent isn't running")
+    PreviewPanel(light: .preview(), warning: "Emmex Agent isn't running")
 }
 
 #Preview("M No mouse", traits: .sizeThatFitsLayout) {

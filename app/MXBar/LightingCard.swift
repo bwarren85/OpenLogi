@@ -71,7 +71,7 @@ private struct ThroughTheDay: View {
                 Button("Reset Curve…") { isConfirmingReset = true }
                     .panelTextButton()
                     .disabled(curve == LightCurve())
-                    .help("Go back to MXBar's starting curve")
+                    .help("Go back to Emmex's starting curve")
                     .confirmationDialog("Reset the curve?", isPresented: $isConfirmingReset) {
                         Button("Reset", role: .destructive) {
                             light.resetCurve()
@@ -79,7 +79,7 @@ private struct ThroughTheDay: View {
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Brightness and temperature through the day go back to MXBar's starting curve.")
+                        Text("Brightness and temperature through the day go back to Emmex's starting curve.")
                     }
             }
             .font(.callout)

@@ -27,7 +27,7 @@ struct PermissionNoticeTests {
     @Test func accessibilityAloneIsNamed() {
         let notice = notice(accessibility: false)
         #expect(notice?.kind == .accessibility)
-        #expect(notice?.title == "MXBar Agent needs Accessibility")
+        #expect(notice?.title == "Emmex Agent needs Accessibility")
         #expect(notice?.settingsURL?.absoluteString
             == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     }

@@ -29,6 +29,14 @@ final class LoginItems {
 
     private let agent = SMAppService.agent(plistName: LoginItems.agentPlist)
     private static let setUpKey = "LoginItemsSetUp"
+    private static let agentPlaceKey = "LoginItemsAgentPlace"
+    /// This app's path and, from the agent's launchd plist, the agent's
+    /// path inside it.
+    private static var agentPlace: String {
+        let plist = Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/\(agentPlist)")
+        let program = NSDictionary(contentsOf: plist)?["BundleProgram"] as? String ?? ""
+        return Bundle.main.bundleURL.path + "/" + program
+    }
 
     init() {
         refresh()
@@ -44,9 +52,18 @@ final class LoginItems {
     /// Register the agent (always) and, the first time, MXBar itself.
     func setUp() {
         guard isInstalled else { return }
+        // What macOS registered includes where the agent sits. After the app
+        // or its agent is renamed, the old registration still says enabled
+        // but can't start anything, so it's dropped and made again.
+        let place = Self.agentPlace
+        let defaults = UserDefaults.standard
+        if agent.status == .enabled, defaults.string(forKey: Self.agentPlaceKey) != place {
+            try? agent.unregister()
+        }
         if [.notRegistered, .notFound].contains(agent.status) {
             agentProblem = attempt { try agent.register() }
         }
+        if agentProblem == nil { defaults.set(place, forKey: Self.agentPlaceKey) }
         if !UserDefaults.standard.bool(forKey: Self.setUpKey) {
             problem = attempt { try SMAppService.mainApp.register() }
             if problem == nil {

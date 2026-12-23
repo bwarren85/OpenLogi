@@ -25,7 +25,7 @@ struct FormattingTests {
     /// The official OpenLogi app is gone; its agent is MXBar's helper.
     @Test(arguments: [ConnectionState.connecting, .connected, .agentNotRunning, .agentOutdated, .appOutdated])
     func connectionMessagesNameMXBarAgent(state: ConnectionState) {
-        #expect(state.summary.contains("MXBar Agent"))
+        #expect(state.summary.contains("Emmex Agent"))
         #expect(!(state.summary + (state.recovery(agentIsRegistered: true) ?? "")).contains("OpenLogi"))
     }
 

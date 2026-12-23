@@ -2,6 +2,8 @@
 
 MXBar is a personal fork of OpenLogi (github.com/AprilNEA/OpenLogi). It adds a native SwiftUI macOS app and a Rust bridge on top of the **unchanged** OpenLogi agent, for exactly three MX devices: MX Master 4 for Mac (Logi Bolt), MX Anywhere 3S (Bluetooth) and MX Brio. A Neewer GL25B key light belongs to the camera: it's how the MX Brio's picture is lit, not a device MXBar manages (through its USB dongle, light control only). The full plan, phases and decisions are in `PLAN.md`. Read it before starting any phase.
 
+The app is shown as **Emmex** (owner's rename, 23 Dec 2026): the built app is `Emmex.app` with `Emmex Agent.app` inside it, and everything the user reads says Emmex. The project, repository, code, targets, bundle identifiers (`com.bwarren85.mxbar…`) and these documents keep the name MXBar. New user-facing text says Emmex; don't rename the rest.
+
 ## Precedence
 
 Upstream's `AGENTS.md` (loaded through `.claude/CLAUDE.md`) still governs the upstream crates, and its rules on the IPC wire format apply to anything the bridge touches. For `app/`, `crates/mxbar-bridge/`, `docs/` and fork workflow, **this file wins** where the two conflict. Ignore upstream's GPUI, Linux, Windows, release-plz and PR-workflow guidance; this fork doesn't ship releases or open PRs upstream.

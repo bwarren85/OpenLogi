@@ -60,11 +60,11 @@ struct ActionShortcutRecorder: View {
         // `charactersIgnoringModifiers` still applies Shift: ⇧4 would be "$".
         let unmodified = event.characters(byApplyingModifiers: [])
         guard let keys = Self.keys(keyCode: event.keyCode, unmodified: unmodified, flags: event.modifierFlags) else {
-            problem = "MXBar can't send that key. Use a letter, number, arrow, F1–F12, Space, Tab or Return."
+            problem = "Emmex can't send that key. Use a letter, number, arrow, F1–F12, Space, Tab or Return."
             return
         }
         held = Self.glyphs(event.modifierFlags) + Self.key(keyCode: event.keyCode, unmodified: unmodified).uppercased()
-        if !accept(keys) { problem = "MXBar can't send \(held)." }
+        if !accept(keys) { problem = "Emmex can't send \(held)." }
     }
 
     /// Held modifiers the way macOS menus write them: ⌃⌥⇧⌘.
