@@ -391,7 +391,7 @@ struct ActionInspector: View {
             })
         case .wheelHold(let click):
             row("Press", ActionPicker(current: click) { buttons.set(control, .tap, to: $0) })
-            Text("Holding it scrolls sideways with the wheel. Turn that off under Horizontal scrolling.")
+            Text("Holding it scrolls sideways with the wheel. Turn that off in the Scrolling panel.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

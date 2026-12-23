@@ -5,9 +5,9 @@ extension ConnectionState {
         switch self {
         case .connecting: "Connecting to MXBar Agent…"
         case .connected: "Connected to MXBar Agent"
-        case .agentNotRunning: "MXBar Agent isn't running."
-        case .agentOutdated: "MXBar Agent is older than MXBar."
-        case .appOutdated: "MXBar is older than MXBar Agent."
+        case .agentNotRunning: "MXBar Agent isn't running"
+        case .agentOutdated: "MXBar Agent is older than MXBar"
+        case .appOutdated: "MXBar is older than MXBar Agent"
         case .failed(let message): message
         }
     }
