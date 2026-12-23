@@ -92,7 +92,7 @@ struct StillLight: View {
     }
 
     private var light: Color {
-        scheme == .dark ? Color(white: 0.62).opacity(0.45) : Color(white: 0.45).opacity(0.35)
+        scheme == .dark ? Color(white: 0.62).opacity(0.225) : Color(white: 0.45).opacity(0.175)
     }
 }
 
