@@ -129,7 +129,10 @@ private struct FramingGestures: ViewModifier {
                 if case .active(let location) = phase { scroll.pointer = location } else { scroll.pointer = nil }
             }
             .onAppear(perform: watchScrolling)
-            .onChange(of: isShowing, watchScrolling)
+            .onChange(of: isShowing) {
+                watchScrolling()
+                if !isShowing { endGestures() }
+            }
             .onChange(of: isConnected) {
                 watchScrolling()
                 if !isConnected { forgetGestures() }
@@ -161,6 +164,13 @@ private struct FramingGestures: ViewModifier {
         }
     }
 
+    /// Another tab was chosen, perhaps in the middle of a gesture that now
+    /// never ends. What it set is saved, unless the camera is gone.
+    private func endGestures() {
+        if isConnected { sent.keys.forEach(save) }
+        forgetGestures()
+    }
+
     /// The camera left, perhaps in the middle of a gesture that now never
     /// ends. The next one starts afresh, with nothing left to save.
     private func forgetGestures() {
@@ -185,7 +195,7 @@ private struct FramingGestures: ViewModifier {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
-                guard let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
+                guard isShowing, let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
                       size.width > 0 else { return }
                 guard zoom.current > zoom.min else {
                     showsZoomHint = true
@@ -214,7 +224,7 @@ private struct FramingGestures: ViewModifier {
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                guard let zoom = info(.zoom) else { return }
+                guard isShowing, let zoom = info(.zoom) else { return }
                 let start = pinchStart ?? zoom.current
                 pinchStart = start
                 send(.zoom, clamp(Double(start) * value.magnification, zoom))
