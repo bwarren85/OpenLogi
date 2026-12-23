@@ -352,3 +352,19 @@ Still to check, on the installed app with the real camera and mice:
 - Quit the agent: the banner shows.
 - The glow: how it looks, whether it stays smooth at 4K and 60 fps, and mirroring on both the picture and the glow.
 - The owner's sign-off.
+
+### The owner's review on the hardware, 23 Dec 2026
+
+With the real MX Brio and MX Master 4: no restart on resize, on hiding the panels or on switching tabs; the glow, the bottom bar, the Framing panel, the KVM switch, the mouse's page and relaunch all passed. Scrolling over a panel scrolls the panel, and the camera zooms only under the pointer on the uncovered picture. 277 tests pass. Not yet answered: the two decisions above, and the sign-off.
+
+What the review changed:
+
+| What | Commit |
+|---|---|
+| The camera's picture drew small in its frame until the window was resized. A video layer made before the session had its picture draws it wrongly, so each start of the camera gets a new one, joined just after its view is on screen | `8c44402a`, `0072da8b`, `fcc6e7e6` |
+| The mouse takes at most 78% of its stage's height, clear of the tabs and the apps capsule | `1ad7a08f` |
+| The window opens at 1500 by 895 the first time, then where and at the size it was left | `d1bb2e7f`, `f226d080` |
+| The light's default curve has ten points and follows the sun; up to 12 points | `ac89b9a5` |
+| The curve's chart is 150 pt tall with smaller points, and a tag under the pointer in place of the temperature labels | `4153f42d`, `5e53a0de`, `61247e6f` |
+| The light's city and channel are in Settings, and its sliders are on the Lighting card | `c967b683` |
+| The menu bar panel's window leaves room for the glass's shadow, which had shown only in its corners | `5e2fbbf2`, `e667632f` |
