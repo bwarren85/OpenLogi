@@ -107,8 +107,8 @@ private struct AwayMouse: View {
     }
 }
 
-/// The cards of what can be set on a mouse, in one column. Settings it
-/// doesn't have are left out, and so is a card with none.
+/// The panels of what can be set on a mouse, in one column. Settings it
+/// doesn't have are left out, and so is a panel with none.
 private struct MouseSettings: View {
     let panel: PointerPanel
 

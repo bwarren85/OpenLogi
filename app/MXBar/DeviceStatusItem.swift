@@ -6,12 +6,10 @@ struct DeviceStatusItem: View {
     @Environment(AgentModel.self) private var model
     let id: DeviceID
 
-    init(id: DeviceID) { self.id = id }
-
     var body: some View {
         HStack(spacing: 8) {
             if id == .brio, model.brioLiveLabel != nil {
-                StatusDot(isPresent: true, isLive: true)
+                StatusDot()
             }
             // Its charge says a mouse is connected.
             if let battery = connectedMouse?.battery {

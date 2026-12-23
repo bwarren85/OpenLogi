@@ -8,10 +8,6 @@ struct PanelColumn<Content: View>: View {
     /// scroll view would clip, and at the top for the fade.
     private static var margin: CGFloat { 24 }
 
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
     var body: some View {
         ScrollView {
             PanelStack { content }

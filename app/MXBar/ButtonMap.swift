@@ -519,12 +519,10 @@ extension ActionChoice {
 struct AppProfileBar: View {
     @Environment(ButtonsModel.self) private var buttons
     /// The apps' scroll settings, on the mouse that has them.
-    private let appScroll: AppScrollModel?
+    let appScroll: AppScrollModel?
     @State private var confirmingRemoval = false
     /// The app the confirmation is about.
     @State private var removing: String?
-
-    init(appScroll: AppScrollModel?) { self.appScroll = appScroll }
 
     /// Every app with its own buttons or scrolling.
     private var apps: [String] {

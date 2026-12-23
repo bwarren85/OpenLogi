@@ -128,7 +128,7 @@ private struct FramingGestures: ViewModifier {
                 if !isConnected { forgetGestures() }
             }
             .onDisappear { scroll.stop(saving: isConnected) }
-            .pointerStyle(isZoomed ? (dragStart == nil ? .grabIdle : .grabActive) : nil)
+            .pointerStyle(pointerStyle)
             .overlay(alignment: .bottom) {
                 if showsZoomHint {
                     Text("Zoom in first to move the picture")
@@ -163,11 +163,17 @@ private struct FramingGestures: ViewModifier {
         showsZoomHint = false
     }
 
+    private var panel: CameraPanel? { camera?.panel }
+
     private func info(_ control: Control) -> ControlInfo? {
-        camera?.panel?.adjustable(control)
+        panel?.adjustable(control)
     }
 
-    private var isZoomed: Bool { camera?.panel?.isZoomed == true }
+    /// A hand while the picture can be dragged, closed during the drag.
+    private var pointerStyle: PointerStyle? {
+        guard panel?.isZoomed == true else { return nil }
+        return dragStart == nil ? .grabIdle : .grabActive
+    }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
@@ -229,8 +235,6 @@ private struct FramingGestures: ViewModifier {
         showsZoomHint = false
         camera?.resetFraming()
     }
-
-    private var panel: CameraPanel? { camera?.panel }
 
     /// Set a control live while the gesture runs.
     private func send(_ control: Control, _ value: Int32) {
