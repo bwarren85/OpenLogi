@@ -25,7 +25,9 @@ struct MainWindow: View {
                     .opacity(showsCamera ? 1 : 0)
                     .disabled(!showsCamera)
                     .allowsHitTesting(showsCamera)
-                    .accessibilityHidden(!showsCamera)
+                    // Not `accessibilityHidden(!showsCamera)`: hidden set to
+                    // false brings back what's hidden inside the page.
+                    .accessibilityHidden(true, isEnabled: !showsCamera)
             }
             if !showsCamera {
                 mousePage(id)
@@ -95,8 +97,11 @@ private struct DeviceTabs: View {
                 let state = TabState(isPresent: model.isPresent(id),
                                      isLive: id == .brio && model.brioLiveLabel != nil)
                 Text("\(state.mark) \(id.displayName)")
-                    .accessibilityLabel("\(id.displayName), \(state.label)")
                     .tag(id)
+                    // After the tag, which makes it the view's label. As the
+                    // `Text`'s own, it's lost when a tab changes or is chosen,
+                    // and VoiceOver reads the mark.
+                    .accessibilityLabel("\(id.displayName), \(state.label)")
             }
         }
         .pickerStyle(.tabs)

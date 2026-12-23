@@ -76,6 +76,9 @@ private struct ProfileGroup: View {
             if panel.activeProfile == nil {
                 Chip(title: "Custom", isSelected: true) {}
                     .allowsHitTesting(false)
+                    // It only says what's selected.
+                    .accessibilityRemoveTraits(.isButton)
+                    .accessibilityAddTraits(.isStaticText)
             }
             ForEach(panel.profiles, id: \.id) { profile in
                 Chip(title: profile.displayName, isSelected: panel.activeProfile == profile.id) {
@@ -201,6 +204,8 @@ private struct PictureGroup: View {
         .disabled(preview.modes.isEmpty)
         .fixedSize()
         .bottomBarGroup()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Picture")
     }
 
     /// The symbols differ in size; their buttons don't.

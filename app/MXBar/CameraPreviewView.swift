@@ -116,6 +116,7 @@ struct PreviewMessage: View {
             Image(systemName: systemImage)
                 .font(.title2)
                 .foregroundStyle(.white.opacity(0.7))
+                .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)

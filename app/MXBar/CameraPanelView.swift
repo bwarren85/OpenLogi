@@ -64,7 +64,7 @@ private struct CameraStage: View {
                 .modifier(FramingGestures(isConnected: isConnected))
                 .disabled(!isConnected)
                 .allowsHitTesting(isConnected)
-                .accessibilityHidden(!isConnected)
+                .accessibilityHidden(true, isEnabled: !isConnected)
                 .overlay {
                     if !isConnected {
                         PreviewPlaceholder(showsSymbol: !isMissing)
