@@ -18,14 +18,16 @@ struct CameraSettingsState {
     /// A read or write is in progress.
     var isWorking: Bool { calls > 0 }
 
-    /// Which connection a call was made on.
-    struct Ticket: Equatable, Sendable {
+    /// Which connection a call was made on, or a gesture or slider began on.
+    struct Ticket: Hashable, Sendable {
         fileprivate let connection: Int
     }
 
     enum Reply {
         case panel(CameraPanel)
         case failed(String)
+        /// It was for a connection that had ended, so it was never made.
+        case dropped
     }
 
     init(panel: CameraPanel? = nil, isWorking: Bool = false) {
@@ -33,7 +35,7 @@ struct CameraSettingsState {
         calls = isWorking ? 1 : 0
     }
 
-    /// The connection as it is now, for a call whose reply is only its failure.
+    /// The connection as it is now.
     var ticket: Ticket { Ticket(connection: connection) }
 
     /// A call that answers with the panel is on its way.
@@ -77,6 +79,8 @@ struct CameraSettingsState {
         case .failed(let message):
             problem = message
             return nil
+        case .dropped:
+            return nil
         }
     }
 
@@ -84,5 +88,19 @@ struct CameraSettingsState {
     mutating func failed(_ ticket: Ticket, _ message: String) {
         guard ticket == self.ticket else { return }
         problem = message
+    }
+}
+
+extension CameraPanel {
+    /// `control`'s state, if the camera has it and its range leaves anything
+    /// to adjust.
+    func adjustable(_ control: Control) -> ControlInfo? {
+        controls.first { $0.control == control && $0.max > $0.min }
+    }
+
+    /// The picture is cropped, so pan and tilt have somewhere to move it.
+    var isZoomed: Bool {
+        guard let zoom = adjustable(.zoom) else { return false }
+        return zoom.current > zoom.min
     }
 }

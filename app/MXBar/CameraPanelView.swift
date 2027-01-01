@@ -156,12 +156,10 @@ private struct FramingGestures: ViewModifier {
     let isConnected: Bool
 
     @State private var size = CGSize.zero
-    @State private var dragStart: (pan: Int32, tilt: Int32)?
-    @State private var pinchStart: Int32?
+    /// The drag and the pinch in hand, and the camera they're for.
+    @State private var hold = FramingHold()
     @State private var showsZoomHint = false
     @State private var scroll = ScrollZoom()
-    /// What the gesture last sent each control, to save when it ends.
-    @State private var sent: [Control: Int32] = [:]
 
     func body(content: Content) -> some View {
         content
@@ -182,9 +180,13 @@ private struct FramingGestures: ViewModifier {
                 watchScrolling()
                 if !isShowing { endGestures() }
             }
-            .onChange(of: isConnected) {
+            .onChange(of: isConnected, watchScrolling)
+            // Gone, or another one in its place with no gap between: what
+            // was under way was for the one before.
+            .onChange(of: camera?.connection) {
+                scroll.stop(saving: false)
                 watchScrolling()
-                if !isConnected { forgetGestures() }
+                showsZoomHint = false
             }
             .onDisappear {
                 scroll.stop(saving: isConnected)
@@ -218,20 +220,11 @@ private struct FramingGestures: ViewModifier {
     }
 
     /// Another tab was chosen, or the window closed, perhaps in the middle
-    /// of a gesture that now never ends. What it set is saved, unless the
-    /// camera is gone: the camera already has it, and left unsaved it would
-    /// ride along with the next change that is saved.
+    /// of a gesture that now never ends. What it set is saved: the camera
+    /// already has it, and left unsaved it would ride along with the next
+    /// change that is. Not to a camera that has come in its place.
     private func endGestures() {
-        if isConnected { sent.keys.forEach(save) }
-        forgetGestures()
-    }
-
-    /// The camera left, perhaps in the middle of a gesture that now never
-    /// ends. The next one starts afresh, with nothing left to save.
-    private func forgetGestures() {
-        dragStart = nil
-        pinchStart = nil
-        sent = [:]
+        save(hold.finishAll(on: camera?.connection))
         showsZoomHint = false
     }
 
@@ -244,63 +237,60 @@ private struct FramingGestures: ViewModifier {
     /// A hand while the picture can be dragged, closed during the drag.
     private var pointerStyle: PointerStyle? {
         guard panel?.isZoomed == true else { return nil }
-        return dragStart == nil ? .grabIdle : .grabActive
+        return hold.isDragging(on: camera?.connection) ? .grabActive : .grabIdle
     }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
-                guard isShowing, let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
+                guard isShowing, let connection = camera?.connection,
+                      hold.moved(.drag, from: value.startLocation, on: connection),
+                      let pan = info(.pan), let tilt = info(.tilt), let zoom = info(.zoom),
                       size.width > 0 else { return }
                 guard zoom.current > zoom.min else {
                     showsZoomHint = true
                     return
                 }
-                let start = dragStart ?? (pan.current, tilt.current)
-                dragStart = start
+                let start = hold.start(.drag, current: [.pan: pan.current, .tilt: tilt.current])
                 // Arc-seconds per point: how many pan degrees span the visible
                 // width, over the preview's width. Dragging moves the picture
                 // with the pointer, so the camera turns the other way.
                 let span = (panel?.fov ?? .wide).panDegreesAcross * 100 / Double(zoom.current)
                 let perPoint = span / Double(size.width) * 3600
                 let across = preview.mirrored ? value.translation.width : -value.translation.width
-                send(.pan, clampToStep(Double(start.pan) + across * perPoint, pan))
-                send(.tilt, clampToStep(Double(start.tilt) + value.translation.height * perPoint, tilt))
+                send(.pan, clampToStep(Double(start[.pan] ?? pan.current) + across * perPoint, pan), by: .drag, on: connection)
+                send(.tilt, clampToStep(Double(start[.tilt] ?? tilt.current) + value.translation.height * perPoint, tilt),
+                     by: .drag, on: connection)
             }
             .onEnded { _ in
                 showsZoomHint = false
-                guard dragStart != nil else { return }
-                dragStart = nil
-                save(.pan)
-                save(.tilt)
+                save(hold.ended(.drag, on: camera?.connection))
             }
     }
 
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                guard isShowing, let zoom = info(.zoom) else { return }
-                let start = pinchStart ?? zoom.current
-                pinchStart = start
-                send(.zoom, clamp(Double(start) * value.magnification, zoom))
+                guard isShowing, let connection = camera?.connection,
+                      hold.moved(.pinch, from: value.startLocation, on: connection),
+                      let zoom = info(.zoom) else { return }
+                let start = hold.start(.pinch, current: [.zoom: zoom.current])[.zoom] ?? zoom.current
+                send(.zoom, clamp(Double(start) * value.magnification, zoom), by: .pinch, on: connection)
             }
-            .onEnded { _ in
-                guard pinchStart != nil else { return }
-                pinchStart = nil
-                save(.zoom)
-            }
+            .onEnded { _ in save(hold.ended(.pinch, on: camera?.connection)) }
     }
 
     /// One scroll-wheel event over the preview: wheel away from you zooms in.
     private func zoom(byScrolling event: NSEvent) {
-        guard let zoom = info(.zoom) else { return }
+        guard let camera, let zoom = info(.zoom) else { return }
+        let connection = camera.connection
         let base = scroll.zoom ?? zoom.current
         // Undo natural scrolling so the wheel's direction always means the same.
         let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let rate = event.hasPreciseScrollingDeltas ? 0.004 : 0.06
         let next = clamp(Double(base) * exp(delta * rate), zoom)
-        camera?.drag(.zoom, to: next)
-        scroll.zoomed(to: next) { [camera] in camera?.commit(.zoom, $0) }
+        camera.drag(.zoom, to: next, on: connection)
+        scroll.zoomed(to: next) { camera.commit(.zoom, $0, on: connection) }
     }
 
     private func reset() {
@@ -309,15 +299,18 @@ private struct FramingGestures: ViewModifier {
     }
 
     /// Set a control live while the gesture runs.
-    private func send(_ control: Control, _ value: Int32) {
-        sent[control] = value
-        camera?.drag(control, to: value)
+    private func send(_ control: Control, _ value: Int32, by gesture: FramingHold.Gesture,
+                      on connection: FramingHold.Connection) {
+        hold.sent(value, to: control, by: gesture)
+        camera?.drag(control, to: value, on: connection)
     }
 
-    /// Save the value the gesture last sent, when it sent one.
-    private func save(_ control: Control) {
-        guard let value = sent.removeValue(forKey: control) else { return }
-        camera?.commit(control, value)
+    /// Save what a gesture last sent. Pan before tilt, so calls go out in the
+    /// same order every time.
+    private func save(_ values: [Control: Int32]) {
+        for control in [Control.zoom, .pan, .tilt] {
+            if let value = values[control] { camera?.commit(control, value) }
+        }
     }
 
     private func clamp(_ value: Double, _ info: ControlInfo) -> Int32 {
@@ -338,20 +331,6 @@ private struct ClearPart: Shape {
 
     func path(in rect: CGRect) -> Path {
         Path(StageLayout.clearPart(of: rect.size, covered: covered))
-    }
-}
-
-extension CameraPanel {
-    /// `control`'s state, if the camera has it and its range leaves anything
-    /// to adjust.
-    func adjustable(_ control: Control) -> ControlInfo? {
-        controls.first { $0.control == control && $0.max > $0.min }
-    }
-
-    /// The picture is cropped, so pan and tilt have somewhere to move it.
-    var isZoomed: Bool {
-        guard let zoom = adjustable(.zoom) else { return false }
-        return zoom.current > zoom.min
     }
 }
 
@@ -631,6 +610,9 @@ private struct ControlSlider: View {
 
     var body: some View {
         let automatic = auto?.on == true || setBy?.on == true
+        // The camera `info` came from: held through a change of camera, the
+        // slider has nothing to say to the new one.
+        let connection = camera.connection
         SliderRow(title: info.control.label,
                   value: Double(info.current),
                   range: Double(info.min)...Double(info.max),
@@ -638,8 +620,8 @@ private struct ControlSlider: View {
                   isWorking: camera.isWorking,
                   isAdjustable: !automatic,
                   format: { info.control.format(Int32($0.rounded()), in: info) },
-                  drag: { camera.drag(info.control, to: Int32($0.rounded())) },
-                  commit: { camera.commit(info.control, Int32($0.rounded())) },
+                  drag: { camera.drag(info.control, to: Int32($0.rounded()), on: connection) },
+                  commit: { camera.commit(info.control, Int32($0.rounded()), on: connection) },
                   afterValue: {
                       if let auto {
                           Toggle("Auto", isOn: Binding {
@@ -655,6 +637,7 @@ private struct ControlSlider: View {
                               .help("Set by \(setBy.auto.label.lowercased()). Turn that off to set it yourself.")
                       }
                   })
+            .id(connection)
     }
 }
 

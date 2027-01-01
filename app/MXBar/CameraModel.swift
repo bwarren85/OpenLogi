@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 
 /// The Brio's camera panel state, read from and written through the bridge.
 ///
@@ -18,6 +19,12 @@ final class CameraModel {
     /// What's known of the camera, and which replies may change it: only
     /// those to calls made on the connection it has now.
     private var state = CameraSettingsState()
+    /// The connection to the camera as it is now, for a gesture or a slider
+    /// to keep: what it sets later is for that camera and no other.
+    var connection: CameraSettingsState.Ticket { state.ticket }
+    /// The same, for the queue: a call that waited there while the camera was
+    /// replaced isn't made.
+    @ObservationIgnored private let live = Mutex(CameraSettingsState().ticket)
     /// Called with each panel the camera reports.
     @ObservationIgnored var onPanel: ((CameraPanel) -> Void)?
 
@@ -49,7 +56,11 @@ final class CameraModel {
     /// that's there is read: the bridge has already written its saved
     /// settings to a Brio that just appeared.
     func seen(_ id: String?) {
-        if state.seen(id) { stopGlide() }
+        if state.seen(id) {
+            let now = state.ticket
+            live.withLock { $0 = now }
+            stopGlide()
+        }
         if id != nil { refresh() }
     }
 
@@ -57,8 +68,10 @@ final class CameraModel {
 
     /// A slider or framing gesture moved: set the camera live without saving.
     /// The camera doesn't jump to `value`; it glides there in small, even
-    /// steps, one per frame (see `glide()`).
-    func drag(_ control: Control, to value: Int32) {
+    /// steps, one per frame (see `glide()`). Nothing moves if `connection`,
+    /// the one it began on, has ended.
+    func drag(_ control: Control, to value: Int32, on connection: CameraSettingsState.Ticket) {
+        guard connection == self.connection else { return }
         if gliding[control] == nil {
             let current = panel?.controls.first { $0.control == control }?.current ?? value
             gliding[control] = Double(current)
@@ -67,7 +80,14 @@ final class CameraModel {
         startGlide()
     }
 
-    /// A slider was let go, or a discrete control changed: set and save.
+    /// A slider or gesture begun on `connection` was let go: set and save, if
+    /// that's still the camera's.
+    func commit(_ control: Control, _ value: Int32, on connection: CameraSettingsState.Ticket) {
+        guard connection == self.connection else { return }
+        commit(control, value)
+    }
+
+    /// A discrete control changed: set and save.
     func commit(_ control: Control, _ value: Int32) {
         targets[control] = nil
         gliding[control] = nil
@@ -100,11 +120,11 @@ final class CameraModel {
     }
 
     func renameProfile(_ from: String, to: String) {
-        run { try $0.renameProfile(from: from, to: to) }
+        run(reachesCamera: false) { try $0.renameProfile(from: from, to: to) }
     }
 
     func deleteProfile(_ name: String) {
-        run { try $0.deleteProfile(name: name) }
+        run(reachesCamera: false) { try $0.deleteProfile(name: name) }
     }
 
     func setPreviewMode(_ mode: PreviewMode) {
@@ -174,21 +194,31 @@ final class CameraModel {
         guard let bridge else { return ignore() }
         glideWriteInFlight = true
         let batch = values
+        let ticket = state.ticket
         queue.async {
             // A live value that doesn't land is corrected by the commit.
-            try? bridge.previewControls(values: batch)
+            if self.isLive(ticket) { try? bridge.previewControls(values: batch) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.glideWriteInFlight = false }
             }
         }
     }
 
-    /// Run a bridge call that returns the updated panel.
-    private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
+    /// The camera is still on the connection `ticket` is for.
+    nonisolated private func isLive(_ ticket: CameraSettingsState.Ticket) -> Bool {
+        live.withLock { $0 } == ticket
+    }
+
+    /// Run a bridge call that returns the updated panel. One that reads or
+    /// writes the camera is dropped if the camera has been replaced by the
+    /// time its turn comes: the bridge sends it to whichever one is there.
+    /// One already in the bridge can't be called back. A change to the saved
+    /// profiles alone isn't the camera's, and goes through.
+    private func run(reachesCamera: Bool = true, _ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
         let ticket = state.begin()
         queue.async {
-            let result = Result { try call(bridge) }
+            let result = !reachesCamera || self.isLive(ticket) ? Result { try call(bridge) } : nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.finish(ticket, result) }
             }
@@ -197,10 +227,11 @@ final class CameraModel {
 
     private func ignore() { ignoredCalls += 1 }
 
-    private func finish(_ ticket: CameraSettingsState.Ticket, _ result: Result<CameraPanel, any Error>) {
+    private func finish(_ ticket: CameraSettingsState.Ticket, _ result: Result<CameraPanel, any Error>?) {
         let reply: CameraSettingsState.Reply = switch result {
         case .success(let panel): .panel(panel)
         case .failure(let error): .failed(describe(error))
+        case nil: .dropped
         }
         // Nothing to announce from a camera that has since left.
         if let panel = state.finish(ticket, reply) { onPanel?(panel) }
