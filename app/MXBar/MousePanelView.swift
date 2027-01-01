@@ -86,21 +86,21 @@ struct MousePanelView: View {
         }
     }
 
-    /// The settings panels, led by the app's own while one has a profile open.
+    /// The settings, in one inspector: the open app's own first, then the
+    /// ones every app shares, under a heading that says so.
     @ViewBuilder private var settings: some View {
         if id == .master, let app = buttons.app, let appScroll = model.appScroll {
-            AppScrollCard(app: app, model: appScroll)
+            AppScrollGroup(app: app, model: appScroll)
                 .id(app)
         }
         if let panel = pointer.panel {
-            MouseSettings(panel: panel)
+            AllAppsGroup(panel: panel)
         } else if pointer.isWorking {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("Reading the mouse…")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassPanel()
         }
     }
 }
@@ -152,50 +152,65 @@ private struct AwayMouse: View {
     }
 }
 
-/// The panels of what can be set on a mouse, in one column. Settings it
-/// doesn't have are left out, and so is a panel with none.
-private struct MouseSettings: View {
+/// What can be set on a mouse whichever app is in front. The pointer's speed
+/// leads, always in reach; the rest opens from its title, and says what it's
+/// set to while closed. Settings a mouse doesn't have are left out, and so is
+/// a group with none.
+private struct AllAppsGroup: View {
     let panel: PointerPanel
+    @AppStorage("mouse.showsScrolling") private var showsScrolling = false
+    @AppStorage("mouse.showsWheel") private var showsWheel = false
+    @AppStorage("mouse.showsAdvanced") private var showsAdvanced = false
 
     var body: some View {
-        PointerCard(panel: panel)
-        ScrollingCard(panel: panel)
-        WheelCard(panel: panel)
-        AdvancedCard(panel: panel)
+        SettingsGroup(title: "All Apps") {
+            PointerRows(panel: panel)
+            SettingsDisclosure(title: "Scrolling", summary: panel.scrollingSummary(), isExpanded: $showsScrolling) {
+                ScrollingRows(panel: panel)
+            }
+            if let title = panel.wheelTitle {
+                SettingsDisclosure(title: title, summary: panel.wheelSummary, isExpanded: $showsWheel) {
+                    WheelAndPanelRows(panel: panel)
+                }
+            }
+            if panel.hasAdvanced {
+                SettingsDisclosure(title: "Advanced", isExpanded: $showsAdvanced) {
+                    AdvancedRows(panel: panel)
+                }
+            }
+        }
     }
 }
 
 // MARK: Pointer
 
-private struct PointerCard: View {
+private struct PointerRows: View {
     @Environment(PointerModel.self) private var pointer
     let panel: PointerPanel
 
     var body: some View {
-        if panel.dpi != nil || panel.pointerSpeed != nil {
-            SettingsCard(title: "Pointer") {
-                if let dpi = panel.dpi {
-                    let steps = SliderSteps(range: Double(dpi.min)...Double(dpi.max), step: Double(max(dpi.step, 1)))
-                    SettingSlider(
-                        title: "Tracking speed",
-                        value: Double(dpi.current),
-                        range: steps.range,
-                        step: steps.step,
-                        format: { "\(Int($0)) DPI" },
-                        commit: { pointer.setDpi(UInt16($0)) },
-                        typed: { steps.typed($0, unit: "DPI") })
-                    DpiPresetsRow(dpi: dpi)
-                } else if let speed = panel.pointerSpeed {
-                    // The DPI is the pointer's speed on a mouse that has one.
-                    SettingSlider(
-                        title: "Pointer speed",
-                        value: Double(speed),
-                        range: 0...100,
-                        step: 1,
-                        format: { "\(Int($0.rounded()))%" },
-                        commit: { pointer.setPointerSpeed(Float($0)) })
-                }
-            }
+        if let dpi = panel.dpi {
+            let steps = SliderSteps(range: Double(dpi.min)...Double(dpi.max), step: Double(max(dpi.step, 1)))
+            SettingSlider(
+                title: "Tracking speed",
+                value: Double(dpi.current),
+                range: steps.range,
+                step: steps.step,
+                format: { "\(Int($0)) DPI" },
+                commit: { pointer.setDpi(UInt16($0)) },
+                typed: { steps.typed($0, unit: "DPI") })
+            .disabled(!panel.online)
+            DpiPresetsRow(dpi: dpi)
+                .disabled(!panel.online)
+        } else if let speed = panel.pointerSpeed {
+            // The DPI is the pointer's speed on a mouse that has one.
+            SettingSlider(
+                title: "Pointer speed",
+                value: Double(speed),
+                range: 0...100,
+                step: 1,
+                format: { "\(Int($0.rounded()))%" },
+                commit: { pointer.setPointerSpeed(Float($0)) })
             .disabled(!panel.online)
         }
     }
@@ -251,32 +266,35 @@ private struct DpiPresetsRow: View {
 // MARK: Scrolling
 
 /// How scrolling feels on this Mac.
-private struct ScrollingCard: View {
+private struct ScrollingRows: View {
     @Environment(PointerModel.self) private var pointer
     let panel: PointerPanel
 
     var body: some View {
-        SettingsCard(title: "Scrolling", note: note) {
-            speedSlider(title: "Scroll speed", position: panel.scroll.speed, commit: pointer.setScrollSpeed)
-            if let thumb = panel.thumbWheelSpeed {
-                // Its right end is the mouse's own speed: the agent can't go faster.
-                speedSlider(title: "Thumb wheel speed", position: thumb, normal: 100,
-                            multiplier: thumbWheelMultiplier, commit: pointer.setThumbWheelSpeed)
-            }
-            SwitchRow(title: "Smooth", isOn: Binding {
-                panel.scroll.smooth
-            } set: { pointer.setSmoothScroll($0) }, isWorking: pointer.isWorking)
-            SwitchRow(title: "Reverse direction", isOn: Binding {
-                panel.scroll.inverted
-            } set: { pointer.setScrollInverted($0) }, isWorking: pointer.isWorking)
-            if let hold = panel.wheelHold {
-                SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
-                    hold.back
-                } set: { pointer.setWheelHold(.back, on: $0) }, isWorking: pointer.isWorking)
-                SwitchRow(title: "Hold Forward to scroll sideways", isOn: Binding {
-                    hold.forward
-                } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
-            }
+        speedSlider(title: "Scroll speed", position: panel.scroll.speed, commit: pointer.setScrollSpeed)
+        if let thumb = panel.thumbWheelSpeed {
+            // Its right end is the mouse's own speed: the agent can't go faster.
+            speedSlider(title: "Thumb wheel speed", position: thumb, normal: 100,
+                        multiplier: thumbWheelMultiplier, commit: pointer.setThumbWheelSpeed)
+        }
+        SwitchRow(title: "Smooth", isOn: Binding {
+            panel.scroll.smooth
+        } set: { pointer.setSmoothScroll($0) }, isWorking: pointer.isWorking)
+        SwitchRow(title: "Reverse direction", isOn: Binding {
+            panel.scroll.inverted
+        } set: { pointer.setScrollInverted($0) }, isWorking: pointer.isWorking)
+        if let hold = panel.wheelHold {
+            SwitchRow(title: "Hold Back to scroll sideways", isOn: Binding {
+                hold.back
+            } set: { pointer.setWheelHold(.back, on: $0) }, isWorking: pointer.isWorking)
+            SwitchRow(title: "Hold Forward to scroll sideways", isOn: Binding {
+                hold.forward
+            } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
+        }
+        if let note {
+            Text(note)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -307,7 +325,7 @@ private struct ScrollingCard: View {
 }
 
 /// The scroll settings one app has of its own, in effect while it's in front.
-private struct AppScrollCard: View {
+private struct AppScrollGroup: View {
     let app: String
     let model: AppScrollModel
 
@@ -316,8 +334,8 @@ private struct AppScrollCard: View {
 
     var body: some View {
         let scroll = model.scroll(for: app)
-        SettingsCard(title: "Scrolling in \(AppInfo.name(app))",
-                     note: "In effect while the app is in front and Emmex is running. The other panels stay the same for all apps.") {
+        SettingsGroup(title: "Scrolling in \(AppInfo.name(app))",
+                      note: "In effect while \(AppInfo.name(app)) is in front and Emmex is running.") {
             row("Scroll speed", value: scroll.speed == nil ? nil : true,
                 choices: [(true, "Custom")]) { custom in
                 change { $0.speed = custom == nil ? nil : Self.normalSpeed }
@@ -365,36 +383,27 @@ private struct AppScrollCard: View {
 
 /// How the wheel turns and how hard the thumb panel presses, stored on the
 /// mouse.
-private struct WheelCard: View {
+private struct WheelAndPanelRows: View {
     @Environment(PointerModel.self) private var pointer
     let panel: PointerPanel
 
     var body: some View {
-        if panel.smartshift != nil || panel.force != nil {
-            SettingsCard(title: title) {
-                if let smartshift = panel.smartshift {
-                    WheelRows(setting: smartshift)
-                }
-                if let force = panel.force {
-                    SettingSlider(
-                        title: "Thumb panel firmness",
-                        value: Double(force.current),
-                        range: Double(force.min)...Double(force.max),
-                        step: 1,
-                        format: { describe($0, of: force) },
-                        commit: { pointer.setPressForce(UInt16($0.rounded())) },
-                        reset: force.current == force.default ? nil : { pointer.setPressForce(force.default) })
-                    .help("How hard you press the thumb panel before it clicks")
-                }
-            }
+        if let smartshift = panel.smartshift {
+            WheelRows(setting: smartshift)
+                .disabled(!panel.online)
+        }
+        if let force = panel.force {
+            SettingSlider(
+                title: "Thumb panel firmness",
+                value: Double(force.current),
+                range: Double(force.min)...Double(force.max),
+                step: 1,
+                format: { describe($0, of: force) },
+                commit: { pointer.setPressForce(UInt16($0.rounded())) },
+                reset: force.current == force.default ? nil : { pointer.setPressForce(force.default) })
+            .help("How hard you press the thumb panel before it clicks")
             .disabled(!panel.online)
         }
-    }
-
-    /// Only the MX Master 4 has the panel.
-    private var title: String {
-        if panel.force == nil { return "Wheel" }
-        return panel.smartshift == nil ? "Panel" : "Wheel & Panel"
     }
 
     /// The force as a share of the range between lightest and firmest.
@@ -474,36 +483,30 @@ private struct WheelRows: View {
 // MARK: Advanced
 
 /// What's set once, if ever.
-private struct AdvancedCard: View {
+private struct AdvancedRows: View {
     @Environment(PointerModel.self) private var pointer
     let panel: PointerPanel
-    @AppStorage("mouse.showsAdvanced") private var isExpanded = false
 
     var body: some View {
-        let rate = panel.reportRate.flatMap { $0.supported.count > 1 ? $0 : nil }
-        if panel.scroll.highResolution != nil || rate != nil {
-            DisclosureCard(title: "Advanced", isExpanded: $isExpanded) {
-                if let high = panel.scroll.highResolution {
-                    SwitchRow(title: "Finer scroll steps", isOn: Binding {
-                        high
-                    } set: { pointer.setHighResolutionScroll($0) }, isWorking: pointer.isWorking)
-                    .disabled(!panel.online)
-                }
-                if let rate {
-                    SettingRow(title: "Report rate") {
-                        Picker("Report rate", selection: Binding {
-                            rate.current
-                        } set: { pointer.setReportRate($0) }) {
-                            ForEach(rate.supported, id: \.self) { hertz in
-                                Text(hertz.reportRateLabel).tag(hertz)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
+        if let high = panel.scroll.highResolution {
+            SwitchRow(title: "Finer scroll steps", isOn: Binding {
+                high
+            } set: { pointer.setHighResolutionScroll($0) }, isWorking: pointer.isWorking)
+            .disabled(!panel.online)
+        }
+        if let rate = panel.reportRateChoice {
+            SettingRow(title: "Report rate") {
+                Picker("Report rate", selection: Binding {
+                    rate.current
+                } set: { pointer.setReportRate($0) }) {
+                    ForEach(rate.supported, id: \.self) { hertz in
+                        Text(hertz.reportRateLabel).tag(hertz)
                     }
-                    .disabled(!panel.online)
                 }
+                .labelsHidden()
+                .fixedSize()
             }
+            .disabled(!panel.online)
         }
     }
 }

@@ -9,9 +9,9 @@ import SwiftUI
 /// and go.
 struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: View, Panels: View>: View {
     private let hasPanels: Bool
-    /// Which section `panels` is, under `panelHeader` in one inspector.
-    /// `nil` for separate panels.
-    private let section: AnyHashable?
+    /// Which section `panels` is, under `panelHeader`. Always the same one
+    /// on a page with no header.
+    private let section: AnyHashable
     private let panelHeader: PanelHeader
     private let deviceNotices: [WindowNotice]
     private let dismiss: (WindowNotice) -> Void
@@ -72,12 +72,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
         }
     }
 
-    @ViewBuilder private var column: some View {
-        if let section {
-            InspectorColumn(section: section) { panelHeader } content: { panels }
-        } else {
-            PanelColumn { panels }
-        }
+    private var column: some View {
+        InspectorColumn(section: section) { panelHeader } content: { panels }
     }
 
     /// The banner, the stage and the bottom bar, one above another. The banner
@@ -109,8 +105,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
 }
 
 extension StageScaffold where PanelHeader == EmptyView {
-    /// The settings as separate panels in a column that scrolls. Without
-    /// `hasPanels` there is no column, whatever the toggle says.
+    /// The settings as one inspector with nothing above its groups. Without
+    /// `hasPanels` there is no inspector, whatever the toggle says.
     init(hasPanels: Bool = true,
          deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
@@ -121,7 +117,7 @@ extension StageScaffold where PanelHeader == EmptyView {
         self.hasPanels = hasPanels
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
-        section = nil
+        section = AnyHashable(0)
         self.backdrop = backdrop()
         self.stage = stage()
         self.bottomBar = bottomBar()

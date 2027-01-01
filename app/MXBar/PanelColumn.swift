@@ -41,6 +41,9 @@ struct InspectorColumn<Header: View, Content: View>: View {
     /// Rows have gone under the header.
     @State private var isScrolled = false
 
+    /// A page with one section has nothing to put above it.
+    private var hasHeader: Bool { Header.self != EmptyView.self }
+
     /// Between the surface's edge and what's in it.
     private static var padding: CGFloat { 14 }
     /// Between one group of rows and the next.
@@ -50,20 +53,22 @@ struct InspectorColumn<Header: View, Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-                .padding([.horizontal, .top], Self.padding)
-                .padding(.bottom, Self.headerGap)
-            // Only once there's something under it to set the header apart
-            // from. A mask that fades the rows out instead flattens the
-            // quiet fills among them to plain black or white.
-            Divider()
-                .padding(.horizontal, Self.padding)
-                .opacity(isScrolled ? 1 : 0)
+            if hasHeader {
+                header
+                    .padding([.horizontal, .top], Self.padding)
+                    .padding(.bottom, Self.headerGap)
+                // Only once there's something under it to set the header
+                // apart from. A mask that fades the rows out instead flattens
+                // the quiet fills among them to plain black or white.
+                Divider()
+                    .padding(.horizontal, Self.padding)
+                    .opacity(isScrolled ? 1 : 0)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: Self.groupGap) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding([.horizontal, .bottom], Self.padding)
-                    .padding(.top, Self.padding - Self.headerGap)
+                    .padding(.top, hasHeader ? Self.padding - Self.headerGap : Self.padding)
             }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { isScrolled = $1 }
             .id(section)
