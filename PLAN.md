@@ -191,9 +191,9 @@ The owner's approved direction for three screens, in `docs/emmex-redesign/`. It 
 
 - **Phase 11, the menu bar panel** (`docs/plans/phase-11.md`): nothing over the picture; a status row under it that says when the camera is starting; a fixed place beside each light level for "Auto" or Use Auto; one line under the sliders saying how long the levels last.
 - **Phase 12, the MX Brio page** (`docs/plans/phase-12.md`): one glass inspector with Frame, Light and Image sections under a picker that stays put; Light leads with the two levels; a point's editor is titled with its time; a line under the bottom bar says which profile camera changes save to.
-- **Phase 13, the mouse page:** the mouse's own render stays the button map, with its dots clickable; the app being edited is named above the map; the settings column leads with what the open app changes.
+- **Phase 13, the mouse page** (`docs/plans/phase-13.md`): the mouse's own render stays the button map, with its dots clickable; the app being edited is named in a menu above the map, and only that app's buttons ever show under its name; a button an app changes says "<App> only"; the settings are one glass inspector that leads with what the open app changes, then All Apps, with Scrolling, Wheel & Panel and Advanced closed until opened; in a narrow window the settings are tucked away so the map has the stage.
 
-**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do. Phase 12 built 1 Jan 2027 with the camera and the light's dongle away from the Mac, so it was checked in the Debug states window and on the page without a camera; the owner moved on to Phase 13 the same evening without a camera to look at it with, and what's left for the desk is at the end of `docs/plans/phase-12.md`.
+**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do. Phase 12 built 1 Jan 2027 with the camera and the light's dongle away from the Mac, so it was checked in the Debug states window and on the page without a camera; the owner moved on to Phase 13 the same evening without a camera to look at it with, and what's left for the desk is at the end of `docs/plans/phase-12.md`. Phase 13 built 1 Jan 2027 against the mock agent, which supplies the two mice; it was checked on the real page at four window sizes and in the Debug states window, and what needs a hand on the real mouse is at the end of `docs/plans/phase-13.md`. It's the last phase: the whole redesign waits on the branch `feat/emmex-redesign` for the owner's approval before anything is merged into `master`.
 
 ## Optional / backlog
 
@@ -286,3 +286,15 @@ Phase 12 (1 Jan 2027), which replaces the entries it contradicts:
 - "Camera changes save to" a profile of the owner's is a line under the bottom bar, with its room kept whenever there's such a profile to choose. Built-in profiles and Custom say nothing.
 - The segmented picker keeps the system's own width, centred, not the full width the redesign drew.
 - No new shortcuts, settings or menu commands for sections.
+
+Phase 13 (1 Jan 2027), which replaces the entries it contradicts:
+
+- The app whose buttons and scrolling are being edited is named in an "Editing" menu above the button map, beside a "Buttons" heading. The apps capsule under the map is gone, and a mouse's page has no bottom bar.
+- Buttons only show, and can only be edited, under the app the menu names. Between choosing an app and its buttons arriving there's a spinner, never the app before's buttons.
+- A button's dot on the mouse opens its editor as its label does. The dot is for the pointer only; the label is the one button per control for the keyboard and VoiceOver.
+- In an app's profile nothing is dimmed. A button the app changes says "<App> only"; its editor is titled with the app ("Back · Safari") and lists what still follows All Apps.
+- A mouse's settings are one glass inspector, as the camera's are: "Scrolling in <App>" first while an app is open on the MX Master 4, then "All Apps". No page has separate glass panels any more.
+- Under All Apps the pointer's rows lead with no title of their own. Scrolling, Wheel & Panel and Advanced are disclosures, closed until opened and then remembered, each saying what it's set to while closed (the scroll speed; how the wheel turns; nothing for Advanced). Scrolling and Wheel & Panel used to be always open.
+- Below 920 pt wide a mouse's settings start tucked away. The toggle, ⌃⌘I and the View menu open them over the map for the moment; that never changes the saved choice, and the camera's page still follows the saved choice at every width.
+- The Editing menu's button shows the app's name alone. "(scrolling)" marks an app only in the menu's list.
+- The MX Anywhere 3S gets all of this through the same views when its tab is shown again. It has no app scrolling group.
