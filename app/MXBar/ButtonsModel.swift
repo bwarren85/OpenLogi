@@ -205,35 +205,6 @@ extension BindingError {
     }
 }
 
-extension MouseControl {
-    var label: String {
-        switch self {
-        case .middle: "Middle button"
-        case .back: "Back"
-        case .forward: "Forward"
-        case .modeShift: "Button behind the wheel"
-        case .thumbWheel: "Thumb wheel"
-        case .gestureButton: "Gesture button"
-        case .hapticPanel: "Haptic panel"
-        }
-    }
-}
-
-extension Direction {
-    /// The directions in the order the callouts and inspector list them.
-    static let listed: [Direction] = [.click, .up, .down, .left, .right]
-
-    var label: String {
-        switch self {
-        case .up: "Swipe up"
-        case .down: "Swipe down"
-        case .left: "Swipe left"
-        case .right: "Swipe right"
-        case .click: "Press"
-        }
-    }
-}
-
 /// An app's name and icon, from its bundle id.
 @MainActor
 enum AppInfo {

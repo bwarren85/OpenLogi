@@ -1,0 +1,97 @@
+import Foundation
+
+/// What a callout on the button map says a control does, in the profile
+/// shown: all apps', or one app's.
+struct ControlSummary: Equatable {
+    /// One action, perhaps after the symbol of the direction that runs it.
+    /// VoiceOver reads the direction as a word.
+    struct Part: Equatable {
+        let symbol: String?
+        let text: String
+        let spoken: String
+
+        static func plain(_ text: String) -> Self { Self(symbol: nil, text: text, spoken: text) }
+        static func up(_ text: String) -> Self { Self(symbol: "arrow.up", text: text, spoken: "Turn up: \(text)") }
+        static func down(_ text: String) -> Self {
+            Self(symbol: "arrow.down", text: text, spoken: "Turn down: \(text)")
+        }
+
+        static func swipe(_ direction: Direction, _ text: String) -> Self {
+            let symbol = switch direction {
+            case .click: "circle.circle"
+            case .up: "arrow.up"
+            case .down: "arrow.down"
+            case .left: "arrow.left"
+            case .right: "arrow.right"
+            }
+            return Self(symbol: symbol, text: text, spoken: "\(direction.label): \(text)")
+        }
+    }
+
+    let parts: [Part]
+    /// The app shown sets its own action for this control.
+    let isAppsOwn: Bool
+
+    /// Directions go one to a line, each after its arrow.
+    var hasDirections: Bool { parts.contains { $0.symbol != nil } }
+
+    var spoken: String { parts.map(\.spoken).joined(separator: ", ") }
+
+    /// `inApp` while an app's profile is the one shown.
+    init(_ state: ControlState, inApp: Bool) {
+        isAppsOwn = inApp && state.hasAppOverride
+        if isAppsOwn {
+            parts = if state.control == .thumbWheel {
+                [.up(state.appOverride?.label ?? "Same as All Apps"),
+                 .down(state.appOverrideDown?.label ?? "Same as All Apps")]
+            } else {
+                [.plain(state.appOverride?.label ?? "")]
+            }
+            return
+        }
+        parts = switch state.binding {
+        case .single(let action): [.plain(action.label)]
+        case .tapAndHold(let tap, let hold): [.plain(tap.label), .plain("Hold: \(hold.label)")]
+        case .gesture(let directions):
+            Direction.listed.compactMap { direction in
+                directions.first { $0.direction == direction }.map { .swipe(direction, $0.action.label) }
+            }
+        case .wheelHold(let click): [.plain(click.label), .plain("Hold to scroll sideways")]
+        case .thumbWheel(let up, let down): [.up(up.label), .down(down.label)]
+        }
+    }
+}
+
+extension ControlState {
+    /// The app profile shown sets its own action for this control.
+    var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
+}
+
+extension MouseControl {
+    var label: String {
+        switch self {
+        case .middle: "Middle button"
+        case .back: "Back"
+        case .forward: "Forward"
+        case .modeShift: "Button behind the wheel"
+        case .thumbWheel: "Thumb wheel"
+        case .gestureButton: "Gesture button"
+        case .hapticPanel: "Haptic panel"
+        }
+    }
+}
+
+extension Direction {
+    /// The directions in the order the callouts and inspector list them.
+    static let listed: [Direction] = [.click, .up, .down, .left, .right]
+
+    var label: String {
+        switch self {
+        case .up: "Swipe up"
+        case .down: "Swipe down"
+        case .left: "Swipe left"
+        case .right: "Swipe right"
+        case .click: "Press"
+        }
+    }
+}

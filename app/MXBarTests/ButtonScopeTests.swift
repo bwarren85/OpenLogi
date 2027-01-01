@@ -1,0 +1,87 @@
+import Testing
+
+/// Controls and actions made up for the button map's tests.
+enum ButtonFixture {
+    static func action(_ label: String) -> ActionChoice {
+        ActionChoice(id: label.lowercased(), label: label, category: "Test")
+    }
+
+    static func control(_ control: MouseControl, _ binding: ControlBinding, own: String? = nil,
+                        ownDown: String? = nil) -> ControlState {
+        ControlState(control: control, binding: binding, appOverride: own.map(action),
+                     appOverrideDown: ownDown.map(action), canHold: true, canGesture: false, isDefault: true,
+                     thumbWheelReversed: nil)
+    }
+}
+
+/// What a callout says a button does (`docs/plans/phase-13.md`).
+struct ControlSummaryTests {
+    private func action(_ label: String) -> ActionChoice { ButtonFixture.action(label) }
+
+    private func control(_ control: MouseControl, _ binding: ControlBinding, own: String? = nil,
+                         ownDown: String? = nil) -> ControlState {
+        ButtonFixture.control(control, binding, own: own, ownDown: ownDown)
+    }
+
+    @Test func oneActionIsOnePlainPart() {
+        let summary = ControlSummary(control(.back, .single(action: action("Back"))), inApp: false)
+        #expect(summary.parts == [.plain("Back")])
+        #expect(!summary.hasDirections)
+        #expect(!summary.isAppsOwn)
+        #expect(summary.spoken == "Back")
+    }
+
+    @Test func aHoldIsNamedAfterThePress() {
+        let binding = ControlBinding.tapAndHold(tap: action("Back"), hold: action("Mission Control"))
+        #expect(ControlSummary(control(.back, binding), inApp: false).parts
+            == [.plain("Back"), .plain("Hold: Mission Control")])
+    }
+
+    @Test func swipesAreListedInOneOrderWhateverOrderTheyArriveIn() {
+        let binding = ControlBinding.gesture(directions: [
+            DirectionAction(direction: .left, action: action("Previous")),
+            DirectionAction(direction: .click, action: action("Mission Control")),
+            DirectionAction(direction: .up, action: action("Desktop")),
+        ])
+        let summary = ControlSummary(control(.gestureButton, binding), inApp: false)
+        #expect(summary.parts.map(\.text) == ["Mission Control", "Desktop", "Previous"])
+        #expect(summary.hasDirections)
+        #expect(summary.spoken == "Press: Mission Control, Swipe up: Desktop, Swipe left: Previous")
+    }
+
+    @Test func theThumbWheelHasAPartForEachWay() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        #expect(ControlSummary(control(.thumbWheel, binding), inApp: false).parts
+            == [.up("Scroll Right"), .down("Scroll Left")])
+    }
+
+    /// In an app's profile, a button the app doesn't change says what all
+    /// apps do.
+    @Test func anAppThatChangesNothingShowsAllApps() {
+        let binding = ControlBinding.tapAndHold(tap: action("Back"), hold: action("Mission Control"))
+        let summary = ControlSummary(control(.back, binding), inApp: true)
+        #expect(summary.parts == [.plain("Back"), .plain("Hold: Mission Control")])
+        #expect(!summary.isAppsOwn)
+    }
+
+    @Test func anAppsOwnActionTakesThePlaceOfAllApps() {
+        let summary = ControlSummary(control(.back, .single(action: action("Back")), own: "New Tab"), inApp: true)
+        #expect(summary.parts == [.plain("New Tab")])
+        #expect(summary.isAppsOwn)
+    }
+
+    /// The bridge only sends overrides for the app shown, but the scope is
+    /// the one asked about.
+    @Test func anOverrideDoesNotShowInAllApps() {
+        let summary = ControlSummary(control(.back, .single(action: action("Back")), own: "New Tab"), inApp: false)
+        #expect(summary.parts == [.plain("Back")])
+        #expect(!summary.isAppsOwn)
+    }
+
+    @Test func anAppThatChangesOneWayOfTheThumbWheelSaysTheOtherFollowsAllApps() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        let summary = ControlSummary(control(.thumbWheel, binding, ownDown: "Zoom Out"), inApp: true)
+        #expect(summary.parts == [.up("Same as All Apps"), .down("Zoom Out")])
+        #expect(summary.isAppsOwn)
+    }
+}

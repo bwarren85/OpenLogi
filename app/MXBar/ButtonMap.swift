@@ -33,9 +33,11 @@ struct ButtonMap: View {
         let markers = Dictionary(art.markers.map { ($0.control, $0) }, uniquingKeysWith: { a, _ in a })
         let shown = panel.controls.filter { markers[$0.control] != nil }
         return GeometryReader { proxy in
-            let layout = Layout(size: proxy.size, aspect: art.aspect, markers: markers,
-                                heights: Dictionary(uniqueKeysWithValues: shown.map { ($0.control, calloutHeight($0)) }),
-                                calloutWidth: Self.calloutWidth)
+            let layout = ButtonMapLayout(size: proxy.size, aspect: art.aspect, markers: markers,
+                                         heights: Dictionary(uniqueKeysWithValues: shown.map {
+                                             ($0.control, calloutHeight($0))
+                                         }),
+                                         calloutWidth: Self.calloutWidth)
             ZStack(alignment: .topLeading) {
                 Image(nsImage: image)
                     .resizable()
@@ -45,7 +47,7 @@ struct ButtonMap: View {
                     .accessibilityHidden(true)
                 ForEach(shown, id: \.control) { state in
                     if let leader = layout.leader(for: state.control) {
-                        LeaderLine(leader: leader, isActive: isActive(state.control))
+                        LeaderLine(leader: LeaderShape(leader), isActive: isActive(state.control))
                     }
                 }
                 ForEach(shown, id: \.control) { state in
@@ -69,7 +71,7 @@ struct ButtonMap: View {
                 Text(state.control.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                summaryView(state, alignment: alignment)
+                summaryView(summary(state), alignment: alignment)
                     .foregroundStyle(state.hasAppOverride || buttons.app == nil ? .primary : .secondary)
                 if state.hasAppOverride, let app = buttons.app {
                     Label("Only in \(AppInfo.name(app))", systemImage: "app.badge")
@@ -107,7 +109,7 @@ struct ButtonMap: View {
             ActionInspector(control: state.control)
                 .environment(buttons)
         }
-        .accessibilityLabel("\(state.control.label): \(summary(state).map(\.spoken).joined(separator: ", "))")
+        .accessibilityLabel("\(state.control.label): \(summary(state).spoken)")
         .accessibilityHint("Choose what it does")
     }
 
@@ -130,9 +132,9 @@ struct ButtonMap: View {
     /// A callout's height: a line per direction for gestures and the thumb
     /// wheel, and one more for the app note.
     private func calloutHeight(_ state: ControlState) -> CGFloat {
-        let parts = summary(state)
-        let body: CGFloat = parts.contains { $0.symbol != nil } ? 30 + 17 * CGFloat(parts.count) : 50
-        return body + (state.hasAppOverride && buttons.app != nil ? 15 : 0)
+        let summary = summary(state)
+        let body: CGFloat = summary.hasDirections ? 30 + 17 * CGFloat(summary.parts.count) : 50
+        return body + (summary.isAppsOwn ? 15 : 0)
     }
 
     /// What the button does, in the profile shown, shown with arrows.
@@ -140,12 +142,11 @@ struct ButtonMap: View {
     /// never strands an arrow beside the wrong action; anything else is one
     /// run of text.
     @ViewBuilder
-    private func summaryView(_ state: ControlState, alignment: HorizontalAlignment) -> some View {
-        let parts = summary(state)
-        if parts.contains(where: { $0.symbol != nil }) {
+    private func summaryView(_ summary: ControlSummary, alignment: HorizontalAlignment) -> some View {
+        if summary.hasDirections {
             VStack(alignment: alignment, spacing: 1) {
                 // Each part's spoken text names its direction, so it's unique.
-                ForEach(parts, id: \.spoken) { part in
+                ForEach(summary.parts, id: \.spoken) { part in
                     Group {
                         if let symbol = part.symbol {
                             Text("\(Image(systemName: symbol)) \(part.text)")
@@ -157,76 +158,31 @@ struct ButtonMap: View {
                 }
             }
         } else {
-            Text(parts.map(\.text).joined(separator: ", "))
+            Text(summary.parts.map(\.text).joined(separator: ", "))
                 .lineLimit(2)
                 .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
         }
     }
 
     /// What the button does, in the profile shown.
-    private func summary(_ state: ControlState) -> [SummaryPart] {
-        if buttons.app != nil, state.hasAppOverride {
-            if state.control == .thumbWheel {
-                return [.up(state.appOverride?.label ?? "Same as All Apps"),
-                        .down(state.appOverrideDown?.label ?? "Same as All Apps")]
-            }
-            return [.plain(state.appOverride?.label ?? "")]
-        }
-        switch state.binding {
-        case .single(let action): return [.plain(action.label)]
-        case .tapAndHold(let tap, let hold): return [.plain(tap.label), .plain("Hold: \(hold.label)")]
-        case .gesture(let directions):
-            return Direction.listed.compactMap { direction in
-                directions.first { $0.direction == direction }.map { SummaryPart(direction, $0.action.label) }
-            }
-        case .wheelHold(let click): return [.plain(click.label), .plain("Hold to scroll sideways")]
-        case .thumbWheel(let up, let down): return [.up(up.label), .down(down.label)]
-        }
+    private func summary(_ state: ControlState) -> ControlSummary {
+        ControlSummary(state, inApp: buttons.app != nil)
     }
 }
 
-/// One piece of a callout's summary: an action, perhaps after the symbol of
-/// the direction that runs it. VoiceOver reads the direction as a word.
-private struct SummaryPart {
-    let symbol: String?
-    let text: String
-    let spoken: String
-
-    static func plain(_ text: String) -> Self { Self(symbol: nil, text: text, spoken: text) }
-    static func up(_ text: String) -> Self { Self(symbol: "arrow.up", text: text, spoken: "Turn up: \(text)") }
-    static func down(_ text: String) -> Self { Self(symbol: "arrow.down", text: text, spoken: "Turn down: \(text)") }
-
-    init(symbol: String?, text: String, spoken: String) {
-        self.symbol = symbol
-        self.text = text
-        self.spoken = spoken
-    }
-
-    init(_ direction: Direction, _ text: String) {
-        let symbol = switch direction {
-        case .click: "circle.circle"
-        case .up: "arrow.up"
-        case .down: "arrow.down"
-        case .left: "arrow.left"
-        case .right: "arrow.right"
-        }
-        self.init(symbol: symbol, text: text, spoken: "\(direction.label): \(text)")
-    }
-}
-
-extension ControlState {
-    /// The app profile shown sets its own action for this control.
-    var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
-}
-
-/// The line from a callout to its button: level out of the callout, then
-/// straight to the button. A shape, so it moves with them as the stage changes
-/// size.
-private struct Leader: Shape {
+/// The line from a callout to its button. A shape, so it moves with them as
+/// the stage changes size.
+private struct LeaderShape: Shape {
     var from: CGPoint
     var to: CGPoint
     /// How far it runs level, and which way.
     let bend: CGFloat
+
+    init(_ leader: ButtonMapLayout.Leader) {
+        from = leader.from
+        to = leader.to
+        bend = leader.bend
+    }
 
     var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
         get { AnimatablePair(from.animatableData, to.animatableData) }
@@ -248,7 +204,7 @@ private struct Leader: Shape {
 /// A leader and the dot on its button, with a dark halo under a light line, so
 /// they read on both the pale and the graphite renders.
 private struct LeaderLine: View {
-    let leader: Leader
+    let leader: LeaderShape
     let isActive: Bool
 
     var body: some View {
@@ -263,72 +219,6 @@ private struct LeaderLine: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// Places the render in the middle and the callouts in a column either side,
-/// each beside its button's height, pushed apart so none overlap.
-private struct Layout {
-    let image: CGRect
-    private(set) var callouts: [MouseControl: CGRect] = [:]
-    private var points: [MouseControl: CGPoint] = [:]
-
-    private var heights: [MouseControl: CGFloat]
-
-    private static let gap: CGFloat = 16
-    /// How much of the stage's height the mouse may take.
-    private static let heightShare: CGFloat = 0.78
-    /// Space between stacked callouts.
-    private static let spacing: CGFloat = 6
-
-    /// `heights` holds every control shown and its callout's height.
-    init(size: CGSize, aspect: Double, markers: [MouseControl: ControlMarker],
-         heights: [MouseControl: CGFloat], calloutWidth: CGFloat) {
-        self.heights = heights
-        let controls = Array(heights.keys)
-        let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
-        // Short of the stage's height, to stand clear of the toolbar above
-        // and the bottom bar below.
-        let height = min(size.height * Self.heightShare, maxWidth / aspect)
-        let width = height * aspect
-        image = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
-                       width: width, height: height)
-        for control in controls {
-            guard let marker = markers[control] else { continue }
-            points[control] = CGPoint(x: image.minX + marker.x * image.width,
-                                      y: image.minY + marker.y * image.height)
-        }
-        // Buttons on the render's left half label on the left, and so on.
-        let left = controls.filter { (markers[$0]?.x ?? 0) < 0.5 }
-        let right = controls.filter { (markers[$0]?.x ?? 0) >= 0.5 }
-        place(left, x: max(0, image.minX - Self.gap - calloutWidth), width: calloutWidth, height: size.height)
-        place(right, x: min(size.width - calloutWidth, image.maxX + Self.gap), width: calloutWidth, height: size.height)
-    }
-
-    private mutating func place(_ controls: [MouseControl], x: CGFloat, width: CGFloat, height: CGFloat) {
-        let sorted = controls.sorted { (points[$0]?.y ?? 0) < (points[$1]?.y ?? 0) }
-        let sizes = sorted.map { heights[$0] ?? 46 }
-        var ys = zip(sorted, sizes).map { (points[$0]?.y ?? 0) - $1 / 2 }
-        // Push down past the one above, then back up to fit the bottom.
-        for index in ys.indices.dropFirst() {
-            ys[index] = max(ys[index], ys[index - 1] + sizes[index - 1] + Self.spacing)
-        }
-        if let last = ys.indices.last, ys[last] + sizes[last] > height {
-            ys[last] = height - sizes[last]
-            for index in ys.indices.dropLast().reversed() {
-                ys[index] = min(ys[index], ys[index + 1] - sizes[index] - Self.spacing)
-            }
-        }
-        for (index, control) in sorted.enumerated() {
-            callouts[control] = CGRect(x: x, y: max(0, ys[index]), width: width, height: sizes[index])
-        }
-    }
-
-    func leader(for control: MouseControl) -> Leader? {
-        guard let frame = callouts[control], let point = points[control] else { return nil }
-        let onLeft = frame.midX < point.x
-        let from = CGPoint(x: onLeft ? frame.maxX : frame.minX, y: frame.midY)
-        return Leader(from: from, to: point, bend: onLeft ? 10 : -10)
     }
 }
 
