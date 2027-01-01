@@ -106,8 +106,8 @@ struct MenuPanelLayout<Video: View>: View {
     }
 }
 
-/// The picture with its status and pop-out button over it, or one quiet row
-/// when there's no camera to show.
+/// The picture, clear, with one row under it for its status and the pop-out
+/// button, or one quiet row when there's no camera to show.
 private struct PanelCameraView<Video: View>: View {
     let camera: PanelCamera
     let popOut: PopOut
@@ -120,69 +120,103 @@ private struct PanelCameraView<Video: View>: View {
         case .notConnected:
             NoCameraRow(title: "MX Brio isn't connected",
                         detail: "The preview starts when it's back.")
-        // One case, so the video keeps its identity, and the camera keeps
-        // running, whatever is drawn over it.
+        // One case with the video first in it, so the video keeps its
+        // identity, and the camera keeps running, as the row comes and goes.
         case .message, .picture:
-            video
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .overlay(alignment: .bottom) { controls }
-                .clipShape(.rect(cornerRadius: Design.cardRadius, style: .continuous))
-        }
-    }
-
-    @ViewBuilder private var controls: some View {
-        if case .picture(let status) = camera {
-            HStack(spacing: 8) {
-                // Only a stream is said over the picture, as before.
-                if status.marksStream, let label = status.label {
-                    HStack(spacing: 6) {
-                        StatusDot()
-                        Text(label)
-                    }
-                    .previewCapsule()
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Camera")
-                    .accessibilityValue(label)
+            VStack(spacing: 0) {
+                video
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: Design.cardRadius, style: .continuous))
+                // The preview's own message has its button; it needs no row.
+                if case .picture(let status) = camera {
+                    PictureStatusRow(status: status, popOut: popOut)
                 }
-                Spacer(minLength: 0)
-                PopOutButton(popOut: popOut)
             }
-            .lineLimit(1)
-            .padding(8)
         }
     }
 }
 
+/// Under the picture: what the camera is doing at the leading side, and the
+/// floating preview's button at the trailing side.
+private struct PictureStatusRow: View {
+    let status: PanelCamera.PictureStatus
+    let popOut: PopOut
+
+    /// As tall as this with nothing to say, so the panel keeps its height
+    /// from starting to live. With the gap above it, 36 pt in all.
+    private static let height: CGFloat = 30
+    /// Evens the space over the button with the space under it, which the
+    /// panel's own spacing adds to.
+    private static let gapAbove: CGFloat = 6
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let label = status.label {
+                HStack(spacing: 6) {
+                    if status.marksStream { StatusDot() }
+                    Text(label)
+                }
+                // The button gives way first: see `PopOutButton`.
+                .layoutPriority(2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Camera")
+                .accessibilityValue(label)
+            }
+            Spacer(minLength: 0)
+            PopOutButton(popOut: popOut)
+                // Ahead of the spacer, which would otherwise be offered half
+                // of what's left and leave the button its shortest form.
+                .layoutPriority(1)
+        }
+        .font(.callout)
+        .lineLimit(1)
+        .frame(minHeight: Self.height)
+        .padding(.top, Self.gapAbove)
+        // The words line up with the cards' contents; the button's capsule
+        // reaches a little past them.
+        .padding(.leading, Design.cardPadding)
+        .padding(.trailing, 8)
+    }
+}
+
+/// Shows or puts back the floating preview. Where there's no room it drops
+/// its shortcut, then its name: the status beside it stays whole.
 private struct PopOutButton: View {
     let popOut: PopOut
+    @State private var hovering = false
 
     var body: some View {
         Button(action: popOut.toggle) {
-            HStack(spacing: 6) {
-                Image(systemName: popOut.isShown ? "pip.exit" : "pip.enter")
-                Text(popOut.isShown ? "Put Back" : "Pop Out")
-                if let shortcut = popOut.shortcut {
-                    Text(shortcut)
-                        .foregroundStyle(.secondary)
-                }
+            ViewThatFits(in: .horizontal) {
+                label(shortcut: popOut.shortcut)
+                label(shortcut: nil)
+                symbol
             }
-            .previewCapsule()
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(hovering ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary), in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .help(popOut.isShown ? "Hide the floating preview" : "Show the preview in a floating window")
         .accessibilityLabel(popOut.isShown ? "Put Back Preview" : "Pop Out Preview")
     }
-}
 
-private extension View {
-    /// Something drawn over the picture.
-    func previewCapsule() -> some View {
-        self
-            .font(.callout)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(.regularMaterial, in: .capsule)
+    private var symbol: some View {
+        Image(systemName: popOut.isShown ? "pip.exit" : "pip.enter")
+    }
+
+    private func label(shortcut: String?) -> some View {
+        HStack(spacing: 6) {
+            symbol
+            Text(popOut.isShown ? "Put Back" : "Pop Out")
+            if let shortcut {
+                Text(shortcut)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
     }
 }
 
