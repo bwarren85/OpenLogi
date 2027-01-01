@@ -165,3 +165,32 @@ struct FollowingAllAppsTests {
         #expect(MouseControl.back.editorTitle(app: "Safari") == "Back · Safari")
     }
 }
+
+/// The line under the map.
+struct ButtonsHintTests {
+    private func panel(app: String?, own: String? = nil) -> BindingsPanel {
+        let back = ButtonFixture.control(.back, .single(action: ButtonFixture.action("Back")), own: own)
+        return BindingsPanel(mouse: .master, app: app, controls: [back], apps: [])
+    }
+
+    @Test func allAppsSaysHowToChangeAButton() {
+        #expect(panel(app: nil).hint(app: nil, hasPicture: true)
+            == "Click a button on the mouse, or its label, to change what it does.")
+    }
+
+    /// Without its render there's no mouse to click.
+    @Test func withoutAPictureItDoesNotMentionTheMouse() {
+        #expect(panel(app: nil).hint(app: nil, hasPicture: false) == "Click a button to change what it does.")
+    }
+
+    @Test func anAppWithButtonsOfItsOwnSaysHowTheyAreMarked() {
+        #expect(panel(app: "com.apple.Safari", own: "New Tab").hint(app: "Safari", hasPicture: true)
+            == "Buttons marked “Safari only” differ from All Apps.")
+    }
+
+    /// Nothing is marked, so the line doesn't point at marks.
+    @Test func anAppWithNoneOfItsOwnSaysSo() {
+        #expect(panel(app: "com.apple.mail").hint(app: "Mail", hasPicture: true)
+            == "Every button does what it does in All Apps. Click one to change it for Mail.")
+    }
+}

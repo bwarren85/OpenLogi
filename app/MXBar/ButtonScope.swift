@@ -113,6 +113,21 @@ extension BindingsPanel {
     }
 }
 
+extension BindingsPanel {
+    /// The line under the map: how to change a button, or which ones the app
+    /// shown changes. `app` is that app's name, short enough to quote.
+    func hint(app name: String?, hasPicture: Bool) -> String {
+        guard let name else {
+            return hasPicture
+                ? "Click a button on the mouse, or its label, to change what it does."
+                : "Click a button to change what it does."
+        }
+        return controls.contains(where: \.hasAppOverride)
+            ? "Buttons marked “\(name) only” differ from All Apps."
+            : "Every button does what it does in All Apps. Click one to change it for \(name)."
+    }
+}
+
 extension ControlState {
     /// The app profile shown sets its own action for this control.
     var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }
