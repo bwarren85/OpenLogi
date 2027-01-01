@@ -56,6 +56,7 @@ struct CameraSectionPicker: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+        .frame(maxWidth: .infinity)
         .disabled(!hasCamera)
         .help(hasCamera ? "" : "Frame and Image come back with the camera")
     }

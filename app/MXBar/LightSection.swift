@@ -9,22 +9,23 @@ struct LightSection: View {
     @Binding var selection: Int?
 
     var body: some View {
-        SettingsGroup(title: "Lighting") {
-            if !light.isDonglePresent {
+        SettingsGroup(title: "Key light") {
+            if light.isDonglePresent {
+                // First, where someone coming from the menu bar panel looks
+                // for them. Set by hand here, then kept, is another way to
+                // shape the curve.
+                KeyLightLevels(light: light, isOnGlass: true)
+            } else {
                 Text("The key light's dongle isn't plugged in. Changes here are kept for when it is.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
             SwitchRow(title: "Turn on with the camera",
                       isOn: Binding { light.isAutomationOn } set: { light.setAutomation($0) })
-            // The chart's "now" moves with the clock.
-            TimelineView(.everyMinute) { _ in
-                ThroughTheDay(light: light, date: light.currentDate, selection: $selection)
-            }
-            if light.isDonglePresent {
-                // Set by hand here, then kept, is another way to shape the curve.
-                KeyLightLevels(light: light, isOnGlass: true)
-            }
+        }
+        // The chart's "now" moves with the clock.
+        TimelineView(.everyMinute) { _ in
+            ThroughTheDay(light: light, date: light.currentDate, selection: $selection)
         }
     }
 }
@@ -43,7 +44,11 @@ private struct ThroughTheDay: View {
         let now = SunSchedule.minute(of: date)
         let selected = selection.flatMap(curve.point)
         VStack(alignment: .leading, spacing: 10) {
-            SettingRow(title: "Through the day") {
+            HStack(spacing: 12) {
+                Text("Through the day")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
                 Button("Undo", systemImage: "arrow.uturn.backward", action: light.curveHistory.undo)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -124,7 +129,8 @@ private struct CurveEditing: ViewModifier {
     }
 }
 
-/// The selected point: when it is, and its light.
+/// The selected point: when it is, and its light. Titled with its time, so
+/// its sliders aren't taken for the light's levels now.
 private struct PointEditor: View {
     let light: KeyLightModel
     let point: LightCurve.Point
@@ -135,9 +141,9 @@ private struct PointEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(point.place)
+                    Text("Light at \(LightCurveChart.clock(minute))")
                         .fontWeight(.medium)
-                    Text("\(LightCurveChart.clock(minute)) today")
+                    Text(point.place)
                         .font(.callout)
                 }
                 .monospacedDigit()
