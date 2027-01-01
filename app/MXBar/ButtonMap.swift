@@ -37,8 +37,12 @@ struct ButtonMap: View {
         // An editor left open would be changing the profile before's button.
         .onChange(of: buttons.app) { editing = nil }
         // The settings have come over the map, perhaps over the callout an
-        // open editor hangs from.
-        .onChange(of: covered) { if covered > 0 { editing = nil } }
+        // open editor hangs from. A dot they cover is taken away without
+        // being told the pointer left it, so nothing stays lit either.
+        .onChange(of: covered) {
+            if covered > 0 { editing = nil }
+            hovered = nil
+        }
     }
 
     // MARK: Picture
@@ -85,6 +89,8 @@ struct ButtonMap: View {
                     }
                 }
             }
+            // Everything has moved from under the pointer.
+            .onChange(of: proxy.size) { hovered = nil }
         }
         .frame(minHeight: 360)
     }

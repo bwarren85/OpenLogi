@@ -239,6 +239,24 @@ struct ButtonMapCrowdingTests {
         #expect(crowded.callouts[.middle]?.height == 115)
     }
 
+    /// The map at its narrowest is 496 pt, with the settings beside it in a
+    /// 920 pt window: the render is then 124 pt wide, and Back and the thumb
+    /// wheel 13.5 pt apart.
+    @Test(arguments: sizes + [CGSize(width: 496, height: 360), CGSize(width: 496, height: 737)])
+    func aClickOnOneButtonsDotIsNeverOnItsNeighbours(size: CGSize) throws {
+        let layout = layout(size, gestures: [])
+        let controls = Array(layout.points.keys)
+        for (index, control) in controls.enumerated() {
+            let radius = layout.targetRadius(for: control)
+            #expect(radius >= 6)
+            for other in controls[(index + 1)...] {
+                let a = try #require(layout.points[control]), b = try #require(layout.points[other])
+                #expect(radius + layout.targetRadius(for: other) <= hypot(a.x - b.x, a.y - b.y),
+                        "\(control) and \(other) at \(size)")
+            }
+        }
+    }
+
     /// Nothing the map is ever given, but the rule shouldn't depend on it: a
     /// column with no room runs off the bottom, and still doesn't stack.
     @Test func aColumnThatCantFitRunsOffTheBottomWithoutStacking() {
