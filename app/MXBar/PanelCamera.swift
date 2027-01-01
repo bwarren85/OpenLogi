@@ -25,19 +25,23 @@ enum PanelCamera: Equatable {
     enum Preview: Equatable {
         /// Saying why there's no picture: no access, no camera, or a failure.
         case explaining
-        /// Idle or starting.
-        case waiting
+        /// Nothing is showing it. The panel sees this only for the moment
+        /// before it asks for the picture, and while it closes.
+        case idle
+        case starting
         case running
     }
 
     /// - Parameters:
     ///   - isFound: Whether the last scan found the camera; `nil` until the
     ///     first one finishes.
+    ///   - hasAccess: Whether MXBar may use the camera. An idle preview
+    ///     hasn't looked yet.
     ///   - sharesCamera: As of the preview's start, the only time MXBar can
     ///     tell its own use of the camera from another app's.
     ///   - isStreaming: The camera counts as streaming, to any app. The count
     ///     can trail the preview saying it's running.
-    init(isFound: Bool?, preview: Preview, sharesCamera: Bool, isStreaming: Bool) {
+    init(isFound: Bool?, preview: Preview, hasAccess: Bool, sharesCamera: Bool, isStreaming: Bool) {
         guard let isFound else {
             self = .searching
             return
@@ -48,7 +52,10 @@ enum PanelCamera: Equatable {
         }
         self = switch preview {
         case .explaining: .message
-        case .waiting: .picture(.starting)
+        // Without access the preview says so the moment it's asked for, so a
+        // row now would only come and go, and change the panel's height.
+        case .idle: hasAccess ? .picture(.starting) : .message
+        case .starting: .picture(.starting)
         case .running where sharesCamera: .picture(.shared)
         case .running: .picture(isStreaming ? .live : .quiet)
         }

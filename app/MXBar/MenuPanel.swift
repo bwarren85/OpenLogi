@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// The menu bar panel: how you look, the light on you, and a word about a
@@ -45,10 +46,13 @@ extension AgentModel {
     fileprivate var panelCamera: PanelCamera {
         let phase: PanelCamera.Preview = switch preview.status {
         case .needsAccess, .denied, .unavailable, .failed: .explaining
-        case .idle, .starting: .waiting
+        case .idle: .idle
+        case .starting: .starting
         case .running: .running
         }
-        return PanelCamera(isFound: brio.map { $0 != nil }, preview: phase,
+        // Only read, never asked for: the preview does the asking.
+        let hasAccess = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+        return PanelCamera(isFound: brio.map { $0 != nil }, preview: phase, hasAccess: hasAccess,
                            sharesCamera: preview.sharesCamera, isStreaming: cameraLive.isStreaming)
     }
 }
@@ -112,9 +116,24 @@ private struct PanelCameraView<Video: View>: View {
     let camera: PanelCamera
     let popOut: PopOut
     @ViewBuilder let video: Video
+    @Environment(\.showsLivePreview) private var isShowing
+    /// What `camera` last was while the panel was showing.
+    @State private var lastShown: PanelCamera?
+
+    /// A closing panel lets the camera go as it fades, which `camera` then
+    /// reports as a preview that's about to start. What was there stays
+    /// until it's gone, so nothing is said, and nothing moves, on the way out.
+    private var shown: PanelCamera { isShowing ? camera : lastShown ?? camera }
 
     var body: some View {
-        switch camera {
+        content
+            .onChange(of: isShowing ? camera : nil, initial: true) { _, showing in
+                if let showing { lastShown = showing }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch shown {
         case .searching:
             NoCameraRow(title: "Looking for the MX Brio…")
         case .notConnected:
@@ -128,7 +147,7 @@ private struct PanelCameraView<Video: View>: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: Design.cardRadius, style: .continuous))
                 // The preview's own message has its button; it needs no row.
-                if case .picture(let status) = camera {
+                if case .picture(let status) = shown {
                     PictureStatusRow(status: status, popOut: popOut)
                 }
             }
