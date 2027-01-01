@@ -94,6 +94,55 @@ struct HoldToScrollOrderTests {
         #expect(bridge.count(.pointerPanel) == 1)
     }
 
+    private static let report = Mouse(name: "MX Anywhere 3S", transport: .bluetooth, online: true, battery: nil,
+                                      settingsRevision: 1, hasIdentity: true)
+
+    /// The defect: the read owed after the first one failed. The mouse was
+    /// then reported as before, which read nothing, so "on" stayed.
+    @Test func aFailedCatchUpIsMadeGoodAtTheNextReport() async {
+        let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))
+        let (pointer, buttons) = models(bridge)
+        let door = bridge.hold(.pointerPanel)
+        pointer.seen(Self.report)
+        #expect(await eventually { door.hasArrived })
+        buttons.reset(.back)
+        #expect(await eventually { !buttons.isWorking })
+        // The first read answers; the one it's owed fails.
+        let owed = bridge.hold(.pointerPanel)
+        door.open()
+        #expect(await eventually { owed.hasArrived })
+        bridge.failReads(2)
+        owed.open()
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 2)
+        #expect(pointer.panel?.wheelHold?.back == true)
+
+        // One read a report while it fails, and none of its own accord.
+        pointer.seen(Self.report)
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 3)
+        pointer.seen(Self.report)
+        #expect(await settled(pointer, buttons))
+        #expect(pointer.panel?.wheelHold?.back == false)
+        // Caught up: a report with nothing new is nothing to read.
+        pointer.seen(Self.report)
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 4)
+    }
+
+    /// An answer from before the change doesn't count as having caught up.
+    @Test func anOlderAnswerIsNotTheOneOwed() {
+        var link = HoldToScrollLink()
+        let panel = FakeBridge.pointer(WheelHoldSetting(back: true, forward: false))
+        let asks = link.buttonChanged(panel: panel, calls: 1)
+        #expect(asks)
+        let asksAgain = [link.settingsAnswered(panel: panel), link.settingsAnswered(panel: nil)]
+        #expect(asksAgain == [false, false])
+        #expect(link.isBehind)
+        _ = link.settingsAnswered(panel: panel)
+        #expect(!link.isBehind)
+    }
+
     /// Each way round once the settings are known: one read, and it stops.
     @Test func aChangeThroughEitherReadsTheOtherOnce() async {
         let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))

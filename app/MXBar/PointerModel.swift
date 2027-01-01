@@ -47,7 +47,10 @@ final class PointerModel {
             return
         }
         let now = (online: mouse.online, revision: mouse.settingsRevision)
-        if let lastSeen, lastSeen == now, panel != nil { return }
+        // Nothing new, unless what's on show is known to be out of date and
+        // nothing is out that would put it right.
+        let isStale = holdToScroll.isBehind && calls == 0
+        if let lastSeen, lastSeen == now, panel != nil, !isStale { return }
         lastSeen = now
         refresh()
     }
@@ -59,7 +62,7 @@ final class PointerModel {
     /// One of the mouse's buttons was changed on the map, which may have been
     /// the one that held the scroll.
     func buttonsChanged() {
-        if holdToScroll.buttonChanged(panel: panel, isReading: calls > 0) { refresh() }
+        if holdToScroll.buttonChanged(panel: panel, calls: calls) { refresh() }
     }
 
     func dismissProblem() { problemState.dismiss() }
@@ -143,11 +146,11 @@ final class PointerModel {
         case .success(let panel):
             self.panel = panel
             problemState.succeeded(isWrite: isWrite)
-            if holdToScroll.settingsAnswered(panel: panel, isReading: calls > 0) { refresh() }
+            if holdToScroll.settingsAnswered(panel: panel) { refresh() }
         case .failure(let error):
             let message = (error as? PointerError)?.message ?? error.localizedDescription
             problemState.failed(message, isWrite: isWrite)
-            _ = holdToScroll.settingsAnswered(panel: nil, isReading: calls > 0)
+            _ = holdToScroll.settingsAnswered(panel: nil)
             // A write that failed may still have changed something, and a
             // value the mouse changed is shown by reading it again.
             if isWrite, calls == 0 { refresh() }
