@@ -32,3 +32,84 @@ Started 2 Jan 2027, from `785cbe78`, after an independent review of Phase 14. Sw
 - `scripts/test-app.sh` and a Debug build pass on the final tree; `check_glass.py` is clean on every changed view; nothing under `crates/` changes.
 - No app is launched: a Debug copy writes to the real camera when it sees it.
 - What only hardware can show is listed for the desk, and the merge waits for it.
+
+## Results, 2 Jan 2027
+
+### The findings
+
+| # | Verdict | Fix | Commit |
+|---|---|---|---|
+| A (P1) | Confirmed | Asked again with the lock held, right before the format. Free only if free both times. No lock, no start | `587be051` |
+| B (P2) | Confirmed | Gestures, the waiting zoom, sliders and queued calls each keep the connection they're for | `ef476b19`, `52ca76ac` |
+| C (P2) | Confirmed | Escape finishes only a drag of the point's own sliders. A drag finished for it says nothing more | `6e5e459f` |
+| D (P3) | Confirmed, latent | A read is owed after a change during the first one | `dd518a12` |
+| E (P3) | Confirmed | Frame rate off with nothing streaming; the note says the preview isn't running | `428e9069`, `52ca76ac` |
+| Tests | Confirmed: each test named in the review was weaker than its name | See below | `9298145e`, `c90fc7c6`, and with each fix |
+| Documents | Confirmed, the counts included (+5 and +4) | Dated corrections in `phase-14.md`; `DESIGN.md`, `PLAN.md`, `CHECKS.md` | `4e7c155b` |
+
+`HANDOVER.md` and `concept.html` needed no change.
+
+### The seven findings of Phase 14, now
+
+1. **Camera format on reconnection:** the gap left in it is A. Fixed in code; waits for the Brio.
+2. **Stale buttons after a quick app switch:** fixed in 14, unchanged. Its test of a late read now looks before another answer can hide a fault.
+3. **Overlapping labels:** fixed in 14, unchanged. `DESIGN.md` now says when labels shorten.
+4. **Camera settings after a disconnect:** replies were fixed in 14; what's sent is B.
+5. **Thumb wheel pair:** fixed in 14, unchanged. The half-set test is labelled defensive.
+6. **The "only" hint:** fixed in 14, unchanged.
+7. **Hold-to-scroll and the map:** the gap left in it is D. Fixed; still latent.
+
+### Checks
+
+- `scripts/test-app.sh`: 458 tests in 54 suites before, **507 in 58 suites** after, all passing.
+- Debug build of scheme `MXBar`: succeeded after each group of changes and on the final code. No baseline build was made before the first change.
+- `check_glass.py --target 27.0` on every changed app file: no errors or warnings; one note, older than this phase (a text field style deprecated in 27.2, in `DesignKit.swift`).
+- `git diff --check` clean. Nothing under `crates/` changed.
+- **The tests fail without the fixes.** With the old behaviour of A to E put back together, 17 of the then 505 tests failed, at least one for each finding. The two tests added after that, for the review's points, weren't run against the code before them.
+- Nothing was launched, and no camera, light or mouse was touched.
+
+### Tests
+
+Net +49: `PreviewStartTests` 15, `CameraConnectionTests` 13, `StreamChoicesTests` 7, `LightCurveHistoryTests` 6, `HoldToScrollLinkTests` 5, `StageLayoutTests` 2, `CameraUseTests` 1. The camera, pointer and button models now run in tests as they are, on a stand-in for the bridge that can hold a call half way.
+
+### Review
+
+An independent read of the code diff found no serious fault and two smaller ones, both confirmed and fixed in `52ca76ac`: a pinch beginning at the very point an interrupted one had begun was ignored (brought in by the fix for B), and with no resolutions at all the note still said to pick one. The simplifier wasn't run as a separate pass.
+
+### What can't be closed from here
+
+- **The last moment of A.** Another app can start between the second answer and the configuration closing. Neither AVFoundation nor CoreMediaIO offers a way to hold it shut. The window is now one property read and the format call, where it used to include up to half a second of waiting for the lock and the session's setup.
+- **A call already in the bridge.** It can't be called back. The bridge also takes up a new camera before telling Swift, so a call sent in that moment reaches the new one. Closing it needs the bridge to be told which connection a call is for; not done, since the bridge was out of scope.
+- **A drag of a curve point or capsule slider that's interrupted and then begun again at exactly the same point** is ignored that once. The pointer has to come back to the very same spot.
+- `aLiveValueStillWaitingWhenTheCameraChangesIsNotSent` relies on the glide's timer having run within 150 ms. On a starved Mac it could pass without testing anything; it can't fail wrongly.
+- How SwiftUI reports an interrupted pinch or system slider is known from its documentation and reading, not from seeing it.
+- Phase 14's known debt stands, except its line on the preview's start and the hold-to-scroll link having no unit test: both now do.
+
+### At the desk
+
+This replaces Phase 14's camera and key light list for the merge. Install the branch first (`scripts/install.sh`, with your say-so) and quit Logi Options+.
+
+**Before merging.** If any of these fails, don't merge.
+
+1. [ ] In Emmex's camera page, Frame, choose 4K, then close the window. Start a FaceTime or Zoom call with the Brio at another resolution, such as 1080p. *The call's picture is normal.*
+2. [ ] During that call, open Emmex's camera page. *The call's picture doesn't jump, freeze or change shape. The note under Format says another app is using the camera and the preview kept its resolution.*
+3. [ ] Still in the call, switch the KVM away and back, and open the camera page as soon as the Brio returns. *Once the call has its picture back, it doesn't change again. The note says the resolution was kept, or that Emmex couldn't tell.*
+4. [ ] End the call and close Emmex's window. Open the camera page and start the call's video within the same second. Do it five times, a little earlier or later each time. *The call never changes resolution after its picture appears. Emmex shows its preview, or says why not and offers Try Again.* One failure in many tries may be the moment that can't be closed; tell me how often.
+5. [ ] During a call, pick another resolution in Emmex. *It changes, in the call as well. If Emmex says it couldn't take hold of the camera instead, nothing changes in the call.*
+6. [ ] With nothing else using the camera, open the camera page. *The preview starts at your saved resolution within a second or two.*
+7. [ ] Zoom in, hold the picture and drag it, and switch the KVM away and back without letting go. Move a little more, then let go. *The framing that returns is the saved one, and stays when you let go.*
+
+**Ordinary checks.** Tell me if one fails; it needn't hold the merge.
+
+8. [ ] Zoom with the wheel and switch the KVM at once. *The saved zoom comes back, not the one you were scrolling to.*
+9. [ ] Zoom in, drag the picture, and press ⌘W before letting go. Reopen, then switch the KVM away and back. *The framing you dragged to returns.*
+10. [ ] In Image, drag a slider and press ⌘W before letting go. Reopen. *The slider is where you left it.* (Not known for certain; tell me what happens.)
+11. [ ] In Light, hold a point on the curve and drag it, press Escape, keep dragging, and let go. Press ⌘Z once. *The point goes all the way back to where it began, and the Undo button dims if that was the only change.*
+12. [ ] Pinch the picture, and mid-pinch press ⌘1. Come back to the camera and pinch again without moving the pointer. *It zooms.*
+13. [ ] On the mouse's page, narrow the window slowly past 1060 pt. *The settings tuck away and the mouse keeps its size.* Go to the camera at that width. *Its settings are still beside the picture, until 920 pt.* Widen again and change pages. *Settings you had showing are showing; settings you had hidden stay hidden.*
+
+The other Phase 14 checks (the MX Master 4's) and those of Phases 11 to 13 are still open, as ordinary checks.
+
+### Recommendation
+
+Ready for an independent re-review. Not ready to merge until checks 1 to 7 pass.
