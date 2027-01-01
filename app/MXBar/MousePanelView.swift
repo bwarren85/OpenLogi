@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A mouse's page: the mouse and what each button does on the stage, and its
-/// settings in the panels.
+/// settings in the inspector beside it.
 struct MousePanelView: View {
     @Environment(AgentModel.self) private var model
     @Environment(LoginItems.self) private var loginItems
@@ -49,7 +49,6 @@ struct MousePanelView: View {
             buttons.dismissProblem()
         }
     }
-
 }
 
 /// The buttons on the mouse, under whose they are.
@@ -328,7 +327,7 @@ private struct ScrollingRows: View {
             value: Double(position),
             range: 0...100,
             step: 1,
-            format: { String(format: "%.1f×", multiplier(Float($0))) },
+            format: { multiplier(Float($0)).multipleLabel },
             commit: { commit(Float($0)) },
             reset: abs(position - normal) < 0.5 ? nil : { commit(normal) })
     }
@@ -352,7 +351,7 @@ private struct AppScrollGroup: View {
             }
             if let speed = scroll.speed {
                 SliderRow(title: "Speed", value: Double(speed), range: 0...100, isWorking: false,
-                          format: { String(format: "%.1f×", speedMultiplier(position: Float($0))) },
+                          format: { speedMultiplier(position: Float($0)).multipleLabel },
                           commit: { speed in change { $0.speed = Float(speed) } })
             }
             row("Smooth", value: scroll.smooth,

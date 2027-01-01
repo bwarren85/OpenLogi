@@ -55,7 +55,7 @@ struct ButtonMap: View {
                     .accessibilityHidden(true)
                 ForEach(shown, id: \.control) { state in
                     if let leader = layout.leader(for: state.control) {
-                        LeaderLine(leader: LeaderShape(leader), isActive: isActive(state.control))
+                        LeaderLine(leader: leader, isActive: isActive(state.control))
                     }
                 }
                 ForEach(shown, id: \.control) { state in
@@ -71,8 +71,7 @@ struct ButtonMap: View {
                             .accessibilityHidden(isCovered)
                     }
                 }
-                // Over the callouts' lines and under nothing, so a click on
-                // the button itself is a click on its callout.
+                // On top of everything, so a click on the button itself is a click on its callout.
                 ForEach(shown, id: \.control) { state in
                     if let point = layout.points[state.control], !layout.isDotCovered(state.control, by: covered) {
                         dotTarget(state.control, radius: layout.targetRadius(for: state.control))
@@ -108,17 +107,19 @@ struct ButtonMap: View {
     }
 
     private func callout(_ state: ControlState, alignment: HorizontalAlignment) -> some View {
-        Button { editing = state.control } label: {
+        let summary = summary(state)
+        // The app shown, when it sets this action itself.
+        let owner = summary.isAppsOwn ? buttons.app.map(AppInfo.name) : nil
+        return Button { editing = state.control } label: {
             VStack(alignment: alignment, spacing: 1) {
                 Text(state.control.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 // At full strength whoever set it: what the app leaves alone
                 // is still what the button does there.
-                summaryView(summary(state), alignment: alignment)
-                if state.hasAppOverride, let app = buttons.app {
-                    // The app's own, in words.
-                    Text("\(EditingName.short(AppInfo.name(app))) only")
+                summaryView(summary, alignment: alignment)
+                if let owner {
+                    Text("\(EditingName.short(owner)) only")
                         .font(.caption2)
                         .foregroundStyle(.tint)
                         .lineLimit(1)
@@ -152,14 +153,8 @@ struct ButtonMap: View {
             ActionInspector(control: state.control)
                 .environment(buttons)
         }
-        .accessibilityLabel("\(state.control.label): \(summary(state).spoken)\(ownNote(state))")
+        .accessibilityLabel("\(state.control.label): \(summary.spoken)\(owner.map { ", \($0) only" } ?? "")")
         .accessibilityHint("Choose what it does")
-    }
-
-    /// Said after an action the app shown sets itself.
-    private func ownNote(_ state: ControlState) -> String {
-        guard state.hasAppOverride, let app = buttons.app else { return "" }
-        return ", \(AppInfo.name(app)) only"
     }
 
     /// Used when no render is available.
@@ -197,14 +192,7 @@ struct ButtonMap: View {
             VStack(alignment: alignment, spacing: 1) {
                 // Each part's spoken text names its direction, so it's unique.
                 ForEach(summary.parts, id: \.spoken) { part in
-                    Group {
-                        if let symbol = part.symbol {
-                            Text("\(Image(systemName: symbol)) \(part.text)")
-                        } else {
-                            Text(part.text)
-                        }
-                    }
-                    .lineLimit(1)
+                    part.label.lineLimit(1)
                 }
             }
         } else {
@@ -220,33 +208,35 @@ struct ButtonMap: View {
     }
 }
 
+private extension ControlSummary.Part {
+    /// The action, after its direction's arrow if it has one.
+    var label: Text {
+        if let symbol {
+            Text("\(Image(systemName: symbol)) \(text)")
+        } else {
+            Text(text)
+        }
+    }
+}
+
 /// The line from a callout to its button. A shape, so it moves with them as
 /// the stage changes size.
 private struct LeaderShape: Shape {
-    var from: CGPoint
-    var to: CGPoint
-    /// How far it runs level, and which way.
-    let bend: CGFloat
-
-    init(_ leader: ButtonMapLayout.Leader) {
-        from = leader.from
-        to = leader.to
-        bend = leader.bend
-    }
+    var leader: ButtonMapLayout.Leader
 
     var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
-        get { AnimatablePair(from.animatableData, to.animatableData) }
+        get { AnimatablePair(leader.from.animatableData, leader.to.animatableData) }
         set {
-            from.animatableData = newValue.first
-            to.animatableData = newValue.second
+            leader.from.animatableData = newValue.first
+            leader.to.animatableData = newValue.second
         }
     }
 
     func path(in rect: CGRect) -> Path {
         Path { path in
-            path.move(to: from)
-            path.addLine(to: CGPoint(x: from.x + bend, y: from.y))
-            path.addLine(to: to)
+            path.move(to: leader.from)
+            path.addLine(to: CGPoint(x: leader.from.x + leader.bend, y: leader.from.y))
+            path.addLine(to: leader.to)
         }
     }
 }
@@ -254,13 +244,14 @@ private struct LeaderShape: Shape {
 /// A leader and the dot on its button, with a dark halo under a light line, so
 /// they read on both the pale and the graphite renders.
 private struct LeaderLine: View {
-    let leader: LeaderShape
+    let leader: ButtonMapLayout.Leader
     let isActive: Bool
 
     var body: some View {
+        let line = LeaderShape(leader: leader)
         ZStack {
-            leader.stroke(.black.opacity(0.45), lineWidth: isActive ? 3.5 : 3)
-            leader.stroke(isActive ? Color.accentColor : .white.opacity(0.85), lineWidth: isActive ? 1.5 : 1)
+            line.stroke(.black.opacity(0.45), lineWidth: isActive ? 3.5 : 3)
+            line.stroke(isActive ? Color.accentColor : .white.opacity(0.85), lineWidth: isActive ? 1.5 : 1)
             Circle()
                 .fill(isActive ? Color.accentColor : .white)
                 .stroke(.black.opacity(0.55), lineWidth: 1.5)
@@ -359,13 +350,7 @@ struct ActionInspector: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("As in All Apps")
                     .fontWeight(.medium)
-                ForEach(rest, id: \.spoken) { part in
-                    if let symbol = part.symbol {
-                        Text("\(Image(systemName: symbol)) \(part.text)")
-                    } else {
-                        Text(part.text)
-                    }
-                }
+                ForEach(rest, id: \.spoken) { $0.label }
             }
             .font(.callout)
             .foregroundStyle(.secondary)

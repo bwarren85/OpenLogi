@@ -52,12 +52,16 @@ struct ControlSummary: Equatable {
         parts = switch state.binding {
         case .single(let action): [.plain(action.label)]
         case .tapAndHold(let tap, let hold): [.plain(tap.label), .plain("Hold: \(hold.label)")]
-        case .gesture(let directions):
-            Direction.listed.compactMap { direction in
-                directions.first { $0.direction == direction }.map { .swipe(direction, $0.action.label) }
-            }
+        case .gesture(let directions): Self.swipes(directions)
         case .wheelHold(let click): [.plain(click.label), .plain("Hold to scroll sideways")]
         case .thumbWheel(let up, let down): [.up(up.label), .down(down.label)]
+        }
+    }
+
+    /// A part for each direction, in the order they're listed.
+    private static func swipes(_ directions: [DirectionAction]) -> [Part] {
+        Direction.listed.compactMap { direction in
+            directions.first { $0.direction == direction }.map { .swipe(direction, $0.action.label) }
         }
     }
 }
@@ -72,22 +76,11 @@ extension ControlSummary {
         case .single(let action): press(action)
         case .tapAndHold(let tap, let hold): press(tap) + [.plain("Hold: \(hold.label)")]
         case .gesture(let directions):
-            Direction.listed.compactMap { direction in
-                guard direction != .click || state.appOverride == nil else { return nil }
-                return directions.first { $0.direction == direction }.map { .swipe(direction, $0.action.label) }
-            }
+            swipes(directions.filter { $0.direction != .click || state.appOverride == nil })
         case .wheelHold(let click): press(click) + [.plain("Hold to scroll sideways")]
         case .thumbWheel(let up, let down):
             (state.appOverride == nil ? [.up(up.label)] : []) + (state.appOverrideDown == nil ? [.down(down.label)] : [])
         }
-    }
-}
-
-extension MouseControl {
-    /// The title of its editor: the control, and the app whose profile is
-    /// being changed, so it's never in doubt which one an action goes to.
-    func editorTitle(app name: String?) -> String {
-        name.map { "\(label) · \($0)" } ?? label
     }
 }
 
@@ -111,9 +104,7 @@ extension BindingsPanel {
     func showing(_ app: String?) -> BindingsPanel? {
         self.app == app ? self : nil
     }
-}
 
-extension BindingsPanel {
     /// The line under the map: how to change a button, or which ones the app
     /// shown changes. `app` is that app's name, short enough to quote.
     func hint(app name: String?, hasPicture: Bool) -> String {
@@ -144,6 +135,12 @@ extension MouseControl {
         case .gestureButton: "Gesture button"
         case .hapticPanel: "Haptic panel"
         }
+    }
+
+    /// The title of its editor: the control, and the app whose profile is
+    /// being changed, so it's never in doubt which one an action goes to.
+    func editorTitle(app name: String?) -> String {
+        name.map { "\(label) · \($0)" } ?? label
     }
 }
 

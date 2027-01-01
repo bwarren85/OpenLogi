@@ -34,7 +34,7 @@ struct PanelsChoice: Equatable {
 @Observable
 final class NarrowPanels {
     private(set) var isNarrow = false
-    private(set) var isOpen = false
+    var isOpen = false
 
     /// The window is wide again, or narrow again: either way the next narrow
     /// page starts with its settings tucked away.
@@ -43,8 +43,6 @@ final class NarrowPanels {
         self.isNarrow = isNarrow
         isOpen = false
     }
-
-    func set(isOpen: Bool) { self.isOpen = isOpen }
 }
 
 /// Where the main window's panels go, and how large its picture can be.

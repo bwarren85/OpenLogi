@@ -38,8 +38,11 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
     private static var panelsWidth: CGFloat { Design.panelColumnWidth + panelInset }
 
     /// The settings as one inspector: `panelHeader` stays put, and `panels`
-    /// is the section `section` names, scrolling under it.
-    init(deviceNotices: [WindowNotice],
+    /// is the section `section` names, scrolling under it. Without
+    /// `hasPanels` there is no inspector, whatever the toggle says.
+    init(hasPanels: Bool = true,
+         tucksPanelsWhenNarrow: Bool = false,
+         deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
          section: some Hashable,
          @ViewBuilder backdrop: () -> Backdrop,
@@ -47,8 +50,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
          @ViewBuilder bottomBar: () -> BottomBar,
          @ViewBuilder panelHeader: () -> PanelHeader,
          @ViewBuilder panels: () -> Panels) {
-        hasPanels = true
-        tucksPanelsWhenNarrow = false
+        self.hasPanels = hasPanels
+        self.tucksPanelsWhenNarrow = tucksPanelsWhenNarrow
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
         self.section = AnyHashable(section)
@@ -116,8 +119,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
 }
 
 extension StageScaffold where PanelHeader == EmptyView {
-    /// The settings as one inspector with nothing above its groups. Without
-    /// `hasPanels` there is no inspector, whatever the toggle says.
+    /// The settings as one inspector with nothing above its groups.
     init(hasPanels: Bool = true,
          tucksPanelsWhenNarrow: Bool = false,
          deviceNotices: [WindowNotice],
@@ -126,16 +128,10 @@ extension StageScaffold where PanelHeader == EmptyView {
          @ViewBuilder stage: () -> Stage,
          @ViewBuilder bottomBar: () -> BottomBar,
          @ViewBuilder panels: () -> Panels) {
-        self.hasPanels = hasPanels
-        self.tucksPanelsWhenNarrow = tucksPanelsWhenNarrow
-        self.deviceNotices = deviceNotices
-        self.dismiss = dismiss
-        section = AnyHashable(0)
-        self.backdrop = backdrop()
-        self.stage = stage()
-        self.bottomBar = bottomBar()
-        panelHeader = EmptyView()
-        self.panels = panels()
+        self.init(hasPanels: hasPanels, tucksPanelsWhenNarrow: tucksPanelsWhenNarrow,
+                  deviceNotices: deviceNotices, dismiss: dismiss, section: 0,
+                  backdrop: backdrop, stage: stage, bottomBar: bottomBar,
+                  panelHeader: { EmptyView() }, panels: panels)
     }
 }
 
@@ -176,20 +172,23 @@ struct PanelsToggle: View {
 
     var body: some View {
         let narrow = model.narrowPanels
-        let page = model.page(of: model.selection)
-        let choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow.isOpen)
         let isShown = choice.shows(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
         let title = isShown ? "Hide Settings Panels" : "Show Settings Panels"
         Button(title, systemImage: "sidebar.trailing") {
-            // Worked out again: the menu's copy of this may be an old one.
-            let page = model.page(of: model.selection)
+            // Read as it's chosen: what the menu last drew may be out of date.
             guard page.hasPanels else { return }
-            var choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow.isOpen)
+            var choice = choice
             choice.toggle(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
             panelsHidden = choice.isHidden
-            narrow.set(isOpen: choice.isOpenWhileNarrow)
+            narrow.isOpen = choice.isOpenWhileNarrow
         }
         .help(title)
+    }
+
+    private var page: DevicePageKind { model.page(of: model.selection) }
+
+    private var choice: PanelsChoice {
+        PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: model.narrowPanels.isOpen)
     }
 }
 

@@ -19,7 +19,7 @@ struct ButtonMapLayout {
     /// Each button's place on the render.
     private(set) var points: [MouseControl: CGPoint] = [:]
 
-    private var heights: [MouseControl: CGFloat]
+    private let heights: [MouseControl: CGFloat]
 
     private static let gap: CGFloat = 16
     /// How much of the stage's height the mouse may take.
@@ -37,8 +37,8 @@ struct ButtonMapLayout {
         self.size = size
         let controls = Array(heights.keys)
         let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
-        // Short of the stage's height, to stand clear of the toolbar above
-        // and the bottom bar below.
+        // Short of the stage's height, to stand clear of the heading above
+        // and the line of help below.
         let height = min(size.height * Self.heightShare, maxWidth / aspect)
         let width = height * aspect
         image = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
@@ -51,11 +51,11 @@ struct ButtonMapLayout {
         // Buttons on the render's left half label on the left, and so on.
         let left = controls.filter { (markers[$0]?.x ?? 0) < 0.5 }
         let right = controls.filter { (markers[$0]?.x ?? 0) >= 0.5 }
-        place(left, x: max(0, image.minX - Self.gap - calloutWidth), width: calloutWidth, height: size.height)
-        place(right, x: min(size.width - calloutWidth, image.maxX + Self.gap), width: calloutWidth, height: size.height)
+        place(left, x: max(0, image.minX - Self.gap - calloutWidth), width: calloutWidth)
+        place(right, x: min(size.width - calloutWidth, image.maxX + Self.gap), width: calloutWidth)
     }
 
-    private mutating func place(_ controls: [MouseControl], x: CGFloat, width: CGFloat, height: CGFloat) {
+    private mutating func place(_ controls: [MouseControl], x: CGFloat, width: CGFloat) {
         let sorted = controls.sorted { (points[$0]?.y ?? 0) < (points[$1]?.y ?? 0) }
         let sizes = sorted.map { heights[$0] ?? 46 }
         var ys = zip(sorted, sizes).map { (points[$0]?.y ?? 0) - $1 / 2 }
@@ -63,8 +63,8 @@ struct ButtonMapLayout {
         for index in ys.indices.dropFirst() {
             ys[index] = max(ys[index], ys[index - 1] + sizes[index - 1] + Self.spacing)
         }
-        if let last = ys.indices.last, ys[last] + sizes[last] > height {
-            ys[last] = height - sizes[last]
+        if let last = ys.indices.last, ys[last] + sizes[last] > size.height {
+            ys[last] = size.height - sizes[last]
             for index in ys.indices.dropLast().reversed() {
                 ys[index] = min(ys[index], ys[index + 1] - sizes[index] - Self.spacing)
             }

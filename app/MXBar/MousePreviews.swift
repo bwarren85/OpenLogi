@@ -31,38 +31,34 @@ enum MouseExample: String, CaseIterable {
     case settingsReading = "R Settings, being read"
     case settingsInLight = "R Settings, light appearance"
 
+    /// The mouse with Safari's buttons on show.
+    @MainActor private var inSafari: ButtonsModel { MouseStandIn.buttons(app: MouseStandIn.safari) }
+
     @MainActor @ViewBuilder var view: some View {
         switch self {
         case .map: MousePageStandIn(buttons: MouseStandIn.buttons())
-        case .mapOwn: MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari))
+        case .mapOwn: MousePageStandIn(buttons: inSafari)
         case .mapNoneOwn: MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.mail))
         case .mapLongName: MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.longName))
-        case .mapInLight: MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari), scheme: .light)
+        case .mapInLight: MousePageStandIn(buttons: inSafari, scheme: .light)
         case .mapReading: MousePageStandIn(buttons: .standIn(panels: [], art: MouseStandIn.art, isWorking: true))
         case .mapUnread: MousePageStandIn(buttons: .standIn(panels: [], art: MouseStandIn.art))
         case .mapNoRender: MousePageStandIn(buttons: .standIn(panels: MouseStandIn.panels, art: nil))
-        case .mapNarrow:
-            MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari), size: MouseStandIn.narrow)
-        case .mapCovered:
-            MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari), size: MouseStandIn.narrow,
-                             opensSettings: true)
+        case .mapNarrow: MousePageStandIn(buttons: inSafari, size: MouseStandIn.narrow)
+        case .mapCovered: MousePageStandIn(buttons: inSafari, size: MouseStandIn.narrow, opensSettings: true)
         case .editor: EditorStandIn(control: .back, buttons: MouseStandIn.buttons())
-        case .editorOwn: EditorStandIn(control: .back, buttons: MouseStandIn.buttons(app: MouseStandIn.safari))
-        case .editorInherited:
-            EditorStandIn(control: .gestureButton, buttons: MouseStandIn.buttons(app: MouseStandIn.safari))
-        case .editorWheel:
-            EditorStandIn(control: .thumbWheel, buttons: MouseStandIn.buttons(app: MouseStandIn.safari))
+        case .editorOwn: EditorStandIn(control: .back, buttons: inSafari)
+        case .editorInherited: EditorStandIn(control: .gestureButton, buttons: inSafari)
+        case .editorWheel: EditorStandIn(control: .thumbWheel, buttons: inSafari)
         case .settings: MouseSettingsStandIn()
-        case .settingsApp: MouseSettingsStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari))
-        case .settingsOpen:
-            MouseSettingsStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari), isOpen: true, height: 1040)
+        case .settingsApp: MouseSettingsStandIn(buttons: inSafari)
+        case .settingsOpen: MouseSettingsStandIn(buttons: inSafari, isOpen: true, height: 1040)
         case .settingsAsleep:
             MouseSettingsStandIn(pointer: .standIn(panel: .standIn(online: false)), isOpen: true, height: 780)
         case .settingsNoPanel: MouseSettingsStandIn(pointer: .standIn(panel: .standIn(hasPanel: false)))
         case .settingsReading: MouseSettingsStandIn(pointer: .standIn(panel: nil, isWorking: true))
         case .settingsInLight:
-            MouseSettingsStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.safari), isOpen: true,
-                                 scheme: .light, height: 1040)
+            MouseSettingsStandIn(buttons: inSafari, isOpen: true, scheme: .light, height: 1040)
         }
     }
 }
@@ -97,7 +93,7 @@ private struct MousePageStandIn: View {
         .environment(\.colorScheme, scheme)
         .preferredColorScheme(scheme)
         // After the page has reported its width, which closes them.
-        .task { narrow.set(isOpen: opensSettings) }
+        .task { narrow.isOpen = opensSettings }
     }
 }
 
@@ -151,7 +147,8 @@ private enum MouseStandIn {
     /// Not installed, so it shows as its identifier: a name too long for the
     /// menu above the map.
     static let longName = "com.example.standing-desk-reminder-and-posture-coach"
-    /// The smallest the main window goes, less its toolbar.
+    /// Narrow enough to tuck the settings away, near the smallest the main
+    /// window goes.
     static let narrow = CGSize(width: 760, height: 540)
 
     /// The mouse with `app`'s buttons on show.

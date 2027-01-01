@@ -5,7 +5,7 @@ import Foundation
 extension PointerPanel {
     /// The wheel's scroll speed, as the slider under it reads: "1.0×".
     func scrollingSummary(multiplier: (Float) -> Float = { speedMultiplier(position: $0) }) -> String {
-        String(format: "%.1f×", multiplier(scroll.speed))
+        multiplier(scroll.speed).multipleLabel
     }
 
     /// What the group for the wheel and the thumb panel is called, by which
@@ -33,4 +33,10 @@ extension PointerPanel {
     var hasAdvanced: Bool {
         scroll.highResolution != nil || reportRateChoice != nil
     }
+}
+
+extension Float {
+    /// A scroll speed as a multiple of normal, as the sliders and the closed
+    /// group both write it: "1.0×".
+    var multipleLabel: String { String(format: "%.1f×", self) }
 }

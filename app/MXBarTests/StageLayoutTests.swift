@@ -97,7 +97,7 @@ struct PanelsChoiceTests {
     @MainActor @Test func aChangeOfWidthPutsThemAwayAgain() {
         let window = NarrowPanels()
         window.widthChanged(isNarrow: true)
-        window.set(isOpen: true)
+        window.isOpen = true
         window.widthChanged(isNarrow: false)
         #expect(!window.isOpen)
         window.widthChanged(isNarrow: true)
@@ -109,7 +109,7 @@ struct PanelsChoiceTests {
     @MainActor @Test func theSameWidthAgainLeavesThemOpen() {
         let window = NarrowPanels()
         window.widthChanged(isNarrow: true)
-        window.set(isOpen: true)
+        window.isOpen = true
         window.widthChanged(isNarrow: true)
         #expect(window.isOpen)
     }
