@@ -18,7 +18,11 @@ final class CameraModel {
     /// Called with each panel the camera reports.
     @ObservationIgnored var onPanel: ((CameraPanel) -> Void)?
 
-    @ObservationIgnored private let bridge: Bridge
+    /// Calls made without a bridge, which go nowhere.
+    private(set) var ignoredCalls = 0
+
+    /// `nil` in a stand-in, for looking at the camera's views without one.
+    @ObservationIgnored private let bridge: Bridge?
     @ObservationIgnored private let queue = DispatchQueue(label: "mxbar.camera", qos: .userInitiated)
     /// Where each moving control is headed, and the value it's gliding
     /// through on the way.
@@ -28,7 +32,7 @@ final class CameraModel {
     @ObservationIgnored private var glideWriteInFlight = false
     @ObservationIgnored private var calls = 0
 
-    init(bridge: Bridge) {
+    init(bridge: Bridge?) {
         self.bridge = bridge
     }
 
@@ -99,7 +103,7 @@ final class CameraModel {
     }
 
     func setPreviewMode(_ mode: PreviewMode) {
-        let bridge = bridge
+        guard let bridge else { return ignore() }
         queue.async {
             let result = Result { try bridge.setPreviewMode(mode: mode) }
             DispatchQueue.main.async {
@@ -161,8 +165,8 @@ final class CameraModel {
             glideTimer = nil
             return
         }
+        guard let bridge else { return ignore() }
         glideWriteInFlight = true
-        let bridge = bridge
         let batch = values
         queue.async {
             // A live value that doesn't land is corrected by the commit.
@@ -175,9 +179,9 @@ final class CameraModel {
 
     /// Run a bridge call that returns the updated panel.
     private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
+        guard let bridge else { return ignore() }
         calls += 1
         isWorking = true
-        let bridge = bridge
         queue.async {
             let result = Result { try call(bridge) }
             DispatchQueue.main.async {
@@ -185,6 +189,8 @@ final class CameraModel {
             }
         }
     }
+
+    private func ignore() { ignoredCalls += 1 }
 
     private func finish(_ result: Result<CameraPanel, any Error>) {
         calls -= 1
@@ -220,3 +226,16 @@ extension CameraError {
         }
     }
 }
+
+#if DEBUG
+extension CameraModel {
+    /// A camera that reports `panel` and takes no changes, for looking at its
+    /// views without one.
+    static func standIn(panel: CameraPanel?, isWorking: Bool = false) -> CameraModel {
+        let camera = CameraModel(bridge: nil)
+        camera.panel = panel
+        camera.isWorking = isWorking
+        return camera
+    }
+}
+#endif

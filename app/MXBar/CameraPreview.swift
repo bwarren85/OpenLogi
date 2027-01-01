@@ -374,3 +374,20 @@ enum PreviewFormats {
                            fps: UInt32((1 / duration.seconds).rounded()))
     }
 }
+
+#if DEBUG
+extension CameraPreview {
+    /// A preview that says it's running at `active` and never opens a camera,
+    /// for looking at the camera's views without one.
+    static func standIn(modes: [PreviewMode], active: PreviewMode?, sharesCamera: Bool = false,
+                        keptOtherAppsFormat: Bool = false) -> CameraPreview {
+        let preview = CameraPreview()
+        preview.modes = modes
+        preview.activeMode = active
+        preview.sharesCamera = sharesCamera
+        preview.keptOtherAppsFormat = keptOtherAppsFormat
+        preview.status = modes.isEmpty ? .idle : .running
+        return preview
+    }
+}
+#endif

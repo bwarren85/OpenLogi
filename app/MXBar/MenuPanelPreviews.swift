@@ -2,9 +2,9 @@
 import IOKit
 import SwiftUI
 
-/// Every state of the menu bar panel, and the Lighting card, without the
-/// agent, a camera or the light. Each is a preview, and `PanelGallery` puts
-/// them side by side in a window.
+/// Every state of the menu bar panel, without the agent, a camera or the
+/// light. Each is a preview, and `PanelGallery` puts them side by side in a
+/// window, with the camera inspector's (`InspectorExample`).
 enum PanelExample: String, CaseIterable {
     case normal = "A Normal"
     case normalLight = "A Normal, light appearance"
@@ -32,11 +32,6 @@ enum PanelExample: String, CaseIterable {
     case agentProblem = "I Agent problem"
     case sendFailure = "J Send failure"
     case sendFailureWithOffer = "J Send failure, offering to keep"
-    case lightingNoLocation = "K Lighting, no location"
-    case lightingByHand = "K Lighting, set by hand"
-    case lightingOffering = "K Lighting, offering to keep"
-    case lightingWithCity = "L Lighting, with a city"
-    case lightingNoDongle = "L Lighting, no dongle"
     case noMouse = "M No mouse"
 
     @MainActor @ViewBuilder var view: some View {
@@ -116,18 +111,6 @@ enum PanelExample: String, CaseIterable {
         case .sendFailureWithOffer:
             PreviewPanel(light: .preview(failure: .send(kIOReturnNotResponding)) { $0.commitBrightness(90) },
                          mice: [.preview(.master, 62)])
-        case .lightingNoLocation:
-            PreviewLighting(light: .preview())
-        case .lightingByHand:
-            PreviewLighting(light: .preview(keepDelay: .seconds(3600)) { $0.commitBrightness(40) })
-        case .lightingOffering:
-            PreviewLighting(light: .preview { $0.commitBrightness(90) })
-        case .lightingWithCity:
-            PreviewLighting(light: .preview {
-                $0.setLocation(SunSchedule.Location(checking: -33.8688, 151.2093, name: "Sydney"))
-            })
-        case .lightingNoDongle:
-            PreviewLighting(light: .preview(hasDongle: false))
         case .noMouse:
             PreviewPanel(light: .preview())
         }
@@ -160,35 +143,44 @@ enum PanelExample: String, CaseIterable {
 #Preview("I Agent problem", traits: .sizeThatFitsLayout) { PanelExample.agentProblem.view }
 #Preview("J Send failure", traits: .sizeThatFitsLayout) { PanelExample.sendFailure.view }
 #Preview("J Send failure, offering to keep", traits: .sizeThatFitsLayout) { PanelExample.sendFailureWithOffer.view }
-#Preview("K Lighting, no location", traits: .sizeThatFitsLayout) { PanelExample.lightingNoLocation.view }
-#Preview("K Lighting, set by hand", traits: .sizeThatFitsLayout) { PanelExample.lightingByHand.view }
-#Preview("K Lighting, offering to keep", traits: .sizeThatFitsLayout) { PanelExample.lightingOffering.view }
-#Preview("L Lighting, with a city", traits: .sizeThatFitsLayout) { PanelExample.lightingWithCity.view }
-#Preview("L Lighting, no dongle", traits: .sizeThatFitsLayout) { PanelExample.lightingNoDongle.view }
 #Preview("M No mouse", traits: .sizeThatFitsLayout) { PanelExample.noMouse.view }
 
-/// A window of the panel's states side by side, to look at them without the
-/// camera or the light: a Debug build opens it when `MXBAR_GALLERY` names
-/// the states, by the letters their names start with ("B,C"), or "all".
+/// A window of states side by side, to look at them without the camera or
+/// the light: a Debug build opens it when `MXBAR_GALLERY` names the states,
+/// by the letters their names start with ("B,C"), or "all". A to J and M are
+/// the menu bar panel's, K to P the camera inspector's. `MXBAR_GALLERY_SKIP`
+/// leaves out that many from the start, for the ones a screen has no room for.
 @MainActor
 enum PanelGallery {
+    private struct Item: Identifiable {
+        let id: String
+        let view: AnyView
+    }
+
     private static var window: NSWindow?
 
     static func openIfAsked() {
         guard let asked = ProcessInfo.processInfo.environment["MXBAR_GALLERY"] else { return }
         let letters = asked.split(separator: ",")
-        let examples = PanelExample.allCases.filter { asked == "all" || letters.contains($0.rawValue.prefix(1)) }
+        func isAsked(_ name: String) -> Bool { asked == "all" || letters.contains(name.prefix(1)) }
+        let skipped = ProcessInfo.processInfo.environment["MXBAR_GALLERY_SKIP"].flatMap(Int.init) ?? 0
         NotificationCenter.default.addObserver(
             forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { open(examples) }
+            MainActor.assumeIsolated {
+                let names = PanelExample.allCases.map(\.rawValue) + InspectorExample.allCases.map(\.rawValue)
+                open(names.filter(isAsked).dropFirst(skipped).compactMap { name in
+                    if let panel = PanelExample(rawValue: name) { return Item(id: name, view: AnyView(panel.view)) }
+                    return InspectorExample(rawValue: name).map { Item(id: name, view: AnyView($0.view)) }
+                })
+            }
         }
     }
 
-    private static func open(_ examples: [PanelExample]) {
+    private static func open(_ items: [Item]) {
         // Sized to the states, or to the screen when there are more than fit:
         // then it scrolls.
-        var size = NSHostingView(rootView: Gallery(examples: examples)).fittingSize
+        var size = NSHostingView(rootView: Gallery(items: items)).fittingSize
         if let screen = NSScreen.main?.visibleFrame.size {
             size = CGSize(width: min(size.width, screen.width - 40), height: min(size.height, screen.height - 60))
         }
@@ -196,7 +188,7 @@ enum PanelGallery {
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Panel states"
         window.contentView = NSHostingView(rootView: ScrollView([.horizontal, .vertical]) {
-            Gallery(examples: examples)
+            Gallery(items: items)
         })
         window.isReleasedWhenClosed = false
         window.center()
@@ -206,35 +198,20 @@ enum PanelGallery {
     }
 
     private struct Gallery: View {
-        let examples: [PanelExample]
+        let items: [Item]
 
         var body: some View {
             HStack(alignment: .top, spacing: 16) {
-                ForEach(examples, id: \.self) { example in
+                ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(example.rawValue)
+                        Text(item.id)
                             .font(.caption)
-                        example.view
+                        item.view
                     }
                 }
             }
             .padding(16)
         }
-    }
-}
-
-private struct PreviewLighting: View {
-    let light: KeyLightModel
-    @State private var selection: Int?
-
-    var body: some View {
-        LightSection(selection: $selection)
-            .glassPanel()
-            .frame(width: 380)
-            .padding()
-            .curveEditing(light, selection: $selection)
-            .environment(light)
-            .preferredColorScheme(.dark)
     }
 }
 
@@ -284,15 +261,16 @@ private extension PanelMouse {
     }
 }
 
-private extension KeyLightModel {
+extension KeyLightModel {
     /// On in Auto half an hour before sunset, so the curve is a quarter of
     /// the way up. What's set by hand is offered at once, unless `keepDelay`
     /// says to wait.
     static func preview(hasDongle: Bool = true, failure: KeyLightFailure? = nil, keepDelay: Duration = .zero,
+                        driver: PreviewLight? = nil,
                         then change: (KeyLightModel) -> Void = { _ in }) -> KeyLightModel {
         let evening = Calendar.current.date(
             from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 32, second: 30)) ?? .now
-        let light = KeyLightModel(driver: PreviewLight(isDonglePresent: hasDongle, failure: failure),
+        let light = KeyLightModel(driver: driver ?? PreviewLight(isDonglePresent: hasDongle, failure: failure),
                                   store: MemoryDefaults(), now: { evening }, keepDelay: keepDelay)
         light.setOn(true)
         change(light)
@@ -300,20 +278,23 @@ private extension KeyLightModel {
     }
 }
 
-private final class PreviewLight: KeyLightSending {
+/// A light that sends nowhere, and counts what it was asked to send.
+@Observable
+final class PreviewLight: KeyLightSending {
     let isDonglePresent: Bool
     let failure: KeyLightFailure?
     var channel = KeyLightChannel.all
-    var onDongleChange: ((Bool) -> Void)?
+    @ObservationIgnored var onDongleChange: ((Bool) -> Void)?
+    private(set) var sent = 0
 
-    init(isDonglePresent: Bool, failure: KeyLightFailure?) {
+    init(isDonglePresent: Bool = true, failure: KeyLightFailure? = nil) {
         self.isDonglePresent = isDonglePresent
         self.failure = failure
     }
 
-    func send(_ commands: [KeyLightCommand]) {}
-    func sendNow(_ commands: [KeyLightCommand]) {}
-    func drag(_ command: KeyLightCommand) {}
+    func send(_ commands: [KeyLightCommand]) { sent += commands.count }
+    func sendNow(_ commands: [KeyLightCommand]) { sent += commands.count }
+    func drag(_ command: KeyLightCommand) { sent += 1 }
 }
 
 /// Starts empty and saves nothing, so previews don't share or keep a state.
