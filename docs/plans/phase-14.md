@@ -228,3 +228,131 @@ Nothing under `crates/`.
 ## Checkpoint
 
 Stop after the final review with the report the brief asks for: each finding's verdict, each fix with its files and commit, the tests added, final test and build results, what was and wasn't looked at, open hardware checks, known debt, a merge recommendation and a desk checklist. No merge, no push, no install unless you ask.
+
+## Results
+
+Built 2 Jan 2027 on `feat/emmex-redesign`, in 24 commits after the plan. Nothing under `crates/` changed. Not merged, not pushed, not installed.
+
+### The findings
+
+All seven of the review's findings held when checked against the code. None was rejected.
+
+| # | Finding | Verdict | Fix | Commit |
+|---|---|---|---|---|
+| 1 | Camera format set when "in use elsewhere" can't be read | Confirmed; older than the redesign | A three-way answer (free, in use, can't tell), asked up to 8 times over 2 s on the preview's own queue. The format is set only for a camera known to be free, or a resolution just picked | `3d5fbcbd` |
+| 1 | The same, through a failed configuration lock | Confirmed (the review only hinted at it) | Without the lock the preview starts only on a camera known to be free; otherwise it says why, keeps the resolutions on show and offers Try Again | `4018ce48`, `aed60990` |
+| 2 | Stale button assignments after switching apps quickly | Confirmed; partly older | Only a reply to a read made since the profile was chosen is shown. A late failed read says nothing; a late failed change still does | `02648b77` |
+| 3 | Labels overlap in short windows | Confirmed: 47 pt of overlap with three gesture buttons at the smallest map, 112 pt with four | A crowded column shortens its gesture labels ("and 4 swipes"); the placing rule can no longer stack labels | `cdec3b7c` |
+| 4 | Camera settings from the last connection survive a disconnect | Confirmed; older | Replies from an earlier connection change nothing. A camera reported under a new id counts as a new connection | `6e19a004`, `1c58a2fb` |
+| 5 | Thumb wheel: one turn can't follow All Apps; tests described a state the bridge never returns | Confirmed | The page and the editor describe the pair the bridge saves. The two tests are replaced. The bridge is unchanged | `cbfa8e88` |
+| 6 | "Safari only … differ from All Apps" isn't always true | Confirmed | "Buttons marked “Safari only” have their own setting in Safari." | `2c40f05b` |
+| 7 | Hold-to-scroll changes leave the button map stale | Confirmed, latent (only the hidden MX Anywhere 3S has the setting) | Each model reads again after a change made through the other | `6e53b27d`, `38844eb2` |
+
+Also from the phase's own audit and the brief's other sections:
+
+| What | Fix | Commit |
+|---|---|---|
+| A lit button stayed lit when the settings came over the map or the map changed size | Cleared | `20370089` |
+| With no render, seven cards didn't fit the smallest window and nothing scrolled | The list scrolls when it doesn't fit | `c97126db` |
+| The mouse had 124 pt beside its settings at 920 pt | A mouse's page tucks its settings away below 1060 pt; the camera's stays at 920 | `4b166bf7` |
+| A curve drag still held when its view went away was never saved | Saved as if let go, with one undo step | `c0e89928`, `bf6e357d` |
+| A framing drag still held when the window closed was never saved | Saved, as changing tab already did | `a33f2954` |
+| The refusal message for an app's hold said holds "stay in All Apps" | Reworded | `f37d3a69` |
+| The redesign documents said an app's holds and gestures follow All Apps | Dated corrections in `HANDOVER.md` and `CHECKS.md`; the study's line corrected | `89b61f36` |
+| A click target could, at sizes no window reaches, overlap its neighbour's | Capped at half the distance; the test that asserted the overlap replaced | `434839e1` |
+| Debug states for the crowded map, the list under the settings and three widths | Added | `ef140b03`, `4b166bf7` |
+| Simplifier | One `guard` folded, test names | `b095e856` |
+
+### Checks
+
+- `scripts/test-app.sh`: 384 tests before, **458 in 54 suites** after, all passing on the final tree.
+- Debug build of scheme `MXBar` through Xcode's build tool before anything changed and after every step; the last one succeeded.
+- `check_glass.py --target 27.0` on each changed view file: no errors or warnings.
+- One test older than this phase, `AppScrollModelTests.aMouseThatReturnsMidGameGetsTheAppsWheelModeAgain`, failed once in a run that took 39 s while Xcode was building, and passed on every other run. It waits up to 2 s on a timer; nothing in this phase touches it.
+
+### Tests added
+
+- `CameraUseTests` (13): a camera that can't be read stays "can't tell" and is never rounded to free; one listed a moment later is read; "in use" is confirmed before it's believed; a superseded start stops asking; only a known-free camera, or a pick, has its format set; without the lock only a free camera starts; the refusal says only what is known.
+- `CameraSettingsStateTests` (14): a reply from a connection that has ended changes nothing, whichever order it and the new read arrive in; the new read failing leaves no panel from before; the same camera reported again is not news; a new id with no gap is a new connection.
+- `ButtonsStateTests` (18): Safari, Mail, Safari shows nothing until Safari's new read answers; a late answer to a change never shows; a failed new read leaves nothing to edit and so Try Again; a late failed read says nothing; a failed change still shows after a switch; removing the open app; the mouse going and coming back mid-read; the busy count.
+- `ButtonMapCrowdingTests` and `ButtonMapLabelTests` (11): with the real MX Master 4 markers, every mix of gesture buttons at four map sizes and four label heights never overlaps or leaves the map; a column that fits keeps its labels whole; only the crowded column shortens; click targets never meet at any size the window allows.
+- `ButtonScopeTests` and `ButtonsHintTests` (+6): the thumb wheel as a pair, before and after; a half-set wheel shows All Apps' action; an override identical to All Apps is still the app's own and the hint claims no difference.
+- `StageLayoutTests` (+5): each page's own narrow width; only crossing the tucking page's width puts its settings away.
+- `LightCurveHistoryTests` (+4): a drag whose view goes away is saved as one step; finishing twice, or letting go afterwards, adds none.
+- `HoldToScrollLinkTests` (5): which change asks for a read, and that a read never does.
+
+### What was looked at
+
+In the Debug copy's states window, dark appearance: the crowded map at 720 × 540 (four short labels, none touching) and at 1180 × 760 (full labels); the no-render list at 720 × 540 with the settings over it (inside its area, clipped to scroll); the map at 920, 1000 and 1060 pt before and after the breakpoint moved; the three Format notes, with the Frame section in light appearance; the four editors, with the thumb wheel's line and the cost of a press; Safari's map with the new hint.
+
+On the real page, against the mock agent in a visible Terminal window, with the real MX Master 4 render: 1000 × 700 (settings tucked, mouse whole) and 1060 × 700 (settings beside, mouse full size); the camera's page at 1000 × 700 (settings beside, as before).
+
+### What wasn't
+
+- Nothing with the camera streaming, the key light, the real mouse or the KVM. No hardware check is claimed.
+- Increase Contrast, Reduce Transparency and Reduce Motion: not run. The phase adds no material and no animation.
+- Keyboard order and VoiceOver: read from the code only. A shortened label keeps its full text in its accessibility label and help.
+- The refused preview's message and Try Again, the thumb wheel editor's line before a turn is chosen, the list actually scrolling, and the mouse page's states in light appearance: covered by tests or by reading, not seen.
+- The real page at 1500 × 895, 919 and 720 × 540, which the plan listed: not re-run; the states window covered the sizes that changed.
+
+### Review
+
+An independent read of the whole diff, from the commits, found one thing worth holding the merge for and four smaller ones. All five were checked against the code and fixed.
+
+- **A curve drag still wasn't saved when another device's tab was chosen mid-drag.** The camera's page is hidden, not removed, so the new `onDisappear` hooks never fire there (`bf6e357d`).
+- The refused preview dropped the camera's resolutions, said "busy in another app" when it only couldn't tell, and had no way back (`aed60990`).
+- A Brio moved to another port between two scans is reported under a new id and never as gone, so it wasn't treated as a new connection (`1c58a2fb`).
+- The hold-to-scroll link skipped a change that failed, though a failed change may have been saved (`38844eb2`).
+- `crowdedDotsStayLargeEnoughToHit` asserted overlapping click targets at a size no window reaches (`434839e1`).
+
+It found sound: no automatic path sets the format unless the camera reads as free; every return in the preview's start releases the lock once or hands it on; no order of replies shows a stale panel or leaves "working" on; the toggle and the pages agree on narrowness; the model link has no loop or retain cycle.
+
+### Differences from the plan
+
+- **Click targets.** The plan said the 6 pt minimum let targets overlap by half a point at the smallest render. That was wrong: with the real markers the closest pair is 13.5 pt apart there, and two 6 pt targets fit. The cap went in anyway, for renders with closer buttons, and the misleading test went.
+- **The refused preview** gained Try Again and keeps the camera's resolutions on show. The plan had only the message.
+- **The hold-to-scroll link** also reads after a failed change.
+- **Verification** used the states window more and the real page less than the plan said (see above).
+
+### Known debt
+
+- A label's height is estimated from its text's length. One of 22 characters or fewer that is still wider than about 150 pt would wrap onto a line it wasn't given room for. Older than this phase.
+- With no render, resizing across the point where the cards start to scroll may close an open editor.
+- A refused preview doesn't try again by itself when the other app lets go; Try Again does.
+- When CoreMediaIO can't say who has the camera, the start takes up to 1.75 s longer, out of the 5 s a new loading picture waits for.
+- The wiring of the hold-to-scroll link in `AgentModel`, and the order of lock and session in the preview's start, have no unit test: both need the bridge or AVFoundation.
+- Whether a system slider in the camera's Image section reports its end when its view is removed mid-drag isn't known from reading. It's on the desk list.
+- The one timing-dependent scrolling test above.
+- Letting one turn of an app's thumb wheel follow All Apps would need the bridge to store the turns separately. Not done; a product decision.
+
+### A side effect to know about
+
+The Debug copy's bridge sees the real MX Brio whenever the Mac is on the KVM, mock agent or not, and on first sight of a camera it writes the dev profile's saved camera settings to it, with HDR off. The Mac was on the KVM for this phase's Debug launches, so that happened. No preview started in the Debug copy (it has no Camera access), the installed app's settings weren't touched, and the key light wasn't sent anything by this phase's checks as far as the code shows. If the picture's framing or image settings look different, choosing the profile again in the installed Emmex, or switching the KVM away and back, puts the saved settings back.
+
+### Recommendation
+
+Ready to merge once the three camera checks at the top of the desk list pass. The code, the tests and the build are in order, and every finding is fixed and covered; but the most serious fix (the camera's format while another app is using it, across a KVM switch) has only been tested with a stand-in for CoreMediaIO, never on the Brio. Nothing else needs to hold the merge.
+
+### At the desk
+
+Install this branch first (`scripts/install.sh`, with your say-so), and quit Logi Options+.
+
+Camera and KVM:
+- [ ] With FaceTime or Zoom showing the Brio at a resolution different from Emmex's saved one, open Emmex's camera page: the other app's picture doesn't change, and the Format note says the preview kept its resolution.
+- [ ] Keep that call running, switch the KVM away and back, and open the camera page again as soon as the camera returns: still no change in the other app. If the note says Emmex couldn't tell, that's the fix at work. Then pick a resolution: it changes in both.
+- [ ] With no other app using the camera, open the page: the preview starts at your saved resolution within a second or two, as before.
+- [ ] Switch the KVM away and back with the camera page open: the settings empty, then fill again; no values from before the switch, no error left behind.
+- [ ] Drag the picture to reframe and press ⌘W before letting go; reopen and switch the KVM away and back: the framing you dragged to is the one that returns.
+- [ ] Drag a slider in the Image section and press ⌘W before letting go; reopen: note whether the value stuck. (Unknown; tell me what happens.)
+
+Key light:
+- [ ] In Light, drag a point of the curve and, still holding, press ⌘1; come back: the curve is as you left it, Edit › Undo says Undo Move Point, and it survives a relaunch. The same with a point's brightness slider and Escape.
+
+MX Master 4:
+- [ ] Editing › Safari, change a button, at once choose another app and then Safari again: a spinner, then Safari's buttons with the change, never the old ones.
+- [ ] Give three or four buttons on the thumb side gestures and make the window as small as it goes: the labels shorten to "and 4 swipes", none overlap, each still opens its editor, and hovering one shows all of it.
+- [ ] Narrow the window past 1060 pt: the settings tuck away and the mouse stays large. ⌃⌘I opens them over the map; widening past 1060 pt brings back your saved choice. On the camera's page the same width keeps its settings beside the picture.
+- [ ] Editing › an app, thumb wheel: the editor says a turn chosen there gives the app its own wheel; choose one, and both turns show as the app's.
+- [ ] VoiceOver on a shortened label: it reads the press and every swipe.
+
+The Phase 11, 12 and 13 desk checks (at the ends of their plans) are still open too. In Phase 13's list, "past 920 pt" is now 1060 pt.

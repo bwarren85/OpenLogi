@@ -195,6 +195,19 @@ The owner's approved direction for three screens, in `docs/emmex-redesign/`. It 
 
 **Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do. Phase 12 built 1 Jan 2027 with the camera and the light's dongle away from the Mac, so it was checked in the Debug states window and on the page without a camera; the owner moved on to Phase 13 the same evening without a camera to look at it with, and what's left for the desk is at the end of `docs/plans/phase-12.md`. Phase 13 built 1 Jan 2027 against the mock agent, which supplies the two mice; it was checked on the real page at four window sizes and in the Debug states window, and what needs a hand on the real mouse is at the end of `docs/plans/phase-13.md`. It's the last phase: the whole redesign waits on the branch `feat/emmex-redesign` for the owner's approval before anything is merged into `master`.
 
+## Phase 14: stabilisation after the independent review (added 2 Jan 2027)
+
+An independent review of Phases 11 to 13 from source, with no Xcode and no hardware, raised seven findings. Each was checked against the code before anything changed; all seven held, and none needed a change under `crates/`. The phase fixes them, adds the tests that would have caught them, settles two unfinished-drag gaps found on the way, and changes no look or interaction beyond what a fix needed. Plan, verdicts, commits and results are in `docs/plans/phase-14.md`.
+
+- The preview never chooses the camera's format unless the camera is known to be free or a resolution was just picked. "Can't tell" is treated as in use, and without the camera's configuration lock the preview only starts on a camera known to be free.
+- Replies from an earlier camera connection, and replies to a button read made before the profile shown was chosen, change nothing on screen.
+- The button map's labels can't overlap; a crowded column shortens its gesture labels. A mouse's page tucks its settings away below 1060 pt.
+- An app's thumb wheel is described as the pair it's saved as, and the line under the map claims ownership, not difference.
+- A saved hold-to-scroll change re-reads the other place it shows (latent: only the hidden MX Anywhere 3S has the setting).
+- A curve or framing drag whose view goes away before it's let go is saved.
+
+**Done when:** the owner has run the desk checklist at the end of `docs/plans/phase-14.md` on the real MX Master 4, MX Brio, KVM and key light, and approves the branch for merging. Built 2 Jan 2027; tests and a Debug build pass; nothing that needs the hardware has been reported as passed.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -298,3 +311,15 @@ Phase 13 (1 Jan 2027), which replaces the entries it contradicts:
 - Below 920 pt wide a mouse's settings start tucked away. The toggle, ⌃⌘I and the View menu open them over the map for the moment (until the width crosses 920 pt, another tab is chosen, the mouse goes or the window closes); that never changes the saved choice, and the camera's page still follows the saved choice at every width.
 - The Editing menu's button shows the app's name alone. "(scrolling)" marks an app only in the menu's list.
 - The MX Anywhere 3S gets all of this through the same views when its tab is shown again. It has no app scrolling group.
+
+Phase 14 (2 Jan 2027), which replaces the entries it contradicts:
+
+- When CoreMediaIO can't say whether another app is using the camera (it lists a camera a moment after the bridge reports it, which on the KVM is every time it comes back), the preview asks for up to 2 s and then treats the camera as in use: it runs at the format the camera has and says so in the Format note. Only a camera known to be free, or a resolution just picked, has its format set.
+- If the camera's configuration lock can't be taken, the preview starts only on a camera known to be free. Otherwise it doesn't start and says why (busy in another app, or that it couldn't tell), with Try Again. It used to start anyway, which lets the session reset the camera's format.
+- A mouse's page is narrow below 1060 pt, not 920: its settings start tucked away there, and it's crossing 1060 pt that puts them away again. The camera's page stays at 920. The window's width has one owner, and each page asks by its own measure.
+- A column of labels too tall for the map shortens its gesture labels to the press and "and 4 swipes". The labels' type, lines and dots don't change, and the mouse is not replaced by a list.
+- An app's thumb wheel stays a pair, as the bridge saves it, and the page says so. Letting one turn follow All Apps while the other doesn't would need the bridge to store the turns separately: a product decision, not made.
+- The line under an app's map reads "Buttons marked “Safari only” have their own setting in Safari."
+- A drag of a curve point, one of its sliders, or the camera's framing that is still held when its view goes away or is hidden (Escape, ⌃⌘I, ⌘W, another device's tab) is saved as if let go, with one undo step for the curve.
+- A camera the agent reports under a new id is a new connection, even with no report of it gone in between.
+- The redesign's documents claimed an app's holds and gestures follow All Apps. They carry dated corrections; the phase plans and their Results are left as written.
