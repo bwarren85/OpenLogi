@@ -10,7 +10,7 @@ Open `concept.html` locally in a browser. It works offline. The top navigation, 
 
 - **Menu bar** — try Starting, Shared and KVM away. Drag one level, Keep it, then Undo. Turn the light off and change temperature before brightness.
 - **MX Brio** — move between Frame, Light and Image. Try the field of view, mirror, grid and inspector toggle. Light opens first in this example to show the redesign.
-- **MX Master 4** — change Back for Safari. Switch to All Apps and return. The study shows the proposed list when device artwork is unavailable. The real map remains the primary view.
+- **MX Master 4** — click a dot on the mouse or its label. Try changing Back for Safari, then switch to All Apps and return. The study uses an original illustration offline. Choose **Load mouse from OpenLogi** to see the actual graphite render from the public asset mirror. Only this optional action needs a network connection.
 
 The study simulates selected interactions. Keep is accelerated, the portrait responds illustratively to the levels, and the chart, camera readings and secondary actions are layout samples. Demo values are fictional. Do not copy sample data, the simulated colour filter, HTML or illustrations into the app.
 
@@ -62,19 +62,19 @@ Keep the existing bottom bar. When a user-saved camera profile is selected, give
 
 ## Mice
 
-![Master 4 offline mapping list in light appearance with Safari editing scope](master.png)
+![MX Master 4 with seven button callouts around the mouse and Safari selected](master.png)
 
-Keep the large mouse, leader lines and control-specific popover when art is available. Put a small “Buttons” heading and the **Editing · All Apps** menu above the map. Remove the duplicate bottom selector. Show **Editing · Safari** when that profile is open. Mark overrides in words, keep inherited actions readable and give the inspector a title like “Back · Safari”. The scope is what is being edited, independent of which app is frontmost.
+**The mouse image is the main control for mapping buttons.** Keep the existing cached side render and leader lines. Clicking a dot or the corresponding label opens the same control-specific popover. Hovering or focusing a label highlights its line and dot. Escape closes the editor and returns focus to the label. Put a small “Buttons” heading and the **Editing · All Apps** menu above the map. Remove the duplicate bottom selector. Show **Editing · Safari** when that profile is open. Mark overrides in words, keep inherited actions readable and give the inspector a title like “Back · Safari”. The scope is what is being edited, independent of which app is frontmost.
 
 In the settings column, put “Scrolling in Safari” first when appropriate and “All Apps” above the global settings. Pointer stays immediately adjustable. Make Scrolling, Wheel & Panel and Advanced independent disclosures, with an accurate short summary when collapsed. Keep unsupported rows absent. Retain the original settings and reset behaviour inside each.
 
-Use the same control data for a scrollable list when art fails or the map would be obscured by panels. Pair each control with its action and scope. Allow one inline editor in the list, sharing the real inspector. On compact widths wrap the name and action vertically. Long app names truncate visually with full help and accessibility labels. The prototype shows this fallback to avoid distributing device images.
+Keep the map at every window width. When space is tight, give it the full stage and present the settings column on demand. Only use the existing compact callout grid when no image can be loaded. Long app names truncate visually with full help and accessibility labels. The prototype’s illustration and render switch belong to the study alone. The SwiftUI app continues to load the correct device variant automatically.
 
 ## Visual boundaries
 
 Use the current [design system](../../DESIGN.md) for everything outside these proposed changes. Keep the amber icon and status mark, system accent for interactive selection, state colours, native semantic text sizes, monospaced digits and the existing temperature scale. Use actual system materials, no glass inside glass. A single glass surface groups each inspector section with dividers and quiet fills inside. Leave the camera glow and still light at their current strengths.
 
-Preserve the 1500 × 895 initial window, saved frame, 720 × 540 minimum, 24 pt stage margins and 920 pt transition. On narrow windows keep the camera's covered-region dimming and gesture exclusion. Give the mouse list the **uncovered** width. Keep the panel toggle and ⌃⌘I. The browser scales for reviewing on small screens and does not specify a mobile app.
+Preserve the 1500 × 895 initial window, saved frame, 720 × 540 minimum, 24 pt stage margins and 920 pt transition. On narrow windows keep the camera's covered-region dimming and gesture exclusion. Keep the mouse map reachable by closing the settings overlay. Keep the panel toggle and ⌃⌘I. The browser scales for reviewing on small screens and does not specify a mobile app.
 
 Keep the floating preview's edge-to-edge picture, controls, snapping, shortcut and existing capture protections. Keep the Settings window's General, Floating preview, Camera and Key light sections. The city search disclosure and channel stay there. No new preference, capture, account, telemetry, hardware command or background work is necessary.
 

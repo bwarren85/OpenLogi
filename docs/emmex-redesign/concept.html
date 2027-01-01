@@ -89,12 +89,31 @@ svg.icon{vertical-align:middle;width:16px;height:16px;display:inline-block;fill:
 .inspector input[type=range]:not(.temp):not(.bright){width:100%;margin:5px 0}
 .chart{display:block;width:100%;margin:4px 0 8px}
 .inspector select,.map select{background:var(--track);min-width:95px}
-.map{max-width:620px;width:100%;align-self:center}
-.map .row{padding:9px 10px}.map h2{font-size:18px}
-.mapping{display:grid;grid-template-columns:40% 1fr 15px;align-items:center;text-align:left;width:100%;padding:12px 10px;gap:4px;border-bottom:1px solid var(--line);border-radius:0}
-.mapping span:last-child{font-size:15px}
-.mapping strong{font-weight:500}.mapping em{color:var(--link);font-size:12px;font-style:normal;margin-left:8px}
-.edit{padding:12px 14px;background:var(--card);border-radius:10px}
+.map{max-width:800px;width:100%;align-self:center;container-type:inline-size}
+.map>.row{padding:0 8px 0 12px}.map h2{font-size:18px}
+.diagram{position:relative;aspect-ratio:720/460;margin:4px auto 0}
+.diagram>svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}
+.pin{position:absolute;transform:translate(-50%,-50%);padding:0;width:clamp(13px,4cqw,28px);height:clamp(13px,4cqw,28px);border-radius:50%;display:grid;place-items:center}
+.pin:before{content:"";width:8px;height:8px;border-radius:50%;background:white;box-shadow:0 0 0 2px #121218ab}
+.tag{position:absolute;transform:translateY(-50%);width:23%;padding:8px 10px;line-height:1.3;display:grid;gap:3px;border-radius:9px;text-align:left;background:#16171cee;color:white;border:1px solid #ffffff28;box-shadow:0 2px 6px #17142114}
+.tag.left{right:76%;text-align:right}.tag.right{left:76%}
+.tag small{color:#c3c5cf;font-size:11px}.tag strong{font-weight:500}.tag em{font-style:normal;color:#9bcbff;font-size:11px}
+.leader{fill:none;stroke:#fff;stroke-width:1.25;vector-effect:non-scaling-stroke}
+.rim{fill:none;stroke:#14151dc4;stroke-width:2.75;vector-effect:non-scaling-stroke}.diagram g.active .leader{stroke:#328bff;stroke-width:2}
+.target:is(:hover,:focus-within,.active) .tag{border-color:#3598ff;box-shadow:0 0 0 1px #3598ff;background:#1d2431}
+.target:is(:hover,:focus-within,.active) .pin:before{background:#2586ff;box-shadow:0 0 0 2px white,0 0 0 6px #3686ff55}
+.mapHint{font-size:12px;color:var(--sub);text-align:center;margin:5px auto}
+.edit{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 40px #10142440;padding:12px 15px;position:absolute;width:min(310px,90%);left:26%;transform:translateY(-50%);backdrop-filter:blur(20px);z-index:3}
+.edit.right{right:26%;left:auto}.edit .row+.row{margin-top:8px}.edit small{display:block;margin-top:8px}.edit .link{margin-top:6px}
+@container (max-width: 615px){
+ .tag{padding:5px;font-size:12px;width:24%}.tag small{font-size:10px}.tag em{font-size:10px}
+ .diagram{margin:22px auto}.edit,.edit.right{left:50%;right:auto;transform:translate(-50%,-50%);top:50%!important}
+}
+@container (max-width: 465px){
+ .tag{font-size:11px;padding:4px 3px}.tag small{color:white;line-height:1.1}
+ .tag strong,.tag em{display:none}.map>.row{padding:0}.map .line{gap:4px}
+ .tag:has(em){border-color:#78b6ff}.map h2{font-size:15px}
+}
 [hidden]{display:none!important}
 @media(max-width:900px){
 .intro{grid-template-columns:1fr;min-height:0;justify-items:center;gap:24px}.intro section{max-width:360px;margin-top:0}.panel{margin-top:0}.window{max-width:calc(100vw - 12px)}.intro p{font-size:14px}h1{font-size:42px;margin:10px 0}#cases{margin-top:16px}
@@ -102,7 +121,7 @@ header small,.optional{display:none}header{flex-wrap:wrap;height:auto;gap:10px;p
 .desk{grid-template-columns:1fr;padding:14px}.window{width:100%}.bar{gap:6px;flex-wrap:wrap;height:auto;padding:15px}.window .inspector{width:min(100%,420px);justify-self:center}
 }
 @media(max-width:540px){
-#scene{padding:18px 6px}.panel{max-width:calc(100vw - 12px)}.intro section{padding:0 10px}.lights{display:none}.mapping{grid-template-columns:1fr 1fr 12px}.bar .choice button{padding:5px 7px}footer{padding:12px}
+#scene{padding:18px 6px}.panel{max-width:calc(100vw - 12px)}.intro section{padding:0 10px}.lights{display:none}.bar .choice button{padding:5px 7px}footer{padding:12px}
 }
 </style>
 <header><div class="line"><span class="mark"></span><strong>Emmex</strong><small>Design study</small></div>
@@ -119,7 +138,7 @@ header small,.optional{display:none}header{flex-wrap:wrap;height:auto;gap:10px;p
 </svg>
 <div id="surface"></div>
 </main>
-<footer><span id="caption"></span><button id="reset">Reset study ↺</button></footer>
+<footer><span id="caption"></span><button hidden id="art" title="Fetch the original mouse image from assets.openlogi.org for this preview only"></button><button id="reset">Reset study ↺</button></footer>
 <script>
 const $=s=>document.querySelector(s)
 const icons={
@@ -193,7 +212,7 @@ return `<div class="frame ${wait?'wait':''}">
 </svg><div class="wash"></div>${state.grid&&!wait?'<div class="grid"></div>':''}</div>`
 }
 const initial=()=>({view:'Menu bar',sample:'Live',lit:true,brightness:68,kelvin:4600,manual:{},kept:false,usual:[68,4600],
-  grid:false,mirror:false,pop:false,menu:false,tab:'Light',fov:'78°',profile:'Video call',app:'Safari',edit:'Back',override:'⌘T',hidden:false})
+  grid:false,mirror:false,pop:false,menu:false,tab:'Light',fov:'78°',profile:'Video call',app:'Safari',edit:'',bindings:{Safari:{Back:'⌘T'},'All Apps':{}},hidden:false})
 let state=initial()
 function choices(items,field){
   return items.map(v=>`<button aria-pressed="${state[field]===v}" data-set="${field}" value="${v}">${v}</button>`).join('')
@@ -290,22 +309,127 @@ function camera(){
   <div class="group">${['mirror','grid','pop'].map((n,i)=>`<button data-do="${n}" aria-label="${['Mirror','Grid','Pop Out'][i]}" aria-pressed="${s[n]}">${icon(n)}</button>`).join('')}</div></div></div>
   <div class="inspector" ${s.hidden?'hidden':''}>${segment(['Frame','Light','Image'],'tab')}${{Frame:frame,Light:light,Image:image}[s.tab]}</div>`
 }
+// Illustrative mouse, drawn for the offline study. The app uses MouseArt.
+function graphite(){
+  return `<g transform="translate(232 24) scale(.433 .438)">
+    <defs>
+      <linearGradient id="body" x1=".1" y1=".12" x2=".9" y2=".84">
+        <stop stop-color="#9b9da3"/><stop offset=".26" stop-color="#575a60"/><stop offset=".49" stop-color="#383b42"/><stop offset=".7" stop-color="#17191e"/><stop offset=".96" stop-color="#3e4147"/><stop offset="1" stop-color="#191a20"/>
+      </linearGradient>
+      <radialGradient id="palm" cx=".76" cy=".15" r=".72">
+        <stop stop-color="#74777e"/><stop offset=".41" stop-color="#54575e"/><stop offset="1" stop-color="#33353a" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="cap" x1="0" y1=".5" x2="1" y2=".25">
+        <stop stop-color="#181a20"/><stop offset=".11" stop-color="#9b9ca1"/><stop offset=".16" stop-color="#505259"/><stop offset=".37" stop-color="#717379"/><stop offset=".68" stop-color="#505259"/><stop offset=".71" stop-color="#414348"/><stop offset=".9" stop-color="#696c71"/><stop offset="1" stop-color="#a3a6ab"/>
+      </linearGradient>
+      <linearGradient id="rubber" x2="1" y2=".4">
+        <stop stop-color="#212329"/><stop offset=".35" stop-color="#44474d"/><stop offset="1" stop-color="#25272d"/>
+      </linearGradient>
+      <linearGradient id="knob">
+        <stop stop-color="#16171c"/><stop offset=".14" stop-color="#aaaeb3"/><stop offset=".31" stop-color="#4f5359"/><stop offset=".7" stop-color="#34363a"/><stop offset="1" stop-color="#13151b"/>
+      </linearGradient>
+      <linearGradient id="steel" x1=".1" y1=".12" x2=".88" y2=".89">
+        <stop stop-color="#5a5c62"/><stop offset=".2" stop-color="#eeedef"/><stop offset=".41" stop-color="#b3b6bc"/><stop offset=".59" stop-color="#676a6e"/><stop offset=".8" stop-color="#dadcdf"/><stop offset="1" stop-color="#53555c"/>
+      </linearGradient>
+      <pattern id="knurl" width="6" height="8" patternUnits="userSpaceOnUse">
+        <path d="M1 0V8" stroke="#0c0e12" stroke-width="2"/><path d="M3 0V8" stroke="#fff" stroke-width="1.1"/>
+      </pattern>
+      <pattern id="grip" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+        <circle cx="1" cy="1" r=".9" fill="#c9ced4" opacity=".4"/>
+      </pattern>
+      <filter id="soft" x="-50%" y="-60%" width="200%" height="230%"><feGaussianBlur stdDeviation="13"/></filter>
+      <path id="shell" d="M156 90Q180 18 258 45Q452 84 529 194C596 306 631 512 560 658Q456 874 338 920Q239 953 102 811Q-6 696 45 548L92 372Q111 334 157 311Q182 282 156 90Z"/>
+      <path id="pad" d="M124 336Q173 315 201 293Q220 280 227 302L283 513Q294 547 266 595L205 700Q185 734 152 701L85 622Q62 587 78 507Z"/>
+      <clipPath id="rim"><use href="#pad"/></clipPath>
+    </defs>
+    <use href="#shell" transform="translate(0 16)" fill="#141522" opacity=".24" filter="url(#soft)"/>
+    <use href="#shell" fill="url(#body)" stroke="#14161c" stroke-width="4"/>
+    <use href="#shell" fill="url(#palm)"/><use href="#shell" fill="url(#grip)" opacity=".39"/>
+    <path d="M163 109L176 294Q199 256 245 244L268 356L312 316Z" fill="#252730"/>
+    <path d="M160 93Q160 3 261 35Q425 78 486 130Q543 180 571 286L373 316Q346 316 336 348L264 367Z" fill="url(#cap)" stroke="#17181b" stroke-width="5"/>
+    <path d="M177 117Q146 6 268 42Q433 94 482 137Q532 185 565 276" stroke="#dadce1" opacity=".4" fill="none" stroke-width="5"/>
+    <path d="M329 60Q394 196 439 305" fill="none" stroke="#191a1f" stroke-width="6"/>
+    <g transform="translate(389 173) rotate(-20) scale(.85)">
+      <rect x="-46" y="-69" width="92" height="154" rx="21" fill="#101116"/>
+      <rect x="-39" y="-58" width="81" height="132" rx="30" fill="url(#steel)"/>
+      <path d="M-27 -49V62M25 -49V62" stroke="#1f2023" stroke-width="22" stroke-dasharray="3 4"/>
+      <rect x="-6" y="-57" width="12" height="128" rx="6" fill="url(#steel)"/>
+    </g>
+    <g transform="translate(465 270) rotate(-17) scale(.86)">
+      <rect x="-19" y="-33" width="38" height="66" rx="9" fill="url(#knob)" stroke="#141519" stroke-width="5"/>
+      <rect x="-4" y="55" width="8" height="14" rx="4" fill="#70eaaa"/>
+    </g>
+    <use href="#pad" fill="url(#rubber)" stroke="#121319" stroke-width="6"/>
+    <g clip-path="url(#rim)" fill="none" stroke="#8b8d94" opacity=".18" stroke-width="5">
+      ${Array.from({length:19},(_,i)=>'<ellipse cx="188" cy="425" rx="'+(20+i*10)+'" ry="'+(25+i*13)+'"/>').join('')}
+    </g>
+    <g transform="translate(240 231) rotate(-16)" fill="url(#knob)" stroke="#131419" stroke-width="5">
+      <rect x="-13" y="-34" width="26" height="68" rx="12"/>
+      <rect x="-13" y="43" width="26" height="68" rx="11"/>
+      <rect x="-13" y="113" width="26" height="76" rx="11"/>
+    </g>
+    <g transform="translate(350 385) rotate(-15)">
+      <rect x="-46" y="-79" width="92" height="192" rx="43" fill="url(#knob)" stroke="#24262d" stroke-width="3"/>
+      <rect x="-43" y="-64" width="86" height="128" rx="14" fill="url(#steel)"/>
+      <rect x="-43" y="-64" width="86" height="128" rx="14" fill="url(#knurl)" opacity=".78"/>
+      <path d="M-43 2H43" stroke="#282930" stroke-width="13"/><path d="M-42 2H42" stroke="url(#steel)" stroke-width="7"/>
+    </g>
+  </g>`
+}
+const controls=[
+  // Name, default, diagram marker, render marker in percent, tag side and height.
+  ['Gesture button','Show Desktop',336,125,38.6,36.1,'left',76],
+  ['Forward','Browser Forward',345,158,42.5,47,'left',163],
+  ['Back','Browser Back',354,192,47.3,60,'left',253],
+  ['Haptic panel','Mission Control',313,210,30.4,48.9,'left',361],
+  ['Middle button','Middle click',400,100,75.5,19,'right',64],
+  ['Button behind the wheel','Wheel mode',433,142,80.5,39.5,'right',174],
+  ['Thumb wheel','Scroll sideways',384,193,56.5,56.4,'right',291]
+]
+const renderURL='https://assets.openlogi.org/v1/devices/mx_master_4/side_core.png'
+let realMouse=null
+function mouseMap(){
+  const s=state
+  let lines='',buttons='',editor=''
+  controls.forEach(([key,base,dx,dy,mx,my,side,y],i)=>{
+    if(realMouse && key==='Back')y=361
+    if(realMouse && key==='Haptic panel')y=253
+    const x=realMouse?236+mx*2.48:dx, py=realMouse?30+my*4:dy
+    const global=s.bindings['All Apps'][key]||base
+    const changed=s.app!=='All Apps'&&s.bindings[s.app][key]
+    const label=changed||global, selected=s.edit===key
+    const left=side==='left', start=left?171:549
+    const bend=left?201:519
+    const path='M'+start+' '+y+' H'+bend+(key==='Back'&&!realMouse?' L300 183':'')+' L'+x+' '+py
+    lines+=`<g id="line${i}" class="${selected?'active':''}"><path class="rim" d="${path}"/><path class="leader" d="${path}"/></g>`
+    buttons+=`<div class="target ${selected?'active':''}" data-index="${i}">
+      <button class="tag ${side}" style="top:${y/4.6}%" data-set="edit" value="${key}" aria-label="${key}, ${label}, ${changed?'Safari only':'All Apps'}" aria-expanded="${selected}">
+        <small>${key}</small><strong>${label}</strong>${changed?'<em>Safari only</em>':''}
+      </button>
+      <button class="pin" style="left:${x/7.2}%;top:${py/4.6}%" data-set="edit" value="${key}" tabindex="-1" aria-hidden="true"></button>
+    </div>`
+    if(selected){
+      const choices=[...new Set([base,global,'⌘T','Copy','Paste','Mission Control','Show Desktop','Browser Back','Browser Forward'])]
+      const inherited=s.app!=='All Apps'
+      editor=`<div class="edit ${side}" role="group" aria-label="Edit assignment" style="top:${Math.min(75,Math.max(25,y/4.6))}%">
+        <div class="row"><h3>${key} · ${s.app}</h3><button aria-label="Close assignment" data-set="edit" value="${key}">✕</button></div>
+        <div class="row"><span>${key==='Thumb wheel'?'Turn up':'Press'}</span><select data-pick="assignment" aria-label="${key} action">
+          ${choices.map(v=>`<option ${v===label?'selected':''}>${v}</option>`).join('')}
+        </select></div>
+        ${inherited?'<small>Holds and gestures follow All Apps.</small>':''}
+        <button class="link" data-do="clearBinding">${inherited?'Same as All Apps':'Reset to Default'}</button>
+      </div>`
+    }
+  })
+  return `<div class="diagram"><svg aria-hidden="true" viewBox="0 0 720 460">${realMouse?
+    '<image x="236" y="30" width="248" height="400" preserveAspectRatio="none" referrerpolicy="no-referrer" href="'+renderURL+'"/>':graphite()}${lines}</svg>${buttons}${editor}</div>
+    <p class="mapHint">Select a button on the mouse or its label to change the action.</p>`
+}
 function mouse(){
   const s=state, app=s.app==='Safari'
-  const controls={'Middle button':'Middle click','Button behind the wheel':'Wheel mode','Thumb wheel':'Scroll sideways',Back:'Browser Back',Forward:'Browser Forward','Gesture button':'Show Desktop','Haptic panel':'Mission Control'}
-  let rows=Object.entries(controls).map(([key,base])=>{
-    const changed=key==='Back'&&app&&s.override
-    const editing=key===s.edit
-    return `<button class="mapping" data-set="edit" value="${key}" aria-expanded="${editing}"><span>${key}</span>
-    <strong class="${app&&!changed?'sub':''}">${changed?s.override+'<em>Safari only</em>':base}</strong>
-    <span>${editing?'⌄':'›'}</span></button>
-    ${editing?`<div class="edit"><div class="row"><strong>${key} · ${s.app}</strong>
-    ${key==='Back'&&app?`<select aria-label="Back action" data-pick="override">${['','⌘T','Copy','Mission Control'].map(v=>`<option value="${v}" ${s.override===v?'selected':''}>${v||'Same as All Apps'}</option>`).join('')}</select>`:base}</div>
-    ${app?`<div class="row"><small>Holds and gestures follow All Apps.</small>${changed?'<button class="link" data-set="override" value="">Same as All Apps</button>':''}</div>`:''}</div>`:''}`
-  }).join('')
   return `<div class="stage"><div class="map">
   <div class="row"><h2>Buttons</h2><div class="line"><small>Editing</small><select data-pick="app" aria-label="Editing">${['All Apps','Safari'].map(v=>`<option ${s.app===v?'selected':''}>${v}</option>`).join('')}</select></div></div>
-  ${rows}</div></div>
+  ${mouseMap()}</div></div>
   <div class="inspector" ${s.hidden?'hidden':''}>
   ${app?`<h2>Scrolling in Safari</h2><p class="sub">Applies when Safari is in front and Emmex is running.</p>
   ${row('Scroll speed','Same as All Apps ⌄')}${row('Smooth','Off ⌄')}${row('Scroll wheel','Smart ⌄')}`:''}
@@ -330,23 +454,28 @@ function draw(){
   $('#theme').textContent=document.body.classList.contains('light')?'☾  Dark appearance':'☼  Light appearance'
   $('#views').innerHTML=choices(['Menu bar','MX Brio','MX Master 4'],'view')
   $('#surface').innerHTML=view==='Menu bar'?panel():desktop()
+  $('#art').hidden=view!=='MX Master 4'
+  $('#art').textContent=realMouse?'Use illustration':'Load mouse from OpenLogi'
   $('#caption').textContent={
     'Menu bar':'Simulated preview  /  Try the sliders. Keep appears immediately in this study.',
     'MX Brio':'Layout study  /  Switch sections, field of view or grid. The curve and camera readings are illustrative.',
-    'MX Master 4':'Offline list  /  Change Back in Safari, then compare All Apps. Other mappings are illustrative.'
+    'MX Master 4':'Button map  /  Try Back in Safari, then switch to All Apps.'
   }[view]
   updateLight()
 }
 function reset(){
   state={...initial(),follow:true,dpi:1600}
+  if(location.hash==='#mouse')state.view='MX Master 4'
   draw()
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
-  if(b.id==='reset')return reset()
+  if(b.id==='art')return
+  if(b.id==='reset'){realMouse=null;return reset()}
   if(b.id==='theme')document.body.classList.toggle('light')
   const {set,do:action,auto}=b.dataset
+  if(b.closest('.edit')&&set==='edit')return closeAssignment()
   if(set){
     state[set]=set==='edit'&&b.value===state.edit?'':b.value
     if(set==='sample'){
@@ -356,17 +485,19 @@ document.addEventListener('click',e=>{
       ;[state.brightness,state.kelvin]=state.usual
     }
     if(set==='view'){
-      state.menu=false;state.hidden=false
+      state.menu=false;state.hidden=false;state.edit=''
       if(state.sample!=='Live'){state.sample='Live';state.lit=true}
     }
   }
   if(auto){delete state.manual[auto];state[auto]=state.usual[auto==='brightness'?0:1]}
+  if(action==='clearBinding'){delete state.bindings[state.app][state.edit];return closeAssignment()}
   if(action==='keep'){
     state.before=[state.usual,state.manual];state.usual=[state.brightness,state.kelvin];state.kept=true;state.manual={}
   }else if(action==='undo'){
     ;[state.usual,state.manual]=state.before;state.kept=false;state.declined=true
   }else if(action)state[action]=!state[action]
   draw()
+  if(set==='edit'&&state.edit){$('[data-pick=assignment]').focus({preventScroll:true});return}
   if(set||action||auto){
     const parent=b.closest('nav')?$('#views'):$('#surface')
     const next=Array.from(parent.querySelectorAll('button')).find(el=>set?el.dataset.set===set&&el.value===b.value:action&&el.dataset.do===action)
@@ -380,7 +511,12 @@ document.addEventListener('change',e=>{
     if(k==='lit'&&!t.checked){
       state.manual={};state.kept=false;[state.brightness,state.kelvin]=state.usual
     }
-  }else if(p)state[p]=t.value
+  }else if(p==='assignment'){
+    state.bindings[state.app][state.edit]=t.value
+  }else if(p){
+    if(p==='app')state.edit=''
+    state[p]=t.value
+  }
   else return
   draw()
   $(k?'[data-switch="'+k+'"]':'[data-pick="'+p+'"]').focus({preventScroll:true})
@@ -394,6 +530,33 @@ document.addEventListener('input',e=>{
   if(t.id==='brightness')state.lit=true
   updateLight()
 })
+function closeAssignment(){
+  const key=state.edit
+  state.edit=''
+  draw()
+  document.querySelectorAll('.tag').forEach(el=>{if(el.value===key)el.focus({preventScroll:true})})
+}
+document.addEventListener('keydown',e=>{if(state.edit&&e.key==='Escape')closeAssignment()})
+document.addEventListener('click',e=>{
+  if(state.edit&&!e.target.closest('button,select,.edit'))closeAssignment()
+})
+for(const name of ['mouseover','mouseout','focusin','focusout']){
+  document.addEventListener(name,e=>{
+    const target=e.target.closest('.target')
+    if(!target||target.classList.contains('active'))return
+    $('#line'+target.dataset.index)?.classList.toggle('active',name==='mouseover'||name==='focusin')
+  })
+}
+$('#art').onclick=()=>{
+  if(realMouse){realMouse=null;draw();return}
+  const button=$('#art')
+  button.textContent='Loading…'
+  const img=new Image()
+  img.referrerPolicy='no-referrer'
+  img.onload=()=>{realMouse=img;draw()}
+  img.onerror=()=>{button.textContent='Render unavailable · Retry'}
+  img.src=renderURL
+}
 reset()
 </script>
 </html>
