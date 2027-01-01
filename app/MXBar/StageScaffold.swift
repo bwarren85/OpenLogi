@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The shape every device's page shares: the device on a stage, its settings
-/// in glass panels at the trailing edge, a bar under the stage and a banner
-/// over it when something's wrong.
+/// in one glass inspector at the trailing edge, a bar under the stage and a
+/// banner over it when something's wrong.
 ///
 /// There is one stage, in every layout: only the space around it changes, so a
 /// live picture on it keeps running through a resize and as the panels come
@@ -225,7 +225,7 @@ private struct PreviewScaffold: View {
                 .glassEffect(.regular, in: .capsule)
         } panels: {
             ForEach(["Pointer", "Scrolling", "Wheel & Panel"], id: \.self) { title in
-                SettingsCard(title: title) {
+                SettingsGroup(title: title) {
                     SettingRow(title: "Speed") { Text("1.0×") }
                     SettingRow(title: "Smooth") { Text("On") }
                 }

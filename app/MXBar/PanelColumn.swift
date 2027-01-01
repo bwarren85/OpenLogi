@@ -1,34 +1,5 @@
 import SwiftUI
 
-/// The settings beside a device: glass panels in a column that scrolls.
-struct PanelColumn<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    /// Room around the panels for the glass's edge and shadow, which the
-    /// scroll view would clip, and at the top for the fade.
-    private static var margin: CGFloat { 24 }
-
-    var body: some View {
-        ScrollView {
-            PanelStack { content }
-                .padding(Self.margin)
-        }
-        .frame(width: Design.panelColumnWidth + 2 * Self.margin)
-        // Panels fade out below the toolbar. The system's edge effect draws a
-        // band as wide as the column instead, with hard sides over a picture.
-        .scrollEdgeEffectHidden(true, for: .top)
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.margin)
-                Color.black
-            }
-        }
-        .padding(.horizontal, -Self.margin)
-        .anchorPreference(key: PanelColumnBounds.self, value: .bounds) { $0 }
-    }
-}
-
 /// The settings beside a device as one glass surface, the column's full
 /// height: a header that stays put, and a section that scrolls under it.
 /// What's inside is rows and quiet fills, never glass.
@@ -89,7 +60,7 @@ struct InspectorColumn<Header: View, Content: View>: View {
     }
 }
 
-/// Where the page's `PanelColumn` is, for the light behind it.
+/// Where the page's `InspectorColumn` is, for the light behind it.
 private struct PanelColumnBounds: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
 
@@ -99,7 +70,7 @@ private struct PanelColumnBounds: PreferenceKey {
 }
 
 extension View {
-    /// A `StillLight` behind the `PanelColumn` in this page. It goes on the
+    /// A `StillLight` behind the `InspectorColumn` in this page. It goes on the
     /// page, not the column: the light spills past the column, and a column's
     /// own background would draw over the picture or mouse beside it.
     func stillLightBehindPanels() -> some View {
@@ -116,20 +87,8 @@ extension View {
     }
 }
 
-/// The column's panels, one above another, in one glass container.
-struct PanelStack<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        // Closer than the gap, so the panels never merge.
-        GlassEffectContainer(spacing: Design.panelGap / 2) {
-            VStack(spacing: Design.panelGap) { content }
-        }
-    }
-}
-
-/// A soft grey light behind a `PanelColumn`, so its glass has something to
-/// pick up. It stays put while the panels scroll over it.
+/// A soft grey light behind an `InspectorColumn`, so its glass has something
+/// to pick up.
 struct StillLight: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
@@ -169,7 +128,7 @@ struct StillLight: View {
     PreviewColumn(scheme: .light) { BrightPicture() }
 }
 
-/// The kinds of row the panels hold, over what can be behind them.
+/// The kinds of row the inspector holds, over what can be behind it.
 private struct PreviewColumn<Backdrop: View>: View {
     let scheme: ColorScheme
     @ViewBuilder let backdrop: Backdrop
@@ -179,8 +138,8 @@ private struct PreviewColumn<Backdrop: View>: View {
     @State private var isExpanded = true
 
     var body: some View {
-        PanelColumn {
-            SettingsCard(title: "Framing", note: "Drag the preview to move the picture once zoomed in. Double-click it to reset.") {
+        InspectorColumn(section: 0) { } content: {
+            SettingsGroup(title: "Framing", note: "Drag the preview to move the picture once zoomed in. Double-click it to reset.") {
                 SettingRow(title: "Field of view") {
                     Picker("Field of view", selection: $choice) {
                         Text("90°").tag(0)
@@ -196,7 +155,7 @@ private struct PreviewColumn<Backdrop: View>: View {
                 Button("Reset Framing") {}
                     .controlSize(.small)
             }
-            SettingsCard(title: "Exposure") {
+            SettingsGroup(title: "Exposure") {
                 SliderRow(title: "Exposure", value: 30, range: 0...100, isWorking: false, isAdjustable: false,
                           format: { "\(Int($0))%" }, commit: { _ in }, afterValue: {
                               Toggle("Auto", isOn: $isAuto)
@@ -204,17 +163,18 @@ private struct PreviewColumn<Backdrop: View>: View {
                                   .controlSize(.small)
                           })
                 SwitchRow(title: "Low-light compensation", isOn: $isOn)
-            }
-            DisclosureCard(title: "Advanced", isExpanded: $isExpanded) {
-                SettingRow(title: "Presets") {
-                    HStack(spacing: 6) {
-                        Chip(title: "800", isSelected: false) {}
-                        Chip(title: "1600", isSelected: true) {}
-                        Button("Reset") {}.buttonStyle(.borderless)
+                SettingsDisclosure(title: "Advanced", summary: "1600", isExpanded: $isExpanded) {
+                    SettingRow(title: "Presets") {
+                        HStack(spacing: 6) {
+                            Chip(title: "800", isSelected: false) {}
+                            Chip(title: "1600", isSelected: true) {}
+                            Button("Reset") {}.buttonStyle(.borderless)
+                        }
                     }
                 }
             }
         }
+        .padding(.horizontal, 16)
         .background { backdrop }
         .frame(width: 560, height: 620)
         .background(.windowBackground)

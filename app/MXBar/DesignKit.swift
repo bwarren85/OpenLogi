@@ -1,17 +1,15 @@
 import SwiftUI
 
 /// MXBar's shared visual pieces. The direction lives in `DESIGN.md`: system
-/// materials and SF Pro, settings on glass panels, colour for state.
+/// materials and SF Pro, settings in one glass inspector, colour for state.
 enum Design {
     /// Corner radius of cards and chips' containers.
     static let cardRadius: CGFloat = 12
     /// Space inside a card.
     static let cardPadding: CGFloat = 12
-    /// Corner radius of a glass settings panel.
+    /// Corner radius of the glass inspector beside a device.
     static let panelRadius: CGFloat = 16
-    /// Space between settings panels.
-    static let panelGap: CGFloat = 10
-    /// Width of the column of settings panels.
+    /// Width of the inspector.
     static let panelColumnWidth: CGFloat = 360
 }
 
@@ -70,15 +68,6 @@ extension View {
             .padding(padding)
             .background(.fill.quaternary, in: .rect(cornerRadius: Design.cardRadius, style: .continuous))
     }
-
-    /// A settings panel: content-sized, on glass. Nothing inside one is glass
-    /// or a material, and its text is primary: secondary is too faint to read
-    /// on glass, so size and weight carry the hierarchy.
-    func glassPanel(padding: CGFloat = 14) -> some View {
-        self
-            .padding(padding)
-            .glassEffect(.regular, in: .rect(cornerRadius: Design.panelRadius, style: .continuous))
-    }
 }
 
 extension View {
@@ -135,21 +124,10 @@ struct Chip: View {
 
 // MARK: Panels
 
-/// A glass panel of settings: a title, rows split by hairlines, and an
-/// optional note under them.
-struct SettingsCard<Content: View>: View {
-    let title: String
-    var note: String?
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        SettingsGroup(title: title, note: note) { content }
-            .glassPanel(padding: 14)
-    }
-}
-
-/// A titled group of rows with hairlines between them, for a surface that is
-/// already glass: a `SettingsCard` without its own.
+/// A titled group of rows with hairlines between them, and an optional note
+/// under them, for the inspector: a surface that is already glass. Nothing
+/// inside one is glass or a material, and its text is primary: secondary is
+/// too faint to read on glass, so size and weight carry the hierarchy.
 struct SettingsGroup<Content: View>: View {
     let title: String
     var note: String?
@@ -237,46 +215,6 @@ struct SettingsDisclosure<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // The rows, as the group closes over them.
         .clipped()
-    }
-}
-
-/// A settings panel that opens and closes from its title, for what's set once.
-struct DisclosureCard<Content: View>: View {
-    let title: String
-    @Binding var isExpanded: Bool
-    @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { isExpanded.toggle() }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.forward")
-                        .font(.callout.weight(.semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .frame(width: 12)
-                    Text(title)
-                        .font(.headline)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-            .accessibilityAddTraits(.isHeader)
-            if isExpanded {
-                HairlineRows { content }
-                    .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // The rows, as the panel closes over them. Not the glass, whose edge
-        // and shadow go past its bounds.
-        .clipped()
-        .glassPanel(padding: 14)
     }
 }
 
