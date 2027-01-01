@@ -327,7 +327,11 @@ It found sound: no automatic path sets the format unless the camera reads as fre
 
 ### A side effect to know about
 
-The Debug copy's bridge sees the real MX Brio whenever the Mac is on the KVM, mock agent or not, and on first sight of a camera it writes the dev profile's saved camera settings to it, with HDR off. The Mac was on the KVM for this phase's Debug launches, so that happened. No preview started in the Debug copy (it has no Camera access), the installed app's settings weren't touched, and the key light wasn't sent anything by this phase's checks as far as the code shows. If the picture's framing or image settings look different, choosing the profile again in the installed Emmex, or switching the KVM away and back, puts the saved settings back.
+The Debug copy's bridge looks for the real MX Brio whether or not the mock agent is running, and on first sight of it writes the dev profile's saved camera settings to it, with HDR off (`camera::reapply`). In the last Debug launch of this phase the camera's page showed the Brio connected, so that write happened at least once; earlier launches may have done the same. No preview started in the Debug copy (it has no Camera access, and the page said so), and the installed app's saved settings weren't touched.
+
+The Debug copy also runs its own key light model. If the Brio was streaming to another app while a Debug copy was open and the dongle was plugged in, it would have sent the light its own levels. I can't tell whether that happened.
+
+If the picture's framing or image settings look different, choosing the profile again in the installed Emmex, or switching the KVM away and back, puts the saved settings back.
 
 ### Recommendation
 
