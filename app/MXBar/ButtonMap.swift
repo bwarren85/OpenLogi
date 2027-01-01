@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The mouse's render with a callout for each button showing what it does.
-/// Clicking a callout opens the action inspector for that button.
+/// Clicking a callout, or the button's dot on the render, opens the action
+/// inspector for that button.
 ///
 /// The render and the button positions come from the bridge's local cache of
 /// upstream's asset mirrors; when there is none, the callouts show as a list.
@@ -10,8 +11,11 @@ struct ButtonMap: View {
     @Environment(ButtonsModel.self) private var buttons
     let panel: BindingsPanel
 
+    @Environment(\.widthUnderPanels) private var covered
     @State private var editing: MouseControl?
     @State private var hovered: MouseControl?
+    /// The callout the keyboard is on.
+    @FocusState private var focused: MouseControl?
 
     /// The callouts' column width either side of the render.
     private static let calloutWidth: CGFloat = 170
@@ -57,9 +61,22 @@ struct ButtonMap: View {
                 ForEach(shown, id: \.control) { state in
                     if let frame = layout.callouts[state.control] {
                         let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
+                        let isCovered = layout.isCovered(state.control, by: covered)
                         callout(state, alignment: alignment)
                             .frame(width: frame.width, alignment: Alignment(horizontal: alignment, vertical: .center))
                             .position(x: frame.midX, y: frame.midY)
+                            // Under panels floating over the map it can't be
+                            // seen, so the keyboard and VoiceOver skip it.
+                            .disabled(isCovered)
+                            .accessibilityHidden(isCovered)
+                    }
+                }
+                // Over the callouts' lines and under nothing, so a click on
+                // the button itself is a click on its callout.
+                ForEach(shown, id: \.control) { state in
+                    if let point = layout.points[state.control], !layout.isCovered(state.control, by: covered) {
+                        dotTarget(state.control, radius: layout.targetRadius(for: state.control))
+                            .position(point)
                     }
                 }
             }
@@ -68,6 +85,27 @@ struct ButtonMap: View {
     }
 
     // MARK: Callouts
+
+    /// The button's dot, to click: for the pointer only. The callout is the
+    /// one button for the keyboard and VoiceOver, so neither meets each
+    /// control twice.
+    private func dotTarget(_ control: MouseControl, radius: CGFloat) -> some View {
+        Color.clear
+            .frame(width: radius * 2, height: radius * 2)
+            .contentShape(.circle)
+            .onTapGesture { editing = control }
+            .pointerStyle(.link)
+            .onHover { hover(control, $0) }
+            .accessibilityHidden(true)
+    }
+
+    private func hover(_ control: MouseControl, _ isInside: Bool) {
+        if isInside {
+            hovered = control
+        } else if hovered == control {
+            hovered = nil
+        }
+    }
 
     private func callout(_ state: ControlState, alignment: HorizontalAlignment) -> some View {
         Button { editing = state.control } label: {
@@ -98,17 +136,15 @@ struct ButtonMap: View {
         }
         .buttonStyle(.plain)
         .pointerStyle(.link)
-        .onHover { inside in
-            if inside {
-                hovered = state.control
-            } else if hovered == state.control {
-                hovered = nil
-            }
-        }
+        .onHover { hover(state.control, $0) }
+        .focused($focused, equals: state.control)
         .popover(isPresented: Binding {
             editing == state.control
         } set: { shown in
-            if !shown, editing == state.control { editing = nil }
+            guard !shown, editing == state.control else { return }
+            editing = nil
+            // Back where the keyboard was, on the button the editor was for.
+            focused = state.control
         }, arrowEdge: alignment == .trailing ? .trailing : .leading) {
             ActionInspector(control: state.control)
                 .environment(buttons)
@@ -128,9 +164,10 @@ struct ButtonMap: View {
         }
     }
 
-    /// Hovered, or open in the inspector.
+    /// Under the pointer (its callout or its dot), under the keyboard, or
+    /// open in the inspector: its callout, line and dot light up together.
     private func isActive(_ control: MouseControl) -> Bool {
-        control == hovered || control == editing
+        control == hovered || control == focused || control == editing
     }
 
     /// A callout's height: a line per direction for gestures and the thumb

@@ -12,6 +12,8 @@ struct ButtonMapLayout {
         let bend: CGFloat
     }
 
+    /// The stage the map is laid out in.
+    let size: CGSize
     let image: CGRect
     private(set) var callouts: [MouseControl: CGRect] = [:]
     /// Each button's place on the render.
@@ -24,11 +26,15 @@ struct ButtonMapLayout {
     private static let heightShare: CGFloat = 0.78
     /// Space between stacked callouts.
     private static let spacing: CGFloat = 6
+    /// The largest and smallest a button's dot is to click, as a radius. The
+    /// dot drawn is 4.
+    private static let targetRadii: ClosedRange<CGFloat> = 6...18
 
     /// `heights` holds every control shown and its callout's height.
     init(size: CGSize, aspect: Double, markers: [MouseControl: ControlMarker],
          heights: [MouseControl: CGFloat], calloutWidth: CGFloat) {
         self.heights = heights
+        self.size = size
         let controls = Array(heights.keys)
         let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
         // Short of the stage's height, to stand clear of the toolbar above
@@ -66,6 +72,24 @@ struct ButtonMapLayout {
         for (index, control) in sorted.enumerated() {
             callouts[control] = CGRect(x: x, y: max(0, ys[index]), width: width, height: sizes[index])
         }
+    }
+
+    /// How far from a button's dot a click still counts as on it: as far as
+    /// it can without reaching the nearest other button's.
+    func targetRadius(for control: MouseControl) -> CGFloat {
+        guard let point = points[control] else { return 0 }
+        let nearest = points.filter { $0.key != control }
+            .map { hypot($0.value.x - point.x, $0.value.y - point.y) }
+            .min() ?? .infinity
+        return min(max(nearest / 2 - 1, Self.targetRadii.lowerBound), Self.targetRadii.upperBound)
+    }
+
+    /// Whether a control's callout or its dot is under panels floating over
+    /// the stage's trailing `covered` points, where neither can be reached.
+    func isCovered(_ control: MouseControl, by covered: CGFloat) -> Bool {
+        guard covered > 0 else { return false }
+        let edge = size.width - covered
+        return (callouts[control]?.maxX ?? 0) > edge || (points[control]?.x ?? 0) > edge
     }
 
     func leader(for control: MouseControl) -> Leader? {

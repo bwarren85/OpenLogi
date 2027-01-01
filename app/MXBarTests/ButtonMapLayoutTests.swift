@@ -66,6 +66,47 @@ struct ButtonMapLayoutTests {
         #expect(right.bend < 0)
     }
 
+    /// A click on a button's dot is never also on its neighbour's.
+    @Test(arguments: [CGSize(width: 1000, height: 700), CGSize(width: 1400, height: 800)])
+    func dotsToClickNeverReachEachOther(size: CGSize) throws {
+        let layout = layout(size)
+        let controls = Array(layout.points.keys)
+        for (index, control) in controls.enumerated() {
+            let radius = layout.targetRadius(for: control)
+            #expect((6...18).contains(radius))
+            for other in controls[(index + 1)...] {
+                let a = try #require(layout.points[control]), b = try #require(layout.points[other])
+                #expect(radius + layout.targetRadius(for: other) <= hypot(a.x - b.x, a.y - b.y))
+            }
+        }
+    }
+
+    @Test func aDotOnItsOwnIsAsEasyToClickAsItGets() {
+        let marker = ControlMarker(control: .middle, x: 0.5, y: 0.5)
+        let layout = ButtonMapLayout(size: CGSize(width: 1000, height: 700), aspect: 0.7, markers: [.middle: marker],
+                                     heights: [.middle: 50], calloutWidth: 170)
+        #expect(layout.targetRadius(for: .middle) == 18)
+    }
+
+    /// The thumb buttons are a few points apart in the smallest window.
+    @Test func crowdedDotsStayLargeEnoughToHit() {
+        let layout = layout(CGSize(width: 400, height: 300))
+        #expect(layout.targetRadius(for: .forward) == 6)
+    }
+
+    @Test func nothingIsCoveredWhileThePanelsAreBesideTheStage() {
+        let layout = layout()
+        #expect(layout.points.keys.allSatisfy { !layout.isCovered($0, by: 0) })
+    }
+
+    @Test func panelsOverTheStageCoverTheButtonsUnderThem() {
+        let layout = layout(CGSize(width: 760, height: 500))
+        // The trailing callouts end at the stage's edge.
+        #expect(layout.isCovered(.middle, by: 376))
+        #expect(layout.isCovered(.thumbWheel, by: 376))
+        #expect(!layout.isCovered(.back, by: 376))
+    }
+
     @Test func aControlWithoutAMarkerHasNoLine() {
         #expect(layout().leader(for: .hapticPanel) == nil)
     }
