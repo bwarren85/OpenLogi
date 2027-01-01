@@ -186,11 +186,18 @@ enum PanelGallery {
     }
 
     private static func open(_ examples: [PanelExample]) {
-        let content = NSHostingView(rootView: Gallery(examples: examples))
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: content.fittingSize),
-                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        // Sized to the states, or to the screen when there are more than fit:
+        // then it scrolls.
+        var size = NSHostingView(rootView: Gallery(examples: examples)).fittingSize
+        if let screen = NSScreen.main?.visibleFrame.size {
+            size = CGSize(width: min(size.width, screen.width - 40), height: min(size.height, screen.height - 60))
+        }
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Panel states"
-        window.contentView = content
+        window.contentView = NSHostingView(rootView: ScrollView([.horizontal, .vertical]) {
+            Gallery(examples: examples)
+        })
         window.isReleasedWhenClosed = false
         window.center()
         // In view, but the keyboard stays where it was.
