@@ -27,7 +27,7 @@ The local Mac is the best place to build and review this. The existing Claude Co
 
 1. Move the picture overlays into a single status row and make the lifetime of light edits visible. Keep the 360 pt width.
 2. Replace the long stack on the Brio page with three sections within one inspector. Lead Light with the two levels.
-3. Move the mouse profile menu to the top of the map, distinguish global settings and give unavailable art or covered controls a list.
+3. Keep the existing image-based mouse map, make its dots clickable, move the profile menu above the map and label global settings.
 
 These are specific deltas to [DESIGN.md](../../DESIGN.md). Adopt only the approved phase's deltas in the design system with its implementation. Keep the current visual language everywhere else. Treat [PRODUCT.md](../../PRODUCT.md) as background. Its home page, macOS 26, naming and earlier Settings placement have been superseded. [Phase 10](../plans/phase-10.md) and current Swift source capture the latest layout. Keep display text **Emmex** and internal MXBar names.
 
@@ -71,11 +71,13 @@ Review changing sections, hiding panels, a KVM cycle during point editing and a 
 Work in `MousePanelView.swift`, `ButtonMap.swift` and existing design components. Keep the scope owner in `ButtonsModel` and the application switching logic in `AppScrollModel`.
 
 - Reuse `AppProfileBar`'s menu, ordering, scroll-only profiles, Add App and confirmed removal. Present it once above loaded bindings. Clear the open action editor when the chosen app changes. `show(app:)` selects before its async read finishes. Require a matching `panel.app == buttons.app` before showing editable assignments. Show progress or retry for a mismatched result. Keep the menu reachable. The model already rejects late replies for a different app.
-- Preserve the render, normalized art markers and current inspector for an unobscured map. Derive a list from the same `panel.controls` when art is unavailable or panels overlap. Use `widthUnderPanels` and the existing clear-area helpers. Do not expose an invisible focus target underneath the inspector. Share action summaries, reset actions and VoiceOver values. Allow the existing 340 pt editor to shrink and reflow in the 296 pt clear width at minimum size.
+- Keep the actual device image at the centre of [ButtonMap](../../app/MXBar/ButtonMap.swift). Preserve the runtime render, aspect ratio and normalized markers from [art.rs](../../crates/mxbar-bridge/src/art.rs). Never port the study’s coordinates, illustration, URL or render selector. Keep the existing compact grid strictly for an unavailable render after a cache miss.
+- Make the dot and its callout open the same `ActionInspector` using `editing`. Keep the popover anchored to the callout. Use the marker endpoint in the computed layout for hit testing. Enlarge the hit area without overlapping neighbours. Keep leader lines inert. Share hover, focus and selected highlighting. Provide one labelled keyboard and VoiceOver button per control. Restore focus on Escape.
+- Preserve the map through resizes and inspector toggles. Below 920 pt, start with the mouse settings overlay tucked away so the map can use the full stage. Keep the existing toggle and shortcut. Treat this compact presentation as transient, leaving the saved wide-window preference untouched. While the overlay is open suppress covered targets. Closing it must restore every marker without changing the editing scope.
 - Distinguish per-app press and thumb-wheel overrides from inherited holds and gestures. “Same as All Apps” removes an override. “Reset to Default” resets a global mapping. Keep both separate from deleting a profile. Preserve the shortcut recorder and capability flags.
 - Scope the scrolling override card to Master only. Label the other settings All Apps. Keep DPI typing, preset limits and context menus, Smart-only controls, capability gating, reset links and deferred writes. When a summary cannot be derived, omit it. Keep disclosure focus rings visible.
 
-Review a saved app, an app with only scrolling, a new app without overrides, a sleeping mouse and loss of the receiver. Revisit the default map at actual size before signing off the fallback. No new supported devices.
+Review a saved app, an app with only scrolling, a new app without overrides, a sleeping mouse and loss of the receiver. Check every dot against the actual render at both sides of the width transition. No new supported devices.
 
 ## Release boundary
 
