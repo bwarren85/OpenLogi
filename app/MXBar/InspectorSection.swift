@@ -47,20 +47,21 @@ struct LightTouch: Equatable {
     /// A level set by hand; `nil` for one on Auto.
     var handBrightness: Int?
     var handKelvin: Int?
+    /// Not something the section changes: it tells the light going dark from
+    /// a person's Use Auto.
+    var isOn: Bool
 
-    /// Whether going from `before` to this was a person's doing. A level
-    /// going back to Auto isn't, nor is a point no longer selected: the light
-    /// does the first itself when it turns off after the camera leaves.
+    /// Whether going from `before` to this was a person's doing. The light
+    /// coming on or going off isn't: it does both with the camera, and as it
+    /// goes dark its levels go back to Auto with it. Nor is a point no longer
+    /// selected, which follows from deleting it.
     func isEdit(since before: LightTouch) -> Bool {
-        curve != before.curve
+        let wentDark = before.isOn && !isOn
+        let levelsChanged = handBrightness != before.handBrightness || handKelvin != before.handKelvin
+        return curve != before.curve
             || turnsOnWithCamera != before.turnsOnWithCamera
-            || Self.isSet(selectedPoint, since: before.selectedPoint)
-            || Self.isSet(handBrightness, since: before.handBrightness)
-            || Self.isSet(handKelvin, since: before.handKelvin)
-    }
-
-    private static func isSet(_ now: Int?, since before: Int?) -> Bool {
-        now != nil && now != before
+            || (selectedPoint != nil && selectedPoint != before.selectedPoint)
+            || (levelsChanged && !wentDark)
     }
 }
 
@@ -69,6 +70,7 @@ extension KeyLightModel {
         var kelvin: Int?
         if case .manual(let byHand) = temperatureMode { kelvin = byHand }
         return LightTouch(curve: schedule.curve, selectedPoint: selectedPoint, turnsOnWithCamera: isAutomationOn,
-                          handBrightness: brightnessMode == .manual ? brightness : nil, handKelvin: kelvin)
+                          handBrightness: brightnessMode == .manual ? brightness : nil, handKelvin: kelvin,
+                          isOn: isOn)
     }
 }

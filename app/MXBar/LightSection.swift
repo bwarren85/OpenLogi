@@ -5,9 +5,11 @@ import SwiftUI
 /// curve is a saved setting, so it works without the dongle.
 struct LightSection: View {
     @Environment(KeyLightModel.self) private var light
+    @Environment(\.showsLivePreview) private var isShowing
     /// The point being edited.
     @Binding var selection: Int?
-    /// Something here was changed by hand, or a point picked.
+    /// The light was changed by hand, or a point picked, while this was on
+    /// show.
     let edited: () -> Void
 
     var body: some View {
@@ -27,10 +29,13 @@ struct LightSection: View {
         }
         // The chart's "now" moves with the clock.
         TimelineView(.everyMinute) { _ in
-            ThroughTheDay(light: light, date: light.currentDate, selection: $selection)
+            ThroughTheDay(light: light, date: light.currentDate, selection: $selection, edited: edited)
         }
+        // Read from the light itself, so one made in the menu bar panel
+        // counts too while this is on show. Not while another device's page
+        // is: nobody was working here then.
         .onChange(of: light.touch(selectedPoint: selection)) { before, now in
-            if now.isEdit(since: before) { edited() }
+            if isShowing, now.isEdit(since: before) { edited() }
         }
     }
 }
@@ -41,6 +46,7 @@ private struct ThroughTheDay: View {
     let light: KeyLightModel
     let date: Date
     @Binding var selection: Int?
+    let edited: () -> Void
     @State private var isConfirmingReset = false
 
     var body: some View {
@@ -78,7 +84,12 @@ private struct ThroughTheDay: View {
                     Text("Click a point to change it, or drag it.")
                 }
                 Spacer(minLength: 0)
-                Button("Reset Curve…") { isConfirmingReset = true }
+                Button("Reset Curve…") {
+                    isConfirmingReset = true
+                    // So the camera coming back doesn't change the section
+                    // and take the question away with it.
+                    edited()
+                }
                     .panelTextButton()
                     .disabled(curve == LightCurve())
                     .help("Go back to Emmex's starting curve")

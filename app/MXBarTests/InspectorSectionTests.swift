@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 /// Which section of the MX Brio's inspector shows (`docs/plans/phase-12.md`).
@@ -48,9 +49,9 @@ struct InspectorChoiceTests {
 /// Telling a person's edits to the light from the light's own changes.
 struct LightTouchTests {
     private func touch(curve: LightCurve = LightCurve(), point: Int? = nil, automation: Bool = true,
-                       brightness: Int? = nil, kelvin: Int? = nil) -> LightTouch {
+                       brightness: Int? = nil, kelvin: Int? = nil, isOn: Bool = true) -> LightTouch {
         LightTouch(curve: curve, selectedPoint: point, turnsOnWithCamera: automation,
-                   handBrightness: brightness, handKelvin: kelvin)
+                   handBrightness: brightness, handKelvin: kelvin, isOn: isOn)
     }
 
     @Test func nothingChangedIsNoEdit() {
@@ -86,8 +87,21 @@ struct LightTouchTests {
 
     /// The light turns off a few seconds after the camera leaves, and its
     /// levels go back to Auto with it. Nobody did that.
-    @Test func levelsGoingBackToAutoAreNot() {
-        #expect(!touch().isEdit(since: touch(brightness: 40, kelvin: 4000)))
+    @Test func levelsGoingBackToAutoAsTheLightGoesDarkAreNot() {
+        #expect(!touch(isOn: false).isEdit(since: touch(brightness: 40, kelvin: 4000)))
+    }
+
+    /// Use Auto, which only a person presses.
+    @Test func aLevelHandedBackToAutoIsAnEdit() {
+        #expect(touch(kelvin: 4000).isEdit(since: touch(brightness: 40, kelvin: 4000)))
+        #expect(touch().isEdit(since: touch(kelvin: 4000)))
+        #expect(touch(isOn: false).isEdit(since: touch(brightness: 40, isOn: false)))
+    }
+
+    /// It comes on and goes off with the camera.
+    @Test func theLightComingOnOrGoingOffIsNot() {
+        #expect(!touch(isOn: false).isEdit(since: touch()))
+        #expect(!touch().isEdit(since: touch(isOn: false)))
     }
 }
 
@@ -127,12 +141,50 @@ struct KeyLightModelTouchTests {
         #expect(!light.touch(selectedPoint: nil).isEdit(since: before))
     }
 
-    @Test func useAutoIsNoEdit() {
+    /// The same, left to the few seconds' wait that follows the camera.
+    @Test func theLightGoingDarkAfterItsWaitIsNoEdit() async throws {
+        let light = KeyLightModel(driver: SilentLight(), store: TestStore(), gracePeriod: .milliseconds(20),
+                                  keepDelay: .seconds(60))
+        light.cameraChanged(isStreaming: true)
+        light.commitBrightness(40)
+        light.commitTemperature(5200)
+        #expect(light.isOn)
+        let before = light.touch(selectedPoint: nil)
+        light.cameraChanged(isStreaming: false)
+        for _ in 0..<100 where light.isOn { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!light.isOn)
+        #expect(!light.touch(selectedPoint: nil).isEdit(since: before))
+    }
+
+    @Test func useAutoIsAnEdit() {
         let light = model()
         light.setOn(true)
         light.commitBrightness(40)
         let before = light.touch(selectedPoint: nil)
         light.useAutoBrightness()
-        #expect(!light.touch(selectedPoint: nil).isEdit(since: before))
+        #expect(light.touch(selectedPoint: nil).isEdit(since: before))
+    }
+
+    @Test func changingTheCurveUndoingItAndResettingItAreEdits() throws {
+        let light = model()
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        light.curveHistory.use(undo)
+        var curve = light.schedule.curve
+        let point = try #require(curve.points.first)
+        curve.setBrightness(point.brightness == 50 ? 60 : 50, of: point.id)
+
+        var before = light.touch(selectedPoint: nil)
+        light.commitCurve(curve, as: .changeBrightness(point.id))
+        #expect(light.touch(selectedPoint: nil).isEdit(since: before))
+
+        before = light.touch(selectedPoint: nil)
+        light.curveHistory.undo()
+        #expect(light.touch(selectedPoint: nil).isEdit(since: before))
+
+        light.commitCurve(curve, as: .changeBrightness(point.id))
+        before = light.touch(selectedPoint: nil)
+        light.resetCurve()
+        #expect(light.touch(selectedPoint: nil).isEdit(since: before))
     }
 }
