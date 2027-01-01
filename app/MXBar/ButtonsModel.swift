@@ -234,7 +234,10 @@ extension BindingError {
         case .NotFound: "The agent doesn't list this mouse."
         case .NoIdentity: "The mouse hasn't reported an identity to save its buttons under yet."
         case .UnknownAction: "That action isn't available."
-        case .OnlyTapInApps: "App profiles hold one action per button, so holds and gestures stay in All Apps."
+        // Not that they "stay": an app's own press replaces the whole
+        // button there. The editor doesn't offer these, so this is only
+        // seen if the bridge is asked some other way.
+        case .OnlyTapInApps: "In an app a button can only be given a press. Holds and swipes are set in All Apps."
         case .NoSuchSlot: "This button can't do that."
         case .Config(let message): "Couldn't save the button setting: \(message)"
         }
