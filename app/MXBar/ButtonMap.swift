@@ -177,14 +177,19 @@ struct ButtonMap: View {
         .help("\(state.control.label): \(summary.spoken)")
     }
 
-    /// Used when no render is available.
+    /// Used when no render is available. In a window too short for every
+    /// card (the smallest, with the settings open over it) the cards scroll.
     private func calloutList(_ states: [ControlState]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+        let cards = LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
             ForEach(states, id: \.control) { state in
                 callout(state, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card(padding: 4)
             }
+        }
+        return ViewThatFits(in: .vertical) {
+            cards
+            ScrollView { cards }
         }
         // Not under settings floating over the stage, where a card couldn't
         // be seen and the keyboard would still find it.
