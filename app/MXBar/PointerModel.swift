@@ -27,7 +27,7 @@ final class PointerModel {
     /// What the last refresh was for, so a repeated mice update with nothing
     /// new doesn't re-read the mouse.
     @ObservationIgnored private var lastSeen: (online: Bool, revision: UInt64)?
-    /// Told when a saved change here is also a change to one of the mouse's
+    /// Told when a change made here is also a change to one of the mouse's
     /// buttons: see `HoldToScrollLink`.
     @ObservationIgnored var onButtonsChanged: (() -> Void)?
 
@@ -128,13 +128,14 @@ final class PointerModel {
     private func finish(_ result: Result<PointerPanel, Error>, isWrite: Bool, changesButtons: Bool) {
         calls -= 1
         isWorking = calls > 0
+        // Whether or not it worked: a change that failed may have been saved.
+        if HoldToScrollLink.rereadsButtons(isWrite: isWrite, changesButtons: changesButtons) {
+            onButtonsChanged?()
+        }
         switch result {
         case .success(let panel):
             self.panel = panel
             problemState.succeeded(isWrite: isWrite)
-            if HoldToScrollLink.rereadsButtons(isWrite: isWrite, changesButtons: changesButtons, succeeded: true) {
-                onButtonsChanged?()
-            }
         case .failure(let error):
             let message = (error as? PointerError)?.message ?? error.localizedDescription
             problemState.failed(message, isWrite: isWrite)
