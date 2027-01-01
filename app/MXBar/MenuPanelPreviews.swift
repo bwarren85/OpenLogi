@@ -2,100 +2,219 @@
 import IOKit
 import SwiftUI
 
-// Every state of the menu bar panel, and the Lighting card, without the
-// agent, a camera or the light.
+/// Every state of the menu bar panel, and the Lighting card, without the
+/// agent, a camera or the light. Each is a preview, and `PanelGallery` puts
+/// them side by side in a window.
+enum PanelExample: String, CaseIterable {
+    case normal = "A Normal"
+    case normalLight = "A Normal, light appearance"
+    case setByHand = "B Set by hand"
+    case brightnessByHand = "B Brightness set by hand"
+    case offeringToKeep = "B Offering to keep"
+    case offeringToKeepBoth = "B Offering to keep both"
+    case kept = "B Kept"
+    case lightOff = "C Light off"
+    case lightOffByHand = "C Light off, temperature set by hand"
+    case lowBattery = "D Low battery"
+    case lowBatteryOneMouse = "D Low battery, one mouse"
+    case lowBatteryBothMice = "D Low battery, both mice"
+    case lowBatteryLight = "D Low battery, light appearance"
+    case noBrio = "E Brio not connected"
+    case searching = "E Looking for the Brio"
+    case noDongle = "F No dongle"
+    case shared = "G In use by another app"
+    case starting = "G Starting"
+    case quiet = "G Running, not yet counted"
+    case sharedLongShortcut = "G In use, long shortcut"
+    case poppedOut = "G Popped out"
+    case startingLight = "G Starting, light appearance"
+    case noCameraAccess = "H No camera access"
+    case agentProblem = "I Agent problem"
+    case sendFailure = "J Send failure"
+    case sendFailureWithOffer = "J Send failure, offering to keep"
+    case lightingNoLocation = "K Lighting, no location"
+    case lightingByHand = "K Lighting, set by hand"
+    case lightingOffering = "K Lighting, offering to keep"
+    case lightingWithCity = "L Lighting, with a city"
+    case lightingNoDongle = "L Lighting, no dongle"
+    case noMouse = "M No mouse"
 
-#Preview("A Normal", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 62), .preview(.anywhere, 81)])
+    @MainActor @ViewBuilder var view: some View {
+        switch self {
+        case .normal:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 62), .preview(.anywhere, 81)])
+        case .normalLight:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 62), .preview(.anywhere, 81)],
+                         scheme: .light)
+        case .setByHand:
+            // Too soon for the offer to keep it.
+            PreviewPanel(light: .preview(keepDelay: .seconds(3600)) {
+                $0.commitBrightness(40)
+                $0.commitTemperature(5200)
+            }, mice: [.preview(.master, 62)])
+        case .brightnessByHand:
+            PreviewPanel(light: .preview(keepDelay: .seconds(3600)) { $0.commitBrightness(40) },
+                         mice: [.preview(.master, 62)])
+        case .offeringToKeep:
+            PreviewPanel(light: .preview { $0.commitBrightness(90) }, mice: [.preview(.master, 62)])
+        case .offeringToKeepBoth:
+            PreviewPanel(light: .preview {
+                $0.commitBrightness(90)
+                $0.commitTemperature(6500)
+            }, mice: [.preview(.master, 62)])
+        case .kept:
+            PreviewPanel(light: .preview {
+                $0.commitBrightness(90)
+                $0.keep()
+            }, mice: [.preview(.master, 62)])
+        case .lightOff:
+            PreviewPanel(light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
+        case .lightOffByHand:
+            PreviewPanel(light: .preview(keepDelay: .seconds(3600)) {
+                $0.setOn(false)
+                $0.commitTemperature(5200)
+            }, mice: [.preview(.master, 62)])
+        case .lowBattery:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 55)])
+        case .lowBatteryOneMouse:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 12)])
+        case .lowBatteryBothMice:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 14)])
+        case .lowBatteryLight:
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 55)],
+                         scheme: .light)
+        case .noBrio:
+            PreviewPanel(camera: .notConnected, light: .preview(), mice: [.preview(.master, 62)])
+        case .searching:
+            PreviewPanel(camera: .searching, light: .preview(), mice: [.preview(.master, 62)])
+        case .noDongle:
+            PreviewPanel(light: .preview(hasDongle: false), mice: [.preview(.master, 62)])
+        case .shared:
+            PreviewPanel(camera: .picture(.shared), light: .preview(), mice: [.preview(.master, 62)])
+        case .starting:
+            PreviewPanel(camera: .picture(.starting), light: .preview(), mice: [.preview(.master, 62)])
+        case .quiet:
+            PreviewPanel(camera: .picture(.quiet), light: .preview(), mice: [.preview(.master, 62)])
+        case .sharedLongShortcut:
+            // The longest status beside a long shortcut: the shortcut gives way.
+            PreviewPanel(camera: .picture(.shared), light: .preview(), mice: [.preview(.master, 62)],
+                         shortcut: "⌃⌥⇧⌘F12")
+        case .poppedOut:
+            PreviewPanel(camera: .picture(.live), light: .preview(), mice: [.preview(.master, 62)],
+                         isPoppedOut: true)
+        case .startingLight:
+            PreviewPanel(camera: .picture(.starting), light: .preview(keepDelay: .seconds(3600)) {
+                $0.commitBrightness(40)
+            }, mice: [.preview(.master, 62)], scheme: .light)
+        case .noCameraAccess:
+            // The real `LivePreview`. With no camera set it can't start one.
+            PreviewPanel(camera: .message, light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
+                .environment(CameraPreview())
+        case .agentProblem:
+            PreviewPanel(light: .preview(), warning: "Emmex Agent isn't running")
+        case .sendFailure:
+            PreviewPanel(light: .preview(failure: .send(kIOReturnNotResponding)), mice: [.preview(.master, 62)])
+        case .sendFailureWithOffer:
+            PreviewPanel(light: .preview(failure: .send(kIOReturnNotResponding)) { $0.commitBrightness(90) },
+                         mice: [.preview(.master, 62)])
+        case .lightingNoLocation:
+            PreviewLighting(light: .preview())
+        case .lightingByHand:
+            PreviewLighting(light: .preview(keepDelay: .seconds(3600)) { $0.commitBrightness(40) })
+        case .lightingOffering:
+            PreviewLighting(light: .preview { $0.commitBrightness(90) })
+        case .lightingWithCity:
+            PreviewLighting(light: .preview {
+                $0.setLocation(SunSchedule.Location(checking: -33.8688, 151.2093, name: "Sydney"))
+            })
+        case .lightingNoDongle:
+            PreviewLighting(light: .preview(hasDongle: false))
+        case .noMouse:
+            PreviewPanel(light: .preview())
+        }
+    }
 }
 
-#Preview("A Normal, light appearance", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 62), .preview(.anywhere, 81)],
-                 scheme: .light)
-}
+#Preview("A Normal", traits: .sizeThatFitsLayout) { PanelExample.normal.view }
+#Preview("A Normal, light appearance", traits: .sizeThatFitsLayout) { PanelExample.normalLight.view }
+#Preview("B Set by hand", traits: .sizeThatFitsLayout) { PanelExample.setByHand.view }
+#Preview("B Brightness set by hand", traits: .sizeThatFitsLayout) { PanelExample.brightnessByHand.view }
+#Preview("B Offering to keep", traits: .sizeThatFitsLayout) { PanelExample.offeringToKeep.view }
+#Preview("B Offering to keep both", traits: .sizeThatFitsLayout) { PanelExample.offeringToKeepBoth.view }
+#Preview("B Kept", traits: .sizeThatFitsLayout) { PanelExample.kept.view }
+#Preview("C Light off", traits: .sizeThatFitsLayout) { PanelExample.lightOff.view }
+#Preview("C Light off, temperature set by hand", traits: .sizeThatFitsLayout) { PanelExample.lightOffByHand.view }
+#Preview("D Low battery", traits: .sizeThatFitsLayout) { PanelExample.lowBattery.view }
+#Preview("D Low battery, one mouse", traits: .sizeThatFitsLayout) { PanelExample.lowBatteryOneMouse.view }
+#Preview("D Low battery, both mice", traits: .sizeThatFitsLayout) { PanelExample.lowBatteryBothMice.view }
+#Preview("D Low battery, light appearance", traits: .sizeThatFitsLayout) { PanelExample.lowBatteryLight.view }
+#Preview("E Brio not connected", traits: .sizeThatFitsLayout) { PanelExample.noBrio.view }
+#Preview("E Looking for the Brio", traits: .sizeThatFitsLayout) { PanelExample.searching.view }
+#Preview("F No dongle", traits: .sizeThatFitsLayout) { PanelExample.noDongle.view }
+#Preview("G In use by another app", traits: .sizeThatFitsLayout) { PanelExample.shared.view }
+#Preview("G Starting", traits: .sizeThatFitsLayout) { PanelExample.starting.view }
+#Preview("G Running, not yet counted", traits: .sizeThatFitsLayout) { PanelExample.quiet.view }
+#Preview("G In use, long shortcut", traits: .sizeThatFitsLayout) { PanelExample.sharedLongShortcut.view }
+#Preview("G Popped out", traits: .sizeThatFitsLayout) { PanelExample.poppedOut.view }
+#Preview("G Starting, light appearance", traits: .sizeThatFitsLayout) { PanelExample.startingLight.view }
+#Preview("H No camera access", traits: .sizeThatFitsLayout) { PanelExample.noCameraAccess.view }
+#Preview("I Agent problem", traits: .sizeThatFitsLayout) { PanelExample.agentProblem.view }
+#Preview("J Send failure", traits: .sizeThatFitsLayout) { PanelExample.sendFailure.view }
+#Preview("J Send failure, offering to keep", traits: .sizeThatFitsLayout) { PanelExample.sendFailureWithOffer.view }
+#Preview("K Lighting, no location", traits: .sizeThatFitsLayout) { PanelExample.lightingNoLocation.view }
+#Preview("K Lighting, set by hand", traits: .sizeThatFitsLayout) { PanelExample.lightingByHand.view }
+#Preview("K Lighting, offering to keep", traits: .sizeThatFitsLayout) { PanelExample.lightingOffering.view }
+#Preview("L Lighting, with a city", traits: .sizeThatFitsLayout) { PanelExample.lightingWithCity.view }
+#Preview("L Lighting, no dongle", traits: .sizeThatFitsLayout) { PanelExample.lightingNoDongle.view }
+#Preview("M No mouse", traits: .sizeThatFitsLayout) { PanelExample.noMouse.view }
 
-#Preview("B Set by hand", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview {
-        $0.commitBrightness(40)
-        $0.commitTemperature(5200)
-    }, mice: [.preview(.master, 62)])
-}
+/// A window of the panel's states side by side, to look at them without the
+/// camera or the light: a Debug build opens it when `MXBAR_GALLERY` names
+/// the states, by the letters their names start with ("B,C"), or "all".
+@MainActor
+enum PanelGallery {
+    private static var window: NSWindow?
 
-#Preview("B Offering to keep", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview { $0.commitBrightness(90) }, mice: [.preview(.master, 62)])
-}
+    static func openIfAsked() {
+        guard let asked = ProcessInfo.processInfo.environment["MXBAR_GALLERY"] else { return }
+        let letters = asked.split(separator: ",")
+        let examples = PanelExample.allCases.filter { asked == "all" || letters.contains($0.rawValue.prefix(1)) }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { open(examples) }
+        }
+    }
 
-#Preview("B Kept", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview {
-        $0.commitBrightness(90)
-        $0.keep()
-    }, mice: [.preview(.master, 62)])
-}
+    private static func open(_ examples: [PanelExample]) {
+        let content = NSHostingView(rootView: Gallery(examples: examples))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: content.fittingSize),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Panel states"
+        window.contentView = content
+        window.isReleasedWhenClosed = false
+        window.center()
+        // In view, but the keyboard stays where it was.
+        window.orderFrontRegardless()
+        self.window = window
+    }
 
-#Preview("C Light off", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
-}
+    private struct Gallery: View {
+        let examples: [PanelExample]
 
-#Preview("D Low battery", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 55)])
-}
-
-#Preview("D Low battery, one mouse", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 12)])
-}
-
-#Preview("D Low battery, both mice", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 14)])
-}
-
-#Preview("E Brio not connected", traits: .sizeThatFitsLayout) {
-    PreviewPanel(camera: .notConnected, light: .preview(), mice: [.preview(.master, 62)])
-}
-
-#Preview("F No dongle", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(hasDongle: false), mice: [.preview(.master, 62)])
-}
-
-#Preview("G In use by another app", traits: .sizeThatFitsLayout) {
-    PreviewPanel(camera: .picture(.shared), light: .preview(),
-                 mice: [.preview(.master, 62)])
-}
-
-// The real `LivePreview`. With no camera set it can't start one.
-#Preview("H No camera access", traits: .sizeThatFitsLayout) {
-    PreviewPanel(camera: .message, light: .preview { $0.setOn(false) }, mice: [.preview(.master, 62)])
-        .environment(CameraPreview())
-}
-
-#Preview("I Agent problem", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), warning: "Emmex Agent isn't running")
-}
-
-#Preview("M No mouse", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview())
-}
-
-#Preview("J Send failure", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(failure: .send(kIOReturnNotResponding)), mice: [.preview(.master, 62)])
-}
-
-#Preview("D Low battery, light appearance", traits: .sizeThatFitsLayout) {
-    PreviewPanel(light: .preview(), mice: [.preview(.master, 12), .preview(.anywhere, 55)],
-                 scheme: .light)
-}
-
-#Preview("K Lighting, no location", traits: .sizeThatFitsLayout) {
-    PreviewLighting(light: .preview())
-}
-
-#Preview("L Lighting, with a city", traits: .sizeThatFitsLayout) {
-    PreviewLighting(light: .preview {
-        $0.setLocation(SunSchedule.Location(checking: -33.8688, 151.2093, name: "Sydney"))
-    })
-}
-
-#Preview("L Lighting, no dongle", traits: .sizeThatFitsLayout) {
-    PreviewLighting(light: .preview(hasDongle: false))
+        var body: some View {
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(examples, id: \.self) { example in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(example.rawValue)
+                            .font(.caption)
+                        example.view
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
 }
 
 private struct PreviewLighting: View {
@@ -116,11 +235,13 @@ private struct PreviewPanel: View {
     var warning: String?
     var mice: [PanelMouse] = []
     var scheme = ColorScheme.dark
+    var shortcut = KeyCombo.defaultFloatingPreview.label
+    var isPoppedOut = false
 
     var body: some View {
         MenuPanelLayout(
             camera: camera,
-            popOut: PopOut(isShown: false, shortcut: KeyCombo.defaultFloatingPreview.label, toggle: {}),
+            popOut: PopOut(isShown: isPoppedOut, shortcut: shortcut, toggle: {}),
             light: light, warning: warning, mice: mice,
             showProblem: {}, choose: { _ in },
             video: {
@@ -156,13 +277,14 @@ private extension PanelMouse {
 
 private extension KeyLightModel {
     /// On in Auto half an hour before sunset, so the curve is a quarter of
-    /// the way up. What's set by hand is offered at once.
-    static func preview(hasDongle: Bool = true, failure: KeyLightFailure? = nil,
+    /// the way up. What's set by hand is offered at once, unless `keepDelay`
+    /// says to wait.
+    static func preview(hasDongle: Bool = true, failure: KeyLightFailure? = nil, keepDelay: Duration = .zero,
                         then change: (KeyLightModel) -> Void = { _ in }) -> KeyLightModel {
         let evening = Calendar.current.date(
             from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 32, second: 30)) ?? .now
         let light = KeyLightModel(driver: PreviewLight(isDonglePresent: hasDongle, failure: failure),
-                                  store: MemoryDefaults(), now: { evening }, keepDelay: .zero)
+                                  store: MemoryDefaults(), now: { evening }, keepDelay: keepDelay)
         light.setOn(true)
         change(light)
         return light

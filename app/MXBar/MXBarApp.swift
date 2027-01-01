@@ -48,6 +48,7 @@ struct MXBarApp: App {
         appDelegate.onWake = { keyLight.cameraChanged(isStreaming: model.cameraLive.isStreaming) }
         #if DEBUG
         KeyLightCheck.runIfAsked(with: driver)
+        PanelGallery.openIfAsked()
         #endif
     }
 
