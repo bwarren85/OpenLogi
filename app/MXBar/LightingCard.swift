@@ -22,7 +22,7 @@ struct LightingCard: View {
             }
             if light.isDonglePresent {
                 // Set by hand here, then kept, is another way to shape the curve.
-                KeyLightLevels(light: light)
+                KeyLightLevels(light: light, isOnGlass: true)
             }
         }
     }
@@ -137,16 +137,20 @@ private struct PointEditor: View {
                 .disabled(!light.schedule.curve.canRemove)
                 .help(light.schedule.curve.canRemove ? "Delete this point" : "The curve needs at least 2 points")
             }
-            CapsuleSliderRow(value: "\(point.brightness)%", slider: .brightness(
+            CapsuleSliderRow(slider: .brightness(
                 point.brightness,
                 drag: { setBrightness($0, light.dragCurve) },
                 adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
-                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } }), valueStyle: .primary) {}
-            CapsuleSliderRow(value: "\(point.kelvin) K", slider: .temperature(
+                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {
+                SliderValue(text: "\(point.brightness)%")
+            }
+            CapsuleSliderRow(slider: .temperature(
                 point.kelvin,
                 drag: { setKelvin($0, light.dragCurve) },
                 adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
-                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } }), valueStyle: .primary) {}
+                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {
+                SliderValue(text: "\(point.kelvin) K")
+            }
         }
         .padding(12)
         .background(.fill.quaternary, in: .rect(cornerRadius: 10, style: .continuous))

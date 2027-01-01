@@ -696,28 +696,40 @@ struct CapsuleSlider: View {
     }
 }
 
-/// A capsule slider under its name and value.
-struct CapsuleSliderRow<BeforeValue: View>: View {
-    /// As shown beside the name, such as "Auto · 42%".
-    let value: String
+/// A capsule slider under its name, with its value, and anything else to say
+/// of it, at the trailing side.
+struct CapsuleSliderRow<Trailing: View>: View {
     let slider: CapsuleSlider
-    /// Primary on a glass panel, where secondary is too faint.
-    var valueStyle = HierarchicalShapeStyle.secondary
-    @ViewBuilder let beforeValue: BeforeValue
+    @ViewBuilder let trailing: Trailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(slider.title)
                 Spacer(minLength: 8)
-                beforeValue
-                Text(value)
-                    .monospacedDigit()
-                    .foregroundStyle(valueStyle)
-                    .accessibilityHidden(true)
+                trailing
             }
             slider
         }
+    }
+}
+
+/// A slider's value in figures, such as "42%". VoiceOver hears it from the
+/// slider itself.
+struct SliderValue: View {
+    let text: String
+    /// The widest it gets, so what's beside it stays put as it changes.
+    var widest: String?
+
+    var body: some View {
+        Text(widest ?? text)
+            .hidden()
+            .overlay(alignment: .trailing) {
+                Text(text)
+                    .fixedSize()
+            }
+            .monospacedDigit()
+            .accessibilityHidden(true)
     }
 }
 

@@ -32,16 +32,22 @@ struct KeyLightSection: View {
 /// reach the light, and the offer to keep one for this time of day.
 struct KeyLightLevels: View {
     let light: KeyLightModel
+    /// On a glass panel, where secondary text is too faint to read.
+    var isOnGlass = false
 
     var body: some View {
+        let quiet = isOnGlass ? HierarchicalShapeStyle.primary : .secondary
         VStack(alignment: .leading, spacing: 12) {
-            KeyLightSliders(light: light)
-            // Below the sliders, so it doesn't move the one being dragged.
+            KeyLightSliders(light: light, quiet: quiet)
+            // Below the sliders, so neither moves the one being dragged.
             if let failure = light.failure {
-                KeyLightProblem(message: failure.message)
+                KeyLightProblem(message: failure.message, quiet: quiet)
             }
             if let prompt = light.keepPrompt {
-                KeepLine(prompt: prompt, keep: light.keep, undo: light.undoKeep)
+                HStack(spacing: 7) {
+                    KeepLine(prompt: prompt, quiet: quiet, keep: light.keep, undo: light.undoKeep)
+                }
+                .font(.callout)
             }
         }
     }
@@ -51,29 +57,69 @@ struct KeyLightLevels: View {
 /// their tracks go grey: the levels are what switching it on would send.
 private struct KeyLightSliders: View {
     let light: KeyLightModel
+    let quiet: HierarchicalShapeStyle
+
+    /// Both values get the room the wider one needs, so "Auto" sits in one
+    /// column and neither moves as the figures change.
+    private static let widestValue = "7000 K"
+    /// The light never says what it's showing.
+    private static let valueHelp = "What Emmex last sent. The light doesn't report its own levels."
 
     var body: some View {
         let autoTemperature = light.temperatureMode == .schedule
         let autoBrightness = light.brightnessMode == .auto
         VStack(spacing: 12) {
             CapsuleSliderRow(
-                value: "\(autoBrightness ? "Auto · " : "")\(light.brightness)%",
                 slider: .brightness(light.brightness, isLit: light.isOn, spokenPrefix: autoBrightness ? "Auto, " : "",
                                     drag: light.dragBrightness, adjust: light.adjustBrightness,
                                     commit: light.commitBrightness)) {
-                if !autoBrightness {
-                    AutoButton(subject: "brightness", action: light.useAutoBrightness)
-                }
+                AutoSlot(isAuto: autoBrightness, subject: "brightness", quiet: quiet, action: light.useAutoBrightness)
+                SliderValue(text: "\(light.brightness)%", widest: Self.widestValue)
+                    .help(Self.valueHelp)
             }
             CapsuleSliderRow(
-                value: "\(autoTemperature ? "Auto · " : "")\(light.kelvin) K",
                 slider: .temperature(light.kelvin, isLit: light.isOn, spokenPrefix: autoTemperature ? "Auto, " : "",
                                      drag: light.dragTemperature, adjust: light.adjustTemperature,
                                      commit: light.commitTemperature)) {
-                if !autoTemperature {
-                    AutoButton(subject: "temperature", action: light.useSchedule)
-                }
+                AutoSlot(isAuto: autoTemperature, subject: "temperature", quiet: quiet, action: light.useSchedule)
+                SliderValue(text: "\(light.kelvin) K", widest: Self.widestValue)
+                    .help(Self.valueHelp)
             }
+        }
+    }
+}
+
+/// Beside a level's value: the word "Auto" while the time of day sets it, or
+/// the button that hands it back. Both are always there and only one shows,
+/// so the row keeps its size and nothing moves when the level is first set by
+/// hand.
+private struct AutoSlot: View {
+    let isAuto: Bool
+    /// "brightness" or "temperature": each button returns only its own level.
+    let subject: String
+    let quiet: HierarchicalShapeStyle
+    private let hint = "Follows the time of day again"
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Text("Auto")
+                .foregroundStyle(quiet)
+                .opacity(isAuto ? 1 : 0)
+                // The slider says "Auto" with its value.
+                .accessibilityHidden(true)
+            Button("Use Auto", action: action)
+                .controlSize(.small)
+                // Keeps the row the height of its text.
+                .padding(.vertical, -4)
+                .help(hint)
+                .accessibilityLabel("Use Auto \(subject)")
+                .accessibilityHint(hint)
+                .opacity(isAuto ? 0 : 1)
+                // Out of reach of the pointer, the keyboard and VoiceOver
+                // while there's nothing to hand back.
+                .disabled(isAuto)
+                .accessibilityHidden(isAuto)
         }
     }
 }
@@ -82,24 +128,23 @@ private struct KeyLightSliders: View {
 /// it did and how to take it back.
 private struct KeepLine: View {
     let prompt: KeyLightModel.KeepPrompt
+    let quiet: HierarchicalShapeStyle
     let keep: @MainActor () -> Void
     let undo: @MainActor () -> Void
 
     var body: some View {
-        HStack(spacing: 7) {
-            switch prompt {
-            case .offer(let offer, let date):
-                line("clock.arrow.circlepath", offer.question(at: date.roughTime()))
-                Button("Keep", action: keep)
-                    .accessibilityHint("Makes this the usual light for this time of day")
-            case .kept(let offer, let date, let isWholeNight):
-                line("checkmark.circle.fill", offer.answer(at: date.roughTime(), isWholeNight: isWholeNight))
-                Button("Undo", action: undo)
-                    .accessibilityHint("Puts the usual light for this time of day back")
-            }
+        switch prompt {
+        case .offer(let offer, let date):
+            line("clock.arrow.circlepath", offer.question(at: date.roughTime()))
+            Button("Keep", action: keep)
+                .controlSize(.small)
+                .accessibilityHint("Makes this the usual light for this time of day")
+        case .kept(let offer, let date, let isWholeNight):
+            line("checkmark.circle.fill", offer.answer(at: date.roughTime(), isWholeNight: isWholeNight))
+            Button("Undo", action: undo)
+                .controlSize(.small)
+                .accessibilityHint("Puts the usual light for this time of day back")
         }
-        .font(.callout)
-        .controlSize(.small)
     }
 
     private func line(_ symbol: String, _ text: String) -> some View {
@@ -110,31 +155,14 @@ private struct KeepLine: View {
                 .monospacedDigit()
             Spacer(minLength: 8)
         }
-        .foregroundStyle(.secondary)
-    }
-}
-
-/// Hands a slider moved by hand back to Auto.
-private struct AutoButton: View {
-    let subject: String
-    private let hint = "Follows the time of day again"
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button("Auto", action: action)
-            .controlSize(.small)
-            // Keeps the row the height of its text, so nothing moves when the
-            // button comes and goes.
-            .padding(.vertical, -4)
-            .help(hint)
-            .accessibilityLabel("Auto \(subject)")
-            .accessibilityHint(hint)
+        .foregroundStyle(quiet)
     }
 }
 
 /// Why the last change didn't reach the dongle.
 private struct KeyLightProblem: View {
     let message: String
+    let quiet: HierarchicalShapeStyle
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -142,7 +170,7 @@ private struct KeyLightProblem: View {
                 .foregroundStyle(.yellow)
                 .accessibilityLabel("Problem")
             Text(message)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
