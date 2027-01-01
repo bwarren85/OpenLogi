@@ -119,16 +119,32 @@ private struct ButtonsHeading: View {
     let appScroll: AppScrollModel?
 
     var body: some View {
+        // Settings over a narrow stage leave 296 pt, and an app's name can
+        // take most of that: the menu stays whole, and what's beside it
+        // gives way.
+        ViewThatFits(in: .horizontal) {
+            row(showsHeading: true, showsWord: true)
+            row(showsHeading: true, showsWord: false)
+            row(showsHeading: false, showsWord: false)
+        }
+    }
+
+    private func row(showsHeading: Bool, showsWord: Bool) -> some View {
         HStack(spacing: 8) {
-            Text("Buttons")
-                .font(.title3.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
-            Text("Editing")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                // The menu says it.
-                .accessibilityHidden(true)
+            if showsHeading {
+                Text("Buttons")
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: showsHeading ? 12 : 0)
+            if showsWord {
+                Text("Editing")
+                    .font(.callout)
+                    .lineLimit(1)
+                    // The menu says it.
+                    .accessibilityHidden(true)
+            }
             EditingMenu(appScroll: appScroll)
         }
     }

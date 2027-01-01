@@ -19,6 +19,7 @@ enum MouseExample: String, CaseIterable {
     case mapNoRender = "Q Map, no render"
     case mapNarrow = "Q Map, narrow, settings tucked away"
     case mapCovered = "Q Map, narrow, settings opened over it"
+    case mapCoveredLongName = "Q Map, narrow, settings over it, a long name"
     case editor = "Q Editor, All Apps"
     case editorOwn = "Q Editor, Safari's own press"
     case editorInherited = "Q Editor, Safari, a button with swipes"
@@ -46,6 +47,9 @@ enum MouseExample: String, CaseIterable {
         case .mapNoRender: MousePageStandIn(buttons: .standIn(panels: MouseStandIn.panels, art: nil))
         case .mapNarrow: MousePageStandIn(buttons: inSafari, size: MouseStandIn.narrow)
         case .mapCovered: MousePageStandIn(buttons: inSafari, size: MouseStandIn.narrow, opensSettings: true)
+        case .mapCoveredLongName:
+            MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.longName),
+                             size: CGSize(width: 720, height: 540), opensSettings: true)
         case .editor: EditorStandIn(control: .back, buttons: MouseStandIn.buttons())
         case .editorOwn: EditorStandIn(control: .back, buttons: inSafari)
         case .editorInherited: EditorStandIn(control: .gestureButton, buttons: inSafari)
