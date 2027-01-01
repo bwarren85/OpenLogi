@@ -104,6 +104,7 @@
 				Formatting.swift,
 				Generated/mxbar_bridge.swift,
 				GlobalHotKey.swift,
+				HoldToScrollLink.swift,
 				InspectorSection.swift,
 				KeyLightAutomation.swift,
 				KeyLightDriver.swift,

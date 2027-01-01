@@ -27,6 +27,9 @@ final class PointerModel {
     /// What the last refresh was for, so a repeated mice update with nothing
     /// new doesn't re-read the mouse.
     @ObservationIgnored private var lastSeen: (online: Bool, revision: UInt64)?
+    /// Told when a saved change here is also a change to one of the mouse's
+    /// buttons: see `HoldToScrollLink`.
+    @ObservationIgnored var onButtonsChanged: (() -> Void)?
 
     init(bridge: Bridge?, mouse: MouseId) {
         self.bridge = bridge
@@ -98,13 +101,15 @@ final class PointerModel {
         run { try $0.setThumbWheelSpeed(mouse: $1, position: position) }
     }
 
+    /// Also changes what the button does, which the button map shows.
     func setWheelHold(_ button: HoldButton, on: Bool) {
-        run { try $0.setWheelHold(mouse: $1, button: button, on: on) }
+        run(changesButtons: true) { try $0.setWheelHold(mouse: $1, button: button, on: on) }
     }
 
     /// Run a bridge call for this mouse that returns the updated panel.
     private func run(
-        isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> PointerPanel
+        isWrite: Bool = true, changesButtons: Bool = false,
+        _ call: @escaping @Sendable (Bridge, MouseId) throws -> PointerPanel
     ) {
         guard let bridge else { return }
         calls += 1
@@ -113,18 +118,23 @@ final class PointerModel {
         queue.async {
             let result = Result { try call(bridge, mouse) }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(result, isWrite: isWrite) }
+                MainActor.assumeIsolated {
+                    self.finish(result, isWrite: isWrite, changesButtons: changesButtons)
+                }
             }
         }
     }
 
-    private func finish(_ result: Result<PointerPanel, Error>, isWrite: Bool) {
+    private func finish(_ result: Result<PointerPanel, Error>, isWrite: Bool, changesButtons: Bool) {
         calls -= 1
         isWorking = calls > 0
         switch result {
         case .success(let panel):
             self.panel = panel
             problemState.succeeded(isWrite: isWrite)
+            if HoldToScrollLink.rereadsButtons(isWrite: isWrite, changesButtons: changesButtons, succeeded: true) {
+                onButtonsChanged?()
+            }
         case .failure(let error):
             let message = (error as? PointerError)?.message ?? error.localizedDescription
             problemState.failed(message, isWrite: isWrite)

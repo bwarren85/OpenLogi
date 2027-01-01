@@ -46,6 +46,18 @@ final class AgentModel {
 
     private static let noMice = Mice(master: nil, anywhere: nil)
 
+    /// Hold-to-scroll shows in a mouse's settings and on its button map, so
+    /// a change saved through one is read again by the other
+    /// (`HoldToScrollLink`).
+    private static func link(_ pointer: PointerModel, _ buttons: ButtonsModel) {
+        pointer.onButtonsChanged = { [weak buttons] in buttons?.refresh() }
+        buttons.onSaved = { [weak pointer] in
+            guard let pointer, HoldToScrollLink.rereadsSettings(
+                isWrite: true, succeeded: true, hasHoldToScroll: pointer.panel?.wheelHold != nil) else { return }
+            pointer.refresh()
+        }
+    }
+
     @ObservationIgnored private var bridge: Bridge?
     /// Told every connection state as it arrives.
     @ObservationIgnored var onConnectionState: ((ConnectionState) -> Void)?
@@ -72,6 +84,10 @@ final class AgentModel {
             self.bridge = bridge
             let preview = preview
             camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
+            for (id, pointer) in pointers {
+                guard let buttons = buttons[id] else { continue }
+                Self.link(pointer, buttons)
+            }
             bridge.start(listener: BridgeEvents(model: self))
             appScroll.followFrontApp()
         } catch {

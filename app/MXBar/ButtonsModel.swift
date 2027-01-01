@@ -35,6 +35,9 @@ final class ButtonsModel {
     /// `nil` for a stand-in, whose calls go nowhere.
     @ObservationIgnored private let bridge: Bridge?
     @ObservationIgnored private let queue: DispatchQueue
+    /// Told when a change to a button has been saved, whichever profile is
+    /// shown by then: see `HoldToScrollLink`.
+    @ObservationIgnored var onSaved: (() -> Void)?
     @ObservationIgnored private var loadingArt = false
     #if DEBUG
     /// A stand-in's profiles, in place of the agent's.
@@ -170,9 +173,13 @@ final class ButtonsModel {
     }
 
     private func finish(_ ticket: ButtonsState.Ticket, _ result: Result<BindingsPanel, Error>) {
-        let reply: ButtonsState.Reply = switch result {
-        case .success(let panel): .panel(panel)
-        case .failure(let error): .failed((error as? BindingError)?.message ?? error.localizedDescription)
+        let reply: ButtonsState.Reply
+        switch result {
+        case .success(let panel):
+            reply = .panel(panel)
+            if ticket.isWrite { onSaved?() }
+        case .failure(let error):
+            reply = .failed((error as? BindingError)?.message ?? error.localizedDescription)
         }
         if state.finish(ticket, reply) { refresh() }
     }
