@@ -49,7 +49,8 @@ enum PanelCamera: Equatable {
         self = switch preview {
         case .explaining: .message
         case .waiting: .picture(.starting)
-        case .running: .picture(sharesCamera ? .shared : isStreaming ? .live : .quiet)
+        case .running where sharesCamera: .picture(.shared)
+        case .running: .picture(isStreaming ? .live : .quiet)
         }
     }
 }

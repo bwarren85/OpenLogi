@@ -100,8 +100,7 @@ enum PanelExample: String, CaseIterable {
             PreviewPanel(camera: .picture(.shared), light: .preview(), mice: [.preview(.master, 62)],
                          shortcut: "⌃⌥⇧⌘F12")
         case .poppedOut:
-            PreviewPanel(camera: .picture(.live), light: .preview(), mice: [.preview(.master, 62)],
-                         isPoppedOut: true)
+            PreviewPanel(light: .preview(), mice: [.preview(.master, 62)], isPoppedOut: true)
         case .startingLight:
             PreviewPanel(camera: .picture(.starting), light: .preview(keepDelay: .seconds(3600)) {
                 $0.commitBrightness(40)

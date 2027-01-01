@@ -136,15 +136,12 @@ private struct KeyLightNoteLine: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            switch note {
-            case .keep(let prompt):
+            if case .keep(let prompt) = note {
                 KeepLine(prompt: prompt, quiet: quiet, keep: keep, undo: undo)
-            case .nextTime, .manual:
-                if let hint = note.hint {
-                    Text(hint)
-                        .foregroundStyle(quiet)
-                    Spacer(minLength: 0)
-                }
+            } else if let hint = note.hint {
+                Text(hint)
+                    .foregroundStyle(quiet)
+                Spacer(minLength: 0)
             }
         }
         .font(.callout)
