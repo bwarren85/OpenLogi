@@ -81,7 +81,8 @@ struct LivePreview: View {
             PreviewMessage(title: "The MX Brio isn't connected", systemImage: "web.camera")
         case .failed(let message):
             PreviewMessage(title: "The preview couldn't start", detail: message,
-                           systemImage: "exclamationmark.triangle")
+                           systemImage: "exclamationmark.triangle",
+                           action: ("Try Again", preview.retry))
         }
     }
 

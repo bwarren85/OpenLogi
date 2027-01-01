@@ -86,15 +86,24 @@ struct CameraUseTests {
 
     @Test(arguments: [CameraUse.free, .inUse, .unknown])
     func aLockedCameraMayAlwaysStart(use: CameraUse) {
-        #expect(use.mayStart(locked: true))
+        #expect(use.refusal(locked: true) == nil)
     }
 
     /// Without the lock the session would reset the camera's format, which
     /// is only nobody else's business when the camera is known to be free.
     @Test func withoutTheLockOnlyAFreeCameraStarts() {
-        #expect(CameraUse.free.mayStart(locked: false))
-        #expect(!CameraUse.inUse.mayStart(locked: false))
-        #expect(!CameraUse.unknown.mayStart(locked: false))
+        #expect(CameraUse.free.refusal(locked: false) == nil)
+        #expect(CameraUse.inUse.refusal(locked: false) != nil)
+        #expect(CameraUse.unknown.refusal(locked: false) != nil)
+    }
+
+    /// Only a camera known to be in use is said to be.
+    @Test func theRefusalSaysOnlyWhatIsKnown() throws {
+        let busy = try #require(CameraUse.inUse.refusal(locked: false))
+        let unsure = try #require(CameraUse.unknown.refusal(locked: false))
+        #expect(busy.contains("busy in another app"))
+        #expect(!unsure.contains("busy"))
+        #expect(unsure.contains("tell whether another app is using it"))
     }
 
     @Test func aFormatLeftAloneSaysWhy() {

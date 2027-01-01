@@ -192,6 +192,10 @@ final class CameraPreview {
         }
     }
 
+    /// Try again after a start that failed: the other app may have let go.
+    /// Not a pick, so it chooses no format a start on its own wouldn't.
+    func retry() { restartIfShowing() }
+
     private func startIfAccessWasMissing() {
         guard viewers > 0, status == .denied || status == .needsAccess else { return }
         start()
@@ -305,8 +309,13 @@ final class CameraPreview {
         // Before the session is touched: started without the lock it would
         // reset the camera's format, whoever is using it.
         let locked = (try? device.lockForConfiguration()) != nil
-        guard use.mayStart(locked: locked) else {
-            return Outcome(failure: .failed("The camera is busy in another app, so Emmex left it alone."))
+        if let refusal = use.refusal(locked: locked) {
+            // What's known of the camera stays on show: its resolutions, and
+            // whether it's shared. No format was kept by a preview that
+            // isn't running.
+            outcome.keptFormat = nil
+            outcome.failure = .failed(refusal)
+            return outcome
         }
 
         session.beginConfiguration()

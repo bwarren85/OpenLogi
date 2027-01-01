@@ -51,12 +51,17 @@ extension CameraUse {
         self == .free || picked
     }
 
-    /// Whether a preview may start at all. A session started without the
-    /// camera's configuration lock resets the camera to the session's own
-    /// format, so without the lock it only starts on a camera known to be
-    /// free: nobody else's picture can change.
-    func mayStart(locked: Bool) -> Bool {
-        locked || self == .free
+    /// Why a preview mustn't start, or `nil` if it may. A session started
+    /// without the camera's configuration lock resets the camera to the
+    /// session's own format, so without the lock it only starts on a camera
+    /// known to be free: nobody else's picture can change.
+    func refusal(locked: Bool) -> String? {
+        if locked { return nil }
+        return switch self {
+        case .free: nil
+        case .inUse: "The camera is busy in another app, so Emmex left it alone."
+        case .unknown: "Emmex couldn’t take hold of the camera or tell whether another app is using it, so it left it alone."
+        }
     }
 
     /// Why a preview that didn't choose the format left it alone.
