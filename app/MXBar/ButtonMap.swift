@@ -113,12 +113,15 @@ struct ButtonMap: View {
                 Text(state.control.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                // At full strength whoever set it: what the app leaves alone
+                // is still what the button does there.
                 summaryView(summary(state), alignment: alignment)
-                    .foregroundStyle(state.hasAppOverride || buttons.app == nil ? .primary : .secondary)
                 if state.hasAppOverride, let app = buttons.app {
-                    Label("Only in \(AppInfo.name(app))", systemImage: "app.badge")
+                    // The app's own, in words.
+                    Text("\(EditingName.short(AppInfo.name(app))) only")
                         .font(.caption2)
                         .foregroundStyle(.tint)
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal, 10)
@@ -149,8 +152,14 @@ struct ButtonMap: View {
             ActionInspector(control: state.control)
                 .environment(buttons)
         }
-        .accessibilityLabel("\(state.control.label): \(summary(state).spoken)")
+        .accessibilityLabel("\(state.control.label): \(summary(state).spoken)\(ownNote(state))")
         .accessibilityHint("Choose what it does")
+    }
+
+    /// Said after an action the app shown sets itself.
+    private func ownNote(_ state: ControlState) -> String {
+        guard state.hasAppOverride, let app = buttons.app else { return "" }
+        return ", \(AppInfo.name(app)) only"
     }
 
     /// Used when no render is available.
@@ -271,7 +280,9 @@ struct ActionInspector: View {
     var body: some View {
         if let state = buttons.shownPanel?.controls.first(where: { $0.control == control }) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(control.label).font(.headline)
+                Text(control.editorTitle(app: buttons.app.map(AppInfo.name)))
+                    .font(.headline)
+                    .lineLimit(2)
                 if let app = buttons.app {
                     appRows(state, app: app)
                 } else {
@@ -334,10 +345,6 @@ struct ActionInspector: View {
     }
 
     @ViewBuilder private func appRows(_ state: ControlState, app: String) -> some View {
-        Text("In \(AppInfo.name(app)) only. Holds and gestures follow All Apps.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         if control == .thumbWheel {
             reverseToggle(state)
             row("Turn up", overridePicker(current: state.appOverride, slot: .thumbUp))
@@ -345,6 +352,30 @@ struct ActionInspector: View {
         } else {
             row("Press", overridePicker(current: state.appOverride, slot: .tap))
         }
+        let rest = ControlSummary.followingAllApps(state)
+        if !rest.isEmpty {
+            // What the app doesn't change, or can't: said, not left to be
+            // worked out.
+            VStack(alignment: .leading, spacing: 2) {
+                Text("As in All Apps")
+                    .fontWeight(.medium)
+                ForEach(rest, id: \.spoken) { part in
+                    if let symbol = part.symbol {
+                        Text("\(Image(systemName: symbol)) \(part.text)")
+                    } else {
+                        Text(part.text)
+                    }
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("As in All Apps: \(rest.map(\.spoken).joined(separator: ", "))")
+        }
+        Text("An app sets the press, or the thumb wheel’s turns. Holds and swipes are set in All Apps.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// An app override's picker: unset follows All Apps, cleared with the

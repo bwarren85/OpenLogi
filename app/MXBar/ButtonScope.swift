@@ -62,6 +62,35 @@ struct ControlSummary: Equatable {
     }
 }
 
+extension ControlSummary {
+    /// What a control still does as in all apps while an app's profile is
+    /// shown: the press, or a turn of the thumb wheel, until the app sets
+    /// its own, and always its hold and its swipes, which an app can't set.
+    static func followingAllApps(_ state: ControlState) -> [Part] {
+        let press: (ActionChoice) -> [Part] = { state.appOverride == nil ? [.plain("Press: \($0.label)")] : [] }
+        return switch state.binding {
+        case .single(let action): press(action)
+        case .tapAndHold(let tap, let hold): press(tap) + [.plain("Hold: \(hold.label)")]
+        case .gesture(let directions):
+            Direction.listed.compactMap { direction in
+                guard direction != .click || state.appOverride == nil else { return nil }
+                return directions.first { $0.direction == direction }.map { .swipe(direction, $0.action.label) }
+            }
+        case .wheelHold(let click): press(click) + [.plain("Hold to scroll sideways")]
+        case .thumbWheel(let up, let down):
+            (state.appOverride == nil ? [.up(up.label)] : []) + (state.appOverrideDown == nil ? [.down(down.label)] : [])
+        }
+    }
+}
+
+extension MouseControl {
+    /// The title of its editor: the control, and the app whose profile is
+    /// being changed, so it's never in doubt which one an action goes to.
+    func editorTitle(app name: String?) -> String {
+        name.map { "\(label) · \($0)" } ?? label
+    }
+}
+
 /// An app's name, short enough for the menu above the map.
 enum EditingName {
     /// Longer than this is cut, with the whole name in help and for

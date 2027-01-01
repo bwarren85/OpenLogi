@@ -118,3 +118,50 @@ struct ControlSummaryTests {
         #expect(summary.isAppsOwn)
     }
 }
+
+/// What an app's profile leaves as it is in all apps, said in the editor.
+struct FollowingAllAppsTests {
+    private func action(_ label: String) -> ActionChoice { ButtonFixture.action(label) }
+
+    @Test func aPressTheAppHasNotSetFollowsAllApps() {
+        let state = ButtonFixture.control(.back, .single(action: action("Back")))
+        #expect(ControlSummary.followingAllApps(state) == [.plain("Press: Back")])
+    }
+
+    @Test func aPressTheAppSetsLeavesNothingToFollow() {
+        let state = ButtonFixture.control(.back, .single(action: action("Back")), own: "New Tab")
+        #expect(ControlSummary.followingAllApps(state).isEmpty)
+    }
+
+    @Test func aHoldAlwaysFollowsAllApps() {
+        let binding = ControlBinding.tapAndHold(tap: action("Back"), hold: action("Mission Control"))
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding, own: "New Tab"))
+            == [.plain("Hold: Mission Control")])
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding))
+            == [.plain("Press: Back"), .plain("Hold: Mission Control")])
+    }
+
+    @Test func swipesAlwaysFollowAllAppsAndThePressUntilTheAppSetsIt() {
+        let binding = ControlBinding.gesture(directions: [
+            DirectionAction(direction: .click, action: action("Mission Control")),
+            DirectionAction(direction: .up, action: action("Desktop")),
+        ])
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.gestureButton, binding)).map(\.text)
+            == ["Mission Control", "Desktop"])
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.gestureButton, binding, own: "Launchpad"))
+            .map(\.text) == ["Desktop"])
+    }
+
+    @Test func eachWayOfTheThumbWheelFollowsAllAppsUntilTheAppSetsIt() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding, ownDown: "Zoom Out"))
+            == [.up("Scroll Right")])
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding, own: "Zoom In",
+                                                                      ownDown: "Zoom Out")).isEmpty)
+    }
+
+    @Test func theEditorIsTitledWithTheAppItChanges() {
+        #expect(MouseControl.back.editorTitle(app: nil) == "Back")
+        #expect(MouseControl.back.editorTitle(app: "Safari") == "Back · Safari")
+    }
+}

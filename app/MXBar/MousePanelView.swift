@@ -66,6 +66,23 @@ struct MousePanelView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if buttons.shownPanel != nil {
+                Text(hint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .clearOfPanels()
+            }
+        }
+    }
+
+    /// Under the map: how to change a button, or which ones an app changes.
+    private var hint: String {
+        if let app = buttons.app {
+            "Buttons marked “\(EditingName.short(AppInfo.name(app))) only” differ from All Apps."
+        } else {
+            "Click a button on the mouse, or its label, to change what it does."
         }
     }
 
