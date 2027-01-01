@@ -199,8 +199,15 @@ private struct PopOutButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(popOut.isShown ? "Hide the floating preview" : "Show the preview in a floating window")
+        .help(help)
         .accessibilityLabel(popOut.isShown ? "Put Back Preview" : "Pop Out Preview")
+    }
+
+    /// With the shortcut, which the button itself may have had no room for,
+    /// and which VoiceOver doesn't hear from its name.
+    private var help: String {
+        let action = popOut.isShown ? "Hide the floating preview" : "Show the preview in a floating window"
+        return popOut.shortcut.map { "\(action) (\($0))" } ?? action
     }
 
     private var symbol: some View {
