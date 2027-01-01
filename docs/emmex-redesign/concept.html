@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emmex · First light</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#13151e;color:#fff;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:var(--accent)}
+button,select{background:none;border:0;padding:5px 9px;border-radius:7px}
+button:hover,select:hover{background:#87889733}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #569bff;outline-offset:2px}
+option{color:#181927;background:#fff}h1,p,h2,h3{margin:0}
+header,.line,nav,.bar,.choice,.row,footer,.group{display:flex;align-items:center;gap:9px}
+header,footer{padding:0 4%;background:#10131c;justify-content:space-between}
+header{height:72px}header strong{font-size:19px;letter-spacing:-.7px}header small{color:#a4acbc}
+nav,.choice{border-radius:10px;background:#ffffff10;padding:4px;gap:2px}
+nav button{padding:7px 18px;color:#c2c7d2;font-weight:500}
+nav button[aria-pressed=true]{color:white;background:#424651}
+.mark{width:31px;height:31px;background:linear-gradient(140deg,#ffb741,#ee7413);border-radius:9px;display:grid;place-items:center}
+.mark:before{content:"";width:12px;height:20px;border-radius:7px;background:radial-gradient(circle at 50% 28%,#ff971b 1.7px,white 2px)}
+#scene{position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:center;justify-items:center;padding:40px 20px;min-height:max(682px,calc(100vh - 120px));background:radial-gradient(ellipse at 74% 70%,#ebaa7b,transparent 51%),linear-gradient(162deg,#222f50,#696a8b 46%,#f0aa84 85%)}
+.land{position:absolute;z-index:-2;width:100%;height:100%;inset:0}
+#scene:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111429c9,#11142966 45%,transparent 70%);z-index:-1}
+.intro{display:grid;grid-template-columns:350px 360px;min-height:560px;align-items:center;gap:clamp(60px,11vw,180px)}
+.eyebrow{font-size:11px;font-weight:bold;letter-spacing:2.1px;text-transform:uppercase;color:#ffcb9a}
+h1{font:normal 64px/1.01 Georgia,serif;letter-spacing:-2.5px;margin:18px 0 22px}
+.intro p{font-size:16px;line-height:1.55;max-width:322px;color:#f4f3fa}
+#cases{margin-top:30px;display:flex;gap:8px 6px;max-width:272px;flex-wrap:wrap}
+#cases button{padding:6px 12px;border-radius:18px;background:#0a0a1a40;color:white;border:1px solid #ffffff42;font-size:13px}
+#cases button[aria-pressed=true]{background:#fbf7f3;color:#191925}
+#cases button:hover{border-color:white}
+footer{min-height:48px;font-size:12px;color:#b8c0ce;gap:18px}footer button{white-space:nowrap}
+.mac{--paper:#26262df5;--card:#ffffff0d;--ink:#fafafd;--sub:#c3c3ce;--line:#ffffff20;--track:#ffffff1f;--picked:#ffffff2a;--accent:#0664ce;--link:#89c3ff;--good:#4bda82;color-scheme:dark;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums;border-radius:21px;background:var(--paper);box-shadow:0 30px 75px #12122245,0 5px 14px #11122738,inset 0 0 0 1px #ffffff21;backdrop-filter:blur(30px)}
+.light .mac{--paper:#f6f5f9f7;--card:#ffffffc9;--ink:#181921;--sub:#555761;--line:#17151b23;--track:#22152715;--picked:#fff;--accent:#0764d9;--link:#005cc8;--good:#128440;color-scheme:light}
+.panel{align-self:start;margin-top:40px;width:360px;padding:10px;border-radius:18px}
+.frame{overflow:hidden;position:relative;aspect-ratio:16/9;background:#252534;border-radius:12px}
+.portrait{width:100%;height:100%;display:block;transform:scale(var(--zoom,1));filter:brightness(var(--lit,1))}
+.wash,.grid{position:absolute;inset:0;pointer-events:none}
+.wash{background:var(--filter);mix-blend-mode:soft-light}
+.grid{background:linear-gradient(90deg,transparent calc(100% - 1px),#ffffffab 0),linear-gradient(transparent calc(100% - 1px),#ffffffab 0);background-size:33.333% 33.333%}
+.wait .portrait{filter:blur(12px);transform:scale(1.28)}
+.row{justify-content:space-between;min-height:28px}
+.strip{padding:7px 4px 7px 9px;font-size:12px}
+.dot{width:7px;height:7px;border-radius:100%;background:#ff554d}
+.mac h2{font-size:14px;font-weight:600}.mac h3{font-size:13px;font-weight:600}
+.card{background:var(--card);border-radius:13px;padding:14px}
+.panel .card{padding:10px 12px 12px}
+.sub,small{color:var(--sub);font-size:12px}
+.level{margin-top:10px}.level .row{min-height:22px;margin-bottom:4px}
+.link{color:var(--link);padding:1px 4px;font-size:12px}
+.level b{min-width:48px;text-align:right;font-weight:500}
+.level input{appearance:none;display:block;width:100%;margin:0;border-radius:20px;height:26px;background:linear-gradient(90deg,#fff 0 var(--value),var(--track) var(--value));box-shadow:inset 0 0 0 1px var(--line)}
+.level .temp{background:linear-gradient(90deg,#ffb456,#ffdc9a 31%,#fff9ec 66%,#abd2ff)}
+.level input::-webkit-slider-thumb{appearance:none;width:6px;height:18px;background:#28262d;border-radius:4px;box-shadow:0 0 0 1px #ffffffaa}
+.level input::-moz-range-thumb{width:6px;height:18px;background:#28262d;border-radius:4px}
+.level .off{background:var(--track)}
+.switch{appearance:none;width:32px;height:19px;border-radius:15px;background:#888891;margin:0;padding:2px;display:inline-block;flex:none}
+.switch:checked{background:var(--accent)}
+.switch:after{content:"";display:block;background:white;width:15px;height:15px;border-radius:100%;box-shadow:0 1px 3px #1113}
+.switch:checked:after{margin-left:13px}
+.note{margin-top:11px;border-top:1px solid var(--line);padding-top:9px;font-size:12px}
+.battery{border:1px solid var(--sub);width:25px;height:11px;border-radius:3px;padding:1px;display:inline-flex;position:relative}
+.battery:before{content:"";background:var(--good);width:78%;border-radius:1px}
+.battery:after{content:"";width:2px;height:5px;position:absolute;background:var(--sub);right:-4px;top:2px}
+.low{padding:3px 8px;background:#ee424536;border-radius:14px;color:var(--ink)}
+.tiny{font-size:12px;background:var(--track);border-radius:18px;padding:5px 10px}
+.intro section{align-self:start;margin-top:108px}.window{max-width:calc(100vw - 40px)}.stage .frame{width:100%}#surface{min-width:0}.panel .card{min-width:0}
+svg.icon{vertical-align:middle;width:16px;height:16px;display:inline-block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.empty{display:grid;place-items:center;text-align:center;padding:32px 8px;gap:5px}
+.empty svg.icon{width:30px;height:30px;margin-bottom:5px}
+.menu{position:absolute;bottom:39px;right:10px;width:164px;box-shadow:0 7px 25px #0005;background:var(--paper);border-radius:12px;padding:5px}
+.menu>*{display:block;text-align:left;width:100%;padding:6px}
+.pip{position:absolute;right:24px;bottom:24px;width:245px;box-shadow:0 5px 32px #0006;border-radius:14px;overflow:hidden}
+.pip button{position:absolute;top:6px;left:6px;border-radius:50%;background:#0009;color:white}
+.window{width:min(1160px,calc(100vw - 48px));min-height:610px;overflow:hidden;position:relative}
+.bar{height:62px;gap:16px;padding:0 20px}.lights{height:12px;width:12px;background:#ff6259;border-radius:50%;box-shadow:20px 0 #ffbd44,40px 0 #24c940;margin-right:48px}
+.choice{background:var(--track);border-radius:9px;padding:3px}
+.choice button{flex:1;padding:5px 13px;white-space:nowrap;border-radius:6px}
+.choice button[aria-pressed=true]{background:var(--picked);box-shadow:0 1px 4px #0002;font-weight:600}
+.spacer{flex:1}.desk{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;padding:0 16px 18px 24px;min-height:538px}
+.stage{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:17px;min-width:0}
+.dock{justify-content:center;display:flex;gap:12px;flex-wrap:wrap}
+.group{padding:4px 7px;border-radius:22px;background:var(--track);gap:4px}
+.group button{border-radius:22px}.group button[aria-pressed=true]{background:var(--accent);color:white}
+.inspector{background:var(--card);padding:14px;border-radius:16px}
+.inspector .choice{margin-bottom:14px}
+.inspector .row.rule{border-bottom:1px solid var(--line);padding:11px 0}
+.inspector p,.inspector .empty{margin:8px 0}
+.inspector h2:not(:first-child){margin-top:16px}
+.inspector input[type=range]:not(.temp):not(.bright){width:100%;margin:5px 0}
+.chart{display:block;width:100%;margin:4px 0 8px}
+.inspector select,.map select{background:var(--track);min-width:95px}
+.map{max-width:620px;width:100%;align-self:center}
+.map .row{padding:9px 10px}.map h2{font-size:18px}
+.mapping{display:grid;grid-template-columns:40% 1fr 15px;align-items:center;text-align:left;width:100%;padding:12px 10px;gap:4px;border-bottom:1px solid var(--line);border-radius:0}
+.mapping span:last-child{font-size:15px}
+.mapping strong{font-weight:500}.mapping em{color:var(--link);font-size:12px;font-style:normal;margin-left:8px}
+.edit{padding:12px 14px;background:var(--card);border-radius:10px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+.intro{grid-template-columns:1fr;min-height:0;justify-items:center;gap:24px}.intro section{max-width:360px;margin-top:0}.panel{margin-top:0}.window{max-width:calc(100vw - 12px)}.intro p{font-size:14px}h1{font-size:42px;margin:10px 0}#cases{margin-top:16px}
+header small,.optional{display:none}header{flex-wrap:wrap;height:auto;gap:10px;padding:12px}nav button{padding:6px 9px}
+.desk{grid-template-columns:1fr;padding:14px}.window{width:100%}.bar{gap:6px;flex-wrap:wrap;height:auto;padding:15px}.window .inspector{width:min(100%,420px);justify-self:center}
+}
+@media(max-width:540px){
+#scene{padding:18px 6px}.panel{max-width:calc(100vw - 12px)}.intro section{padding:0 10px}.lights{display:none}.mapping{grid-template-columns:1fr 1fr 12px}.bar .choice button{padding:5px 7px}footer{padding:12px}
+}
+</style>
+<header><div class="line"><span class="mark"></span><strong>Emmex</strong><small>Design study</small></div>
+<nav id="views" aria-label="Design examples"></nav>
+<button id="theme"></button></header>
+<main id="scene">
+<svg class="land" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#665671"/><stop offset="1" stop-color="#34354f"/></linearGradient></defs>
+<path fill="#ffca98" opacity=".6" d="M0 540Q180 412 390 494T760 510T1160 442T1440 450V800H0"/>
+<path fill="#9a7280" d="M0 490Q134 453 350 557T816 573T1240 500Q1340 485 1440 423V800H0"/>
+<path fill="url(#ridge)" d="M0 425C190 450 403 659 732 625S1050 648 1440 488V800H0"/>
+<path fill="#303248" d="M0 525C418 682 476 756 971 651Q1243 583 1440 652V800H0"/>
+<path fill="#1d2034" d="M0 618Q433 782 841 728T1440 608V800H0"/>
+</svg>
+<div id="surface"></div>
+</main>
+<footer><span id="caption"></span><button id="reset">Reset study ↺</button></footer>
+<script>
+const $=s=>document.querySelector(s)
+const icons={
+  pop:'M3 16V5h18v6 M12 13h10v7H12z M3 20l5-5M3 15h5v5',
+  camera:'M3 6h12v12H3z M15 10l6-4v12l-6-4',
+  grid:'M3 3h18v18H3z M9 3v18M15 3v18M3 9h18M3 15h18',
+  mirror:'M12 2v20 M3 6l6 3v6l-6 3z M21 6l-6 3v6l6 3z',
+  side:'M3 4h18v16H3z M15 4v16',
+  mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0z M12 6v4',
+  sun:'M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  temp:'M14.5 14V5a2.5 2.5 0 0 0-5 0v9a5 5 0 1 0 5 0 M12 10v8'
+}
+const icon=n=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[n]+'"/></svg>'
+
+// A fictional video still. No camera, network, fonts or local files required.
+function picture(wait=false){
+return `<div class="frame ${wait?'wait':''}">
+<svg class="portrait" viewBox="0 0 800 450" aria-label="Illustration of a person wearing headphones in a sunlit room" role="img">
+<defs>
+<linearGradient id="wall" x2="1" y2="1"><stop stop-color="#534563"/><stop offset="1" stop-color="#25233f"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffd894"/><stop offset="1" stop-color="#ed8890"/></linearGradient>
+<linearGradient id="skin" x2="1" y2=".4"><stop stop-color="#ffc08c"/><stop offset="1" stop-color="#c06753"/></linearGradient>
+<linearGradient id="tee"><stop stop-color="#6d898d"/><stop offset="1" stop-color="#254556"/></linearGradient>
+</defs>
+<rect width="800" height="450" fill="url(#wall)"/>
+<path fill="#b77568" d="M0 0H470L291 450H0"/>
+<path fill="#e4a276" d="M0 0H378L194 450H0"/>
+<path fill="url(#sky)" d="M0 0H240V330H0z"/>
+<circle fill="#fff1ba" cx="166" cy="108" r="54"/>
+<path fill="#ba7379" d="M0 145Q88 170 135 222T240 191V330H0"/>
+<path fill="#855971" d="M0 214Q130 298 240 218V330H0"/>
+<path stroke="#5e4051" stroke-width="13" d="M77 0V330M234 0V330M0 202H240"/>
+<path fill="#674657" d="M0 323H269V343H0"/>
+<path fill="#f7b477" opacity=".45" d="M237 0H281L149 325H99zM316 0H352L214 325H181z"/>
+<rect x="595" y="37" width="142" height="156" fill="#1d203a"/>
+<rect x="602" y="44" width="128" height="142" fill="#e6bd90"/>
+<path fill="#d87252" d="M619 165v-55a47 47 0 0 1 94 0v55"/>
+<circle cx="665" cy="109" r="29" fill="#ffdf91"/>
+<path fill="#6c506a" d="M619 122l94 24v19h-94"/><path fill="#32334e" d="M619 151l94-29v43h-94"/>
+<path fill="#191e33" d="M561 306H800V450H561"/>
+<path stroke="#ba8469" stroke-width="11" d="M556 300H800"/>
+<path fill="#f0a66f" d="M619 296H603V247H619"/><path fill="#ffcc88" d="M551 254a60 45 0 0 1 120 0"/>
+<path fill="#bd5b4a" d="M711 294v-52h11v52z"/><path fill="#9fa297" d="M726 294v-62h16v62z"/><path fill="#dba66f" d="M761 295l-15-58 10-3 15 58z"/>
+<g fill="#254d4f"><path d="M92 430Q45 381 33 225Q102 238 92 430M86 415Q75 322 176 246Q169 330 86 415M83 401Q3 386 0 304Q72 331 83 401"/>
+<path fill="#386259" d="M84 431Q60 315 112 169Q155 254 84 431M90 419Q146 321 217 337Q177 400 90 419"/></g>
+<path fill="#a55149" d="M26 400H150L140 450H37"/>
+<path fill="#1a2034" d="M273 327Q259 155 309 91Q355 25 450 55Q536 67 529 239L547 370Z"/>
+<path fill="url(#tee)" d="M144 450Q167 379 234 365L346 324H454L571 363Q636 378 666 450"/>
+<path fill="#17273b" d="M303 341Q386 434 507 342L464 322H345"/>
+<path fill="#b05b4d" d="M349 261L345 332Q394 391 460 331L449 242"/>
+<path fill="#843947" d="M346 270L348 320Q402 355 453 289V249"/>
+<ellipse cx="311" cy="210" rx="24" ry="32" fill="#ef9a6c"/>
+<ellipse cx="492" cy="210" rx="24" ry="32" fill="#ba5649"/>
+<path fill="url(#skin)" d="M307 166Q310 81 400 88Q503 92 490 201L481 244Q470 287 420 308Q400 317 378 307Q329 286 320 244Z"/>
+<path fill="#222338" d="M303 198Q284 111 315 80Q308 39 372 48Q434 1 483 63Q533 76 496 202L474 162L460 122Q400 166 322 139L319 187Z"/>
+<path d="M299 184Q282 47 398 45Q515 40 505 186" fill="none" stroke="#11172b" stroke-width="21"/>
+<path d="M292 170Q282 37 397 37Q519 33 514 173" fill="none" stroke="#78818c" stroke-width="6"/>
+<rect x="272" y="164" width="42" height="91" rx="20" fill="#151a30"/>
+<rect x="484" y="164" width="42" height="91" rx="20" fill="#13162b"/>
+<path fill="#df9967" d="M285 172Q260 181 276 241L282 245Z"/><path fill="#616477" d="M512 170Q538 184 521 238L515 245Z"/>
+<path d="M333 175Q355 164 374 176M420 176Q442 164 465 175" stroke="#422939" stroke-width="8" fill="none" stroke-linecap="round"/>
+<g fill="#2c2131"><ellipse cx="359" cy="203" rx="6" ry="9"/><ellipse cx="438" cy="203" rx="6" ry="9"/></g>
+<path fill="#9e4943" d="M399 196L385 236Q395 245 408 235L399 231"/>
+<g stroke="#393149" fill="#ffdcb2" fill-opacity=".09" stroke-width="5">
+<rect x="321" y="184" width="65" height="46" rx="20"/><rect x="412" y="184" width="65" height="46" rx="20"/>
+<path d="M386 197q13-8 26 0M321 193l-12-3M477 193l12-3" fill="none"/></g>
+<path fill="#863d40" d="M364 254Q400 266 433 253Q402 296 364 254"/>
+<path fill="#ffe1cb" d="M370 257Q400 265 427 256Q405 275 370 257"/>
+<path d="M172 406Q193 376 258 359M311 343Q379 432 500 348" fill="none" stroke="#8ba39d" stroke-width="7"/>
+<path fill="#1c3849" d="M249 450l-3-51 21 51M550 450l18-65-3 65"/>
+</svg><div class="wash"></div>${state.grid&&!wait?'<div class="grid"></div>':''}</div>`
+}
+const initial=()=>({view:'Menu bar',sample:'Live',lit:true,brightness:68,kelvin:4600,manual:{},kept:false,usual:[68,4600],
+  grid:false,mirror:false,pop:false,menu:false,tab:'Light',fov:'78°',profile:'Video call',app:'Safari',edit:'Back',override:'⌘T',hidden:false})
+let state=initial()
+function choices(items,field){
+  return items.map(v=>`<button aria-pressed="${state[field]===v}" data-set="${field}" value="${v}">${v}</button>`).join('')
+}
+function toggle(key,label){
+  return `<input type="checkbox" class="switch" aria-label="${label}" data-switch="${key}" ${state[key]?'checked':''}>`
+}
+function levels(){
+  return ['brightness','kelvin'].map((key,i)=>`<div class="level">
+  <div class="row"><label for="${key}">${icon(i?'temp':'sun')} &nbsp;${i?'Temperature':'Brightness'}</label>
+  <div class="line"><span id="mode${i}"></span><b id="number${i}"></b></div></div>
+  <input id="${key}" class="${i?'temp':'bright'}" type="range" min="${i?2900:1}" max="${i?7000:100}" step="${i?100:1}" value="${state[key]}"></div>`).join('')+'<div id="offer" aria-live="polite"></div>'
+}
+function updateLight(){
+  const s=state
+  const root=$('#surface').style
+  root.setProperty('--lit',s.lit ? .59+s.brightness*.006:0.58)
+  root.setProperty('--filter',s.lit?(s.kelvin<5000?'rgba(255,147,63,'+(5000-s.kelvin)/3150+')':'rgba(120,185,255,'+(s.kelvin-5000)/3000+')'):'transparent')
+  root.setProperty('--zoom',{'90°':1,'78°':1.09,'65°':1.23}[s.fov])
+  document.querySelectorAll('.portrait').forEach(el=>el.style.scale=s.mirror?'-1 1':'1')
+  if(!$('#brightness'))return
+  const light=$('[data-switch=lit]')
+  if(light)light.checked=s.lit
+  ;['brightness','kelvin'].forEach((key,i)=>{
+    const slider=$('#'+key)
+    slider.classList.toggle('off',!s.lit)
+    slider.style.setProperty('--value',s.brightness+'%')
+    $('#number'+i).textContent=s[key]+(i?' K':'%')
+    $('#mode'+i).innerHTML=s.manual[key]?`<button class="link" data-auto="${key}" aria-label="Resume automatic ${i?'temperature':'brightness'}">Use Auto</button>`:'<small>Auto</small>'
+  })
+  let note=''
+  if(s.kept)note='Saved to the curve <button class="link" data-do="undo">Undo</button>'
+  else if(!s.lit)note='Levels for next time'
+  else if(s.manual.brightness||s.manual.kelvin){
+    let eligible=!s.declined&&(Math.abs(s.brightness-s.usual[0])>=5||Math.abs(s.kelvin-s.usual[1])>=200)
+    note=eligible?'Keep for this time of day? <button class="link" data-do="keep">Keep</button>':'Manual until the light turns off'
+  }
+  $('#offer').innerHTML=note?'<div class="row note">'+note+'</div>':''
+}
+function battery(){return '<span class="battery"></span> 78%'}
+function pip(){return state.pop?'<div class="pip">'+picture()+'<button data-do="pop" aria-label="Close preview">✕</button></div>':''}
+function panel(){
+  const s=state, away=s.sample==='KVM away',starting=s.sample==='Starting',missing=s.sample==='No dongle'
+  return `<div class="intro"><section>
+  <div class="eyebrow">01 &nbsp; / &nbsp; Before a call</div>
+  <h1>First light</h1>
+  <p>Check the frame. Set the light.<br>Keep a change for this time of day, or let it go when the light turns off.</p>
+  <div id="cases" aria-label="Simulated states">${choices(['Live','Starting','Shared','KVM away','No dongle'],'sample')}</div>
+  </section>
+  <div class="mac panel">
+  ${away?`<div class="empty">${icon('camera')}<h3>MX Brio isn’t connected</h3><small>The preview starts when it’s back.</small></div>`:
+    picture(starting)+`<div class="row strip">
+    <span class="line">${starting?'Starting camera…':'<span class="dot"></span>'+(s.sample==='Shared'?'In use by another app':'Live')}</span>
+    <button data-do="pop" class="tiny">${icon('pop')} &nbsp;${s.pop?'Put Back':'Pop Out'}</button></div>`}
+  <div class="card"><div class="row"><h2>Key Light</h2>${missing?'<small>Dongle not plugged in</small>':toggle('lit','Key Light')}</div>
+  ${missing?'':levels()}</div>
+  <div class="row strip" style="padding-bottom:0"><span class="line sub">${away?'<span class="low">Battery low &nbsp; 12%</span>':icon('mouse')+battery()}</span>
+  <button aria-label="More" data-do="menu">•••</button></div>
+  ${s.menu?'<div class="menu"><button data-set="view" value="MX Master 4">Open Emmex</button><span>Settings…</span><span>Quit Emmex</span></div>':''}
+  </div></div>${pip()}`
+}
+
+function row(label,value){return '<div class="row rule"><span>'+label+'</span>'+value+'</div>'}
+function segment(items,field){return '<div class="choice">'+choices(items,field)+'</div>'}
+function chart(){
+  return `<svg viewBox="0 0 330 150" class="chart" role="img" aria-label="Illustrative daily curve with brightness on the vertical axis and temperature shown by colour">
+  <defs>
+  <linearGradient id="heat"><stop stop-color="#f9a540"/><stop offset=".24" stop-color="#ffbb67"/><stop offset=".55" stop-color="#fff4df"/><stop offset=".82" stop-color="#ffc473"/><stop offset="1" stop-color="#f19d45"/></linearGradient>
+  <path id="curve" d="M3 113H54 C88 113 87 27 139 24 Q174 18 202 38 C231 58 236 113 282 113H300"/>
+  </defs>
+  <path d="M3 16H300M3 70H300M3 124H300M88 16V124M236 16V124" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 4" fill="none"/>
+  <use href="#curve" fill="url(#heat)" fill-opacity=".28"/>
+  <use href="#curve" stroke="url(#heat)" stroke-width="2.5" fill="none"/>
+  <path stroke="currentColor" d="M202 14V124"/>
+  <g fill="currentColor" font-size="10"><text x="305" y="18">100%</text><text x="305" y="73">50%</text><text x="305" y="126">0%</text><text y="141">00</text><text x="75" y="141">07:00</text><text x="223" y="141">19:00</text><text x="290" y="141">24</text><text x="191" y="10">Now</text></g>
+  ${[[16,113],[54,113],[88,76],[108,40],[139,24],[174,24],[202,38],[236,86],[260,107],[282,113]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="${i<3||i>6?'#ffc170':'#fff1da'}" stroke="#383039"/>`).join('')}
+  </svg>`
+}
+function camera(){
+  let s=state
+  const light=`<h2>Key light</h2>${levels()}
+  ${row('Turn on with the camera',toggle('follow','Turn on with the camera'))}
+  <div class="row" style="margin-top:16px"><h3>Through the day</h3><span class="sub">↶ &nbsp;&nbsp; ＋</span></div>${chart()}
+  <small>Click a point to change it, or drag it.</small>`
+  const frame=`<h2>Framing</h2>${row('Field of view',segment(['90°','78°','65°'],'fov'))}
+  ${row('Zoom','1.0×')}${row('Pan','0')}${row('Tilt','0')}
+  <h2>Format</h2>${row('Resolution','1080p ⌄')}${row('Frame rate','30 fps ⌄')}
+  <p class="sub">Changing resolution can affect other apps using this camera.</p>`
+  const image=`<h2>Exposure</h2>${row('Exposure','Auto')}${row('Gain','Auto')}${row('Anti-flicker','60 Hz ⌄')}
+  <h2>Colour</h2>${row('White balance','Auto')}${row('Brightness','55%')}${row('Contrast','52%')}${row('Saturation','55%')}${row('Sharpness','48%')}
+  <h2>Focus</h2>${row('Focus','Auto')}`
+  return `<div class="stage">${picture()}
+  <div class="dock"><div class="group">${choices(['Default','Streaming','Video call'],'profile')}<span>•••</span></div>
+  <div class="group">${['mirror','grid','pop'].map((n,i)=>`<button data-do="${n}" aria-label="${['Mirror','Grid','Pop Out'][i]}" aria-pressed="${s[n]}">${icon(n)}</button>`).join('')}</div></div></div>
+  <div class="inspector" ${s.hidden?'hidden':''}>${segment(['Frame','Light','Image'],'tab')}${{Frame:frame,Light:light,Image:image}[s.tab]}</div>`
+}
+function mouse(){
+  const s=state, app=s.app==='Safari'
+  const controls={'Middle button':'Middle click','Button behind the wheel':'Wheel mode','Thumb wheel':'Scroll sideways',Back:'Browser Back',Forward:'Browser Forward','Gesture button':'Show Desktop','Haptic panel':'Mission Control'}
+  let rows=Object.entries(controls).map(([key,base])=>{
+    const changed=key==='Back'&&app&&s.override
+    const editing=key===s.edit
+    return `<button class="mapping" data-set="edit" value="${key}" aria-expanded="${editing}"><span>${key}</span>
+    <strong class="${app&&!changed?'sub':''}">${changed?s.override+'<em>Safari only</em>':base}</strong>
+    <span>${editing?'⌄':'›'}</span></button>
+    ${editing?`<div class="edit"><div class="row"><strong>${key} · ${s.app}</strong>
+    ${key==='Back'&&app?`<select aria-label="Back action" data-pick="override">${['','⌘T','Copy','Mission Control'].map(v=>`<option value="${v}" ${s.override===v?'selected':''}>${v||'Same as All Apps'}</option>`).join('')}</select>`:base}</div>
+    ${app?`<div class="row"><small>Holds and gestures follow All Apps.</small>${changed?'<button class="link" data-set="override" value="">Same as All Apps</button>':''}</div>`:''}</div>`:''}`
+  }).join('')
+  return `<div class="stage"><div class="map">
+  <div class="row"><h2>Buttons</h2><div class="line"><small>Editing</small><select data-pick="app" aria-label="Editing">${['All Apps','Safari'].map(v=>`<option ${s.app===v?'selected':''}>${v}</option>`).join('')}</select></div></div>
+  ${rows}</div></div>
+  <div class="inspector" ${s.hidden?'hidden':''}>
+  ${app?`<h2>Scrolling in Safari</h2><p class="sub">Applies when Safari is in front and Emmex is running.</p>
+  ${row('Scroll speed','Same as All Apps ⌄')}${row('Smooth','Off ⌄')}${row('Scroll wheel','Smart ⌄')}`:''}
+  <h2>All Apps</h2>
+  <div class="card" style="margin-top:12px"><h3>Pointer</h3>
+  <div class="row">Tracking speed <span id="dpiValue">${s.dpi} DPI</span></div>
+  <input id="dpi" aria-label="Tracking speed" type="range" min="200" max="4000" step="50" value="${s.dpi}">
+  <div class="row"><small>Presets</small><div class="line">${[800,1600,2400].map(v=>`<button class="tiny" data-set="dpi" value="${v}">${v}</button>`).join('')}</div></div></div>
+  ${row('Scrolling','1.0× &nbsp; ›')}${row('Wheel &amp; Panel','Smart &nbsp; ›')}${row('Advanced','›')}</div>`
+}
+function desktop(){
+  const cam=state.view==='MX Brio'
+  return `<div class="mac window">
+  <div class="bar"><span class="lights"></span>${segment(['MX Master 4','MX Brio'],'view')}
+  <div class="spacer"></div><span class="line optional">${cam?'<i class="dot"></i> Live &nbsp; 1080p · 30 fps':'Bolt &nbsp; '+battery()}</span>
+  <span class="optional" style="font-size:20px">⚙︎</span><button data-do="hidden" aria-label="Toggle inspector">${icon('side')}</button></div>
+  <div class="desk" style="${state.hidden?'grid-template-columns:1fr':''}">${cam?camera():mouse()}</div>
+  </div>${pip()}`
+}
+function draw(){
+  const view=state.view
+  $('#theme').textContent=document.body.classList.contains('light')?'☾  Dark appearance':'☼  Light appearance'
+  $('#views').innerHTML=choices(['Menu bar','MX Brio','MX Master 4'],'view')
+  $('#surface').innerHTML=view==='Menu bar'?panel():desktop()
+  $('#caption').textContent={
+    'Menu bar':'Simulated preview  /  Try the sliders. Keep appears immediately in this study.',
+    'MX Brio':'Layout study  /  Switch sections, field of view or grid. The curve and camera readings are illustrative.',
+    'MX Master 4':'Offline list  /  Change Back in Safari, then compare All Apps. Other mappings are illustrative.'
+  }[view]
+  updateLight()
+}
+function reset(){
+  state={...initial(),follow:true,dpi:1600}
+  draw()
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.id==='reset')return reset()
+  if(b.id==='theme')document.body.classList.toggle('light')
+  const {set,do:action,auto}=b.dataset
+  if(set){
+    state[set]=set==='edit'&&b.value===state.edit?'':b.value
+    if(set==='sample'){
+      state.pop=false;state.menu=false
+      state.lit=b.value!=='KVM away'
+      state.manual={};state.kept=false
+      ;[state.brightness,state.kelvin]=state.usual
+    }
+    if(set==='view'){
+      state.menu=false;state.hidden=false
+      if(state.sample!=='Live'){state.sample='Live';state.lit=true}
+    }
+  }
+  if(auto){delete state.manual[auto];state[auto]=state.usual[auto==='brightness'?0:1]}
+  if(action==='keep'){
+    state.before=[state.usual,state.manual];state.usual=[state.brightness,state.kelvin];state.kept=true;state.manual={}
+  }else if(action==='undo'){
+    ;[state.usual,state.manual]=state.before;state.kept=false;state.declined=true
+  }else if(action)state[action]=!state[action]
+  draw()
+  if(set||action||auto){
+    const parent=b.closest('nav')?$('#views'):$('#surface')
+    const next=Array.from(parent.querySelectorAll('button')).find(el=>set?el.dataset.set===set&&el.value===b.value:action&&el.dataset.do===action)
+    ;(next||$('#'+(auto||'brightness')))?.focus({preventScroll:true})
+  }
+})
+document.addEventListener('change',e=>{
+  const t=e.target,k=t.dataset.switch,p=t.dataset.pick
+  if(k){
+    state[k]=t.checked
+    if(k==='lit'&&!t.checked){
+      state.manual={};state.kept=false;[state.brightness,state.kelvin]=state.usual
+    }
+  }else if(p)state[p]=t.value
+  else return
+  draw()
+  $(k?'[data-switch="'+k+'"]':'[data-pick="'+p+'"]').focus({preventScroll:true})
+})
+document.addEventListener('input',e=>{
+  const t=e.target
+  if(t.type!=='range')return
+  state[t.id]=+t.value
+  if(t.id==='dpi'){$('#dpiValue').textContent=t.value+' DPI';return}
+  state.manual[t.id]=true;state.kept=false;state.declined=false
+  if(t.id==='brightness')state.lit=true
+  updateLight()
+})
+reset()
+</script>
+</html>
