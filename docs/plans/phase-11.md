@@ -36,9 +36,12 @@ My calls (say if any is wrong):
 | Not connected | any | No row. "MX Brio isn't connected" as now |
 | Connected | Needs access, denied, unavailable, failed | No row: the preview's own message and button, with nothing over or under it |
 | Connected | Idle or starting | "Starting camera…", no dot; Pop Out |
+| Connected | Idle, and Emmex has no Camera access | No row: the preview is about to say so (added in review, see Results) |
 | Connected | Running, another app had the camera when it started | Red dot, "In use by another app"; Pop Out |
 | Connected | Running, the camera counted as streaming | Red dot, "Live"; Pop Out |
 | Connected | Running, not yet counted as streaming | Nothing at the leading side, its place kept; Pop Out |
+
+While the panel fades out it keeps showing what it last showed: the camera is let go as it closes, which would otherwise read as starting (added in review).
 
 The red dot goes with a stream, never with the blurred loading picture alone. The row is at least 36 pt tall, in callout. Pop Out shows its shortcut if there's room, then its name alone, then its symbol alone (still named for VoiceOver); the status is never the one to give way. It reads "Put Back" while the floating preview is up.
 
@@ -83,4 +86,71 @@ To try: open the panel twice and watch it say "Starting camera…" then "Live"; 
 
 ## Results
 
-To be written when the phase is built.
+Built 1 Jan 2027 on `feat/emmex-redesign`. Nothing under `crates/` changed, and `StatusItem`, `PanelPlacement`, `CameraPreview`, `KeyLightModel`, the automation and the driver are as they were.
+
+### Commits
+
+| Commit | What |
+|---|---|
+| `c6e894f7` | `PanelCamera` in its own file, with the table as a tested rule |
+| `b3f657c7` | The panel's states side by side in a Debug window; the previews as one list |
+| `0dc41e42` | The status row under the picture |
+| `f9fed4d3` | The fixed place for "Auto" and Use Auto; the value apart |
+| `ca349934` | The line under the sliders, chosen by `KeyLightNote` |
+| `10f07d54` | code-simplifier's three edits |
+| `92298f00` | Tooltip wording: "What Emmex sends", and help of its own for "Auto" |
+| `08d21081` | The shortcut in Pop Out's help |
+| `6f5cae74` | Review fix: the row steady as the panel opens and closes |
+| `e0b3a8f4` | A test for the model's Keep line |
+
+Reverting `0dc41e42` and `6f5cae74` together takes the row back and leaves the light's changes.
+
+### Checks
+
+- `scripts/test-app.sh`: 295 tests in 35 suites pass (277 in 32 before). New: `PanelCameraTests`, `KeyLightNoteTests`, `KeyLightModelNoteTests`.
+- Debug build of the MXBar scheme: succeeds, no new warnings.
+- `check_glass.py --target 27.0`: no errors or warnings in any file this phase touched. Run over the whole folder it stops with an error of its own on `StatusItem.swift` and `WindowBanner.swift`, which this phase didn't change; every other file is clean.
+- code-simplifier: three small edits, taken.
+- Independent review of the diff: one real fault, fixed in `6f5cae74`. As a panel fades out it lets the camera go, and the new row then said "Starting camera…" for the length of the fade; and without Camera access a row came and went as the panel opened and closed, changing its height by 36 pt. Also from the review: the test in `e0b3a8f4`. Left as the plan has it: a Keep receipt stays on the line until the panel closes even if a level is then nudged by hand (Use Auto shows beside it; putting the hint first would hide Undo).
+- Accessibility skills over the changed views. VoiceOver: labels, traits and hidden elements pass; each Use Auto button names its level; the hidden button can't be reached. Text size: nothing fixed that would clip. Contrast: see below.
+
+### How it was looked at
+
+Xcode's preview rendering timed out twice on this Mac, as it did in Phase 10. So a Debug build now opens one visible window of the panel's states when `MXBAR_GALLERY` names them (by the letter their names start with, or `all`), with stand-in video and a light that sends nothing. Every state in `PanelExample` was looked at that way, dark and light. The captures weren't kept.
+
+The real panel was opened twice for ten seconds in the Debug copy, which has no Camera access, so neither the camera nor the light came on: the preview's message with no row, "Levels for next time" under a light that's off, and a height that held from open to close.
+
+Sizes: the panel is about 455 pt tall in Auto (about 420 before), about 485 with the line under the sliders, and about 520 with a refused change above a Keep offer. That fits every display in use, so no scrolling was built and `PanelPlacement` wasn't touched.
+
+### Differences from the plan
+
+- The Debug states window (`b3f657c7`) wasn't planned.
+- `CapsuleSliderRow` now takes whatever goes at its trailing side, and `SliderValue` draws the figures, in place of a value string and a style.
+- Both values are given the width of "7000 K", so "Auto" sits in one column.
+- The row is 30 pt with 6 pt above it, 36 pt in all, which evens the space either side of the Pop Out button.
+- Pop Out's help carries the shortcut.
+
+### Contrast, for the owner to judge
+
+The panel's quiet text is `.secondary`, as `DESIGN.md` has it for the panel's status lines and percentages. Measured on a capture of the real panel (dark appearance, over a dark desktop), "Auto", the line under the sliders and the battery percentage are about 3.5 : 1; on the stand-in background in light appearance about 3.9 : 1. Primary text is 12 : 1. Small text is usually held to 4.5 : 1. The battery line has always been so; "Auto" and the line under the sliders are new. Making the light card's quiet text primary in the panel, as it already is on the glass Lighting card, is one argument (`isOnGlass: true` in `KeyLightSection`). Not changed, since the redesign draws "Auto" quiet.
+
+### Not checked
+
+- The real panel with the camera running: "Starting camera…" turning to "Live", "In use by another app" during a call, and how long the panel takes to open. The Debug copy has no Camera access and the installed app wasn't driven.
+- The panel growing by a line the moment a slider is first moved by hand, under a real drag.
+- Pop Out as a symbol alone: nothing real is long enough to force it. Dropping the shortcut was seen, with a made-up one.
+- VoiceOver, the keyboard, Increase Contrast, Reduce Transparency and Reduce Motion, live. A second display and the rightmost menu bar position.
+- The real light: nothing was sent to it.
+
+### For the owner's review
+
+1. Open the panel twice: "Starting camera…", then the red dot and "Live", with nothing over the picture.
+2. Open it during a call: "In use by another app".
+3. Pop Out and Put Back, from the button and the shortcut. Close the panel while it's live and watch the row as it fades.
+4. Move the brightness only: Use Auto appears beside it alone, and the line says "Manual until the light turns off". Use Auto puts it back.
+5. Switch the light off and move the temperature ("Levels for next time", and the light stays off), then the brightness (it comes on).
+6. Hold a level well off the curve for 10 seconds: Keep, then Undo.
+7. The Lighting card on the MX Brio page, which shares these rows.
+8. The KVM switched away, and back.
+
+The question this phase has to answer: at the desk, does a clear picture earn the extra row?

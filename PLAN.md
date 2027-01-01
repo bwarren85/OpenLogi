@@ -185,6 +185,16 @@ Key facts from reading the upstream code:
 
 **Done when:** every setting is still there, the camera's picture is whole and keeps running through a resize, and the user signs off the look. Built 23 Dec 2026; hardware checks and sign-off pending.
 
+## Phases 11 to 13: the "First light" redesign (added 1 Jan 2027)
+
+The owner's approved direction for three screens, in `docs/emmex-redesign/`. It changes views only: the camera session, the light's automation and transport, the bridge, the agent and the supported devices stay as they are. Built on the branch `feat/emmex-redesign`, one phase at a time, each reviewed in the installed app before the next starts. Not merged until the owner approves the whole.
+
+- **Phase 11, the menu bar panel** (`docs/plans/phase-11.md`): nothing over the picture; a status row under it that says when the camera is starting; a fixed place beside each light level for "Auto" or Use Auto; one line under the sliders saying how long the levels last.
+- **Phase 12, the MX Brio page:** one inspector with Frame, Light and Image sections, and a line saying which profile camera changes save to.
+- **Phase 13, the mouse page:** the mouse's own render stays the button map, with its dots clickable; the app being edited is named above the map; the settings column leads with what the open app changes.
+
+**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027; review pending.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -257,3 +267,12 @@ Phase 10 (23 Dec 2026), which replaces the entries it contradicts:
 - A fresh launch opens on the first shown device, so opening the window at launch never starts the camera, or the key light with it. The device last shown isn't remembered across launches.
 - Settings are in glass panels, with a still grey light behind them at half the strength first tried. The camera's picture glows in the window behind the stage.
 - The window has a tab for each device in `DeviceID.shown`: the MX Master 4 and the MX Brio, and the MX Anywhere 3S when it's added back.
+
+Phase 11 (1 Jan 2027), which replaces the entries it contradicts:
+
+- The redesign in `docs/emmex-redesign/` is the direction where it differs from `DESIGN.md`, which is brought into line phase by phase.
+- Nothing is drawn over the panel's picture. The camera's status and Pop Out are a row under it, and the row says "Starting camera…" until the preview runs.
+- The capsule sliders keep their drawing. Beside each value there's a fixed place for "Auto" or a Use Auto button, and one line under both sliders says how long the levels last. The Keep offer takes that line's place when the model has one.
+- The status row's text is 12 pt in, in line with the cards' text, not the 8 pt the redesign drew.
+- At each phase's review the branch is installed over the app in `/Applications` with `scripts/install.sh`. Going back is the same script from `master`.
+- The inspector in Phase 12 is one glass surface with headed groups, which takes back Phase 10's separate glass panels.
