@@ -245,9 +245,10 @@ struct ButtonMapCrowdingTests {
         #expect(crowded.callouts[.middle]?.height == 115)
     }
 
-    /// The map at its narrowest is 496 pt, with the settings beside it in a
-    /// 920 pt window: the render is then 124 pt wide, and Back and the thumb
-    /// wheel 13.5 pt apart.
+    /// The sizes the map has, and two narrower than any: 496 pt is what it
+    /// would have with the settings beside it at 920 pt, which a mouse's page
+    /// no longer does below 1060. The render is then 124 pt wide, and Back
+    /// and the thumb wheel 13.5 pt apart.
     @Test(arguments: sizes + [CGSize(width: 496, height: 360), CGSize(width: 496, height: 737)])
     func aClickOnOneButtonsDotIsNeverOnItsNeighbours(size: CGSize) throws {
         let layout = layout(size, gestures: [])
@@ -315,7 +316,8 @@ struct ButtonMapLabelTests {
         #expect(summary.spoken.contains("Swipe right: Next Desktop"))
     }
 
-    @Test func swipesWithNoPressAreCountedAsMore() throws {
+    /// Defensive: the bridge sends a press with every set of swipes.
+    @Test func swipesWithoutThePressTheBridgeAlwaysSendsAreCountedAsMore() throws {
         let binding = ControlBinding.gesture(directions: Array(Self.swipes.dropFirst()))
         let compact = try #require(ControlSummary(ButtonFixture.control(.gestureButton, binding), inApp: false).compact)
         #expect(compact.lead.text == "Launchpad")

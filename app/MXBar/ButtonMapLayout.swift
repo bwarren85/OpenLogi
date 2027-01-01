@@ -45,6 +45,8 @@ struct ButtonMapLayout {
 
     private let labels: [MouseControl: Label]
 
+    /// How wide a column of callouts is, either side of the render.
+    static let calloutWidth: CGFloat = 170
     private static let gap: CGFloat = 16
     /// How much of the stage's height the mouse may take.
     private static let heightShare: CGFloat = 0.78

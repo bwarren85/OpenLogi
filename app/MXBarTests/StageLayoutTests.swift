@@ -24,20 +24,38 @@ struct StageLayoutTests {
         #expect(StageLayout(windowWidth: 1060, panelsShown: true, narrowWidth: mouse).panels == .beside)
     }
 
+    /// The mouse on its page, laid out as the page does, in a window 700 pt
+    /// tall: its map is then 542 pt tall.
+    private func mouse(inWindow width: CGFloat, panelsShown: Bool) -> CGSize {
+        let layout = StageLayout(windowWidth: width, panelsShown: panelsShown,
+                                 narrowWidth: DevicePageKind.mouse.narrowWidth)
+        return ButtonMapLayout(size: CGSize(width: layout.stageWidth(inWindow: width), height: 542),
+                               aspect: 636.0 / 1024.0, markers: [:], labels: [:],
+                               calloutWidth: ButtonMapLayout.calloutWidth).image.size
+    }
+
     /// Why 1060: with the settings beside it, the least that gives the mouse
-    /// its full size in a window 700 pt tall. The settings take 376 pt, the
-    /// margins 48, the two columns of labels 372.
-    @Test func atItsNarrowWidthTheMouseIsFullSizeBesideItsSettings() {
-        let aspect = 636.0 / 1024.0
-        func mouse(window: CGFloat, height: CGFloat) -> CGSize {
-            StageLayout.fitted(aspect: aspect, in: CGSize(width: window - 376 - 48 - 372, height: height))
+    /// its full size. Just below it the settings are over the map, which
+    /// keeps its size too.
+    @Test(arguments: [919, 920, 921, 1059, 1060, 1061] as [CGFloat])
+    func theMouseIsFullSizeEitherSideOfItsNarrowWidth(width: CGFloat) {
+        let full = mouse(inWindow: 2000, panelsShown: true)
+        #expect(full.width > 260)
+        #expect(mouse(inWindow: width, panelsShown: true) == full)
+        #expect(mouse(inWindow: width, panelsShown: false) == full)
+    }
+
+    /// What tucking them any later would do.
+    @Test func settingsBesideTheMouseAnySoonerWouldSqueezeIt() {
+        func beside(_ width: CGFloat) -> CGFloat {
+            let stage = StageLayout(windowWidth: width, panelsShown: true, narrowWidth: 0).stageWidth(inWindow: width)
+            return ButtonMapLayout(size: CGSize(width: stage, height: 542), aspect: 636.0 / 1024.0, markers: [:],
+                                   labels: [:], calloutWidth: ButtonMapLayout.calloutWidth).image.width
         }
-        // 424 pt: the map's height in a window 700 pt tall, less the room its labels keep clear.
-        let full = mouse(window: 2000, height: 424)
-        #expect(mouse(window: StageLayout.mouseNarrowWidth, height: 424) == full)
-        #expect(mouse(window: StageLayout.mouseNarrowWidth - 20, height: 424).width < full.width)
-        // And at the camera's width it would be under half of that.
-        #expect(mouse(window: StageLayout.narrowWidth, height: 424).width < full.width / 2)
+        let full = mouse(inWindow: 2000, panelsShown: true).width
+        #expect(beside(StageLayout.mouseNarrowWidth) == full)
+        #expect(beside(StageLayout.mouseNarrowWidth - 20) < full)
+        #expect(beside(StageLayout.narrowWidth) < full / 2)
     }
 
     @Test func hiddenPanelsAreHiddenAtAnyWidth() {
@@ -147,6 +165,43 @@ struct PanelsChoiceTests {
         window.widthChanged(900)
         #expect(window.isNarrow(for: .mouse))
         #expect(window.isNarrow(for: .camera))
+    }
+
+    /// Just below, at and above each width, going from one page to the other
+    /// and back: what shows follows the page, and the saved choice is never
+    /// written by a resize or a change of page.
+    @MainActor @Test(arguments: [919, 920, 921, 1059, 1060, 1061] as [CGFloat], [false, true])
+    func goingBetweenThePagesKeepsTheSavedChoice(width: CGFloat, isHidden: Bool) {
+        let window = NarrowPanels()
+        window.widthChanged(1400)
+        window.widthChanged(width)
+        var saved = isHidden
+        func choice() -> PanelsChoice { PanelsChoice(isHidden: saved, isOpenWhileNarrow: window.isOpen) }
+        func shows(_ page: DevicePageKind) -> Bool {
+            choice().shows(isNarrow: window.isNarrow(for: page), tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+        }
+        func toggle(_ page: DevicePageKind) {
+            var choice = choice()
+            choice.toggle(isNarrow: window.isNarrow(for: page), tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+            (saved, window.isOpen) = (choice.isHidden, choice.isOpenWhileNarrow)
+        }
+        #expect(window.isNarrow(for: .mouse) == (width < 1060))
+        #expect(window.isNarrow(for: .camera) == (width < 920))
+        #expect(shows(.camera) == !isHidden)
+        window.pageChanged()
+        #expect(shows(.mouse) == (width >= 1060 && !isHidden))
+        if width < 1060 {
+            toggle(.mouse)
+            #expect(shows(.mouse))
+            #expect(saved == isHidden)
+        }
+        window.pageChanged()
+        #expect(shows(.camera) == !isHidden)
+        window.pageChanged()
+        #expect(shows(.mouse) == (width >= 1060 && !isHidden))
+        window.widthChanged(1400)
+        #expect(shows(.mouse) == !isHidden)
+        #expect(saved == isHidden)
     }
 
     /// Settings opened over a mouse's map stay open while the window is

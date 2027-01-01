@@ -129,10 +129,10 @@ struct ControlSummaryTests {
         #expect(!summary.isAppsOwn)
     }
 
-    /// Not a state the bridge returns: it fills a missing turn from All Apps
+    /// Defensive, and not a state the bridge returns: it fills a missing turn from All Apps
     /// when it reads, and saves both. If one ever arrived alone, the label
     /// says what that turn does, not that it follows.
-    @Test func aWheelWithOneTurnSetShowsAllAppsActionForTheOther() {
+    @Test func aHalfSetWheelTheBridgeNeverSendsIsStillReadSensibly() {
         let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
         let summary = ControlSummary(control(.thumbWheel, binding, ownDown: "Zoom Out"), inApp: true)
         #expect(summary.parts == [.up("Scroll Right"), .down("Zoom Out")])

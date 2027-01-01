@@ -79,6 +79,21 @@ struct StageLayout: Equatable {
     /// smaller than its own labels.
     static let mouseNarrowWidth: CGFloat = 1060
 
+    /// Between the stage and the window's edges, the panels, the banner and
+    /// the bottom bar.
+    static let margin: CGFloat = 24
+    /// How wide the inspector is.
+    static let panelColumnWidth: CGFloat = 360
+    /// Between the panels and the window's edge.
+    static let panelInset: CGFloat = 16
+    /// What the panels take from the window's trailing edge.
+    static let panelsWidth = panelColumnWidth + panelInset
+
+    /// How wide the stage is in a window this wide.
+    func stageWidth(inWindow width: CGFloat) -> CGFloat {
+        max(0, width - (panels == .beside ? Self.panelsWidth : 0) - 2 * Self.margin)
+    }
+
     let panels: Panels
 
     /// `narrowWidth` is the page's own: `DevicePageKind.narrowWidth`.

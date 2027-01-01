@@ -33,11 +33,11 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
 
     /// Between the stage and the window's edges, the panels, the banner and
     /// the bottom bar.
-    private static var margin: CGFloat { 24 }
+    private static var margin: CGFloat { StageLayout.margin }
     /// Between the panels and the window's edge.
-    private static var panelInset: CGFloat { 16 }
+    private static var panelInset: CGFloat { StageLayout.panelInset }
     /// What the panels take from the window's trailing edge.
-    private static var panelsWidth: CGFloat { Design.panelColumnWidth + panelInset }
+    private static var panelsWidth: CGFloat { StageLayout.panelsWidth }
 
     /// The settings as one inspector: `panelHeader` stays put, and `panels`
     /// is the section `section` names, scrolling under it. Without

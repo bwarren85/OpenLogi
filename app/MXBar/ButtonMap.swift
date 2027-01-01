@@ -20,9 +20,6 @@ struct ButtonMap: View {
     /// goes back to. Closed by a click elsewhere, it leaves focus there.
     @State private var returnsFocus = false
 
-    /// The callouts' column width either side of the render.
-    private static let calloutWidth: CGFloat = 170
-
     var body: some View {
         Group {
             if let art = buttons.art, let image = buttons.artImage {
@@ -55,7 +52,7 @@ struct ButtonMap: View {
                                          labels: Dictionary(uniqueKeysWithValues: shown.map {
                                              ($0.control, ButtonMapLayout.label(for: summary($0)))
                                          }),
-                                         calloutWidth: Self.calloutWidth)
+                                         calloutWidth: ButtonMapLayout.calloutWidth)
             ZStack(alignment: .topLeading) {
                 Image(nsImage: image)
                     .resizable()

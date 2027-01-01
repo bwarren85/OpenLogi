@@ -10,7 +10,7 @@ enum Design {
     /// Corner radius of the glass inspector beside a device.
     static let panelRadius: CGFloat = 16
     /// Width of the inspector.
-    static let panelColumnWidth: CGFloat = 360
+    static let panelColumnWidth = StageLayout.panelColumnWidth
 }
 
 /// A battery's charge as a small bar plus its percentage, coloured by level.
