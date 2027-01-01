@@ -7,6 +7,9 @@ struct CameraBottomBar: View {
     /// Without it there are no profiles to show, but the picture's own
     /// controls don't depend on the camera's settings being read.
     let panel: CameraPanel?
+    /// Whether there were profiles of the user's own when the camera's
+    /// settings were last read, for while they're being read again.
+    var hadOwnProfiles = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -17,9 +20,10 @@ struct CameraBottomBar: View {
                 PictureGroup()
             }
             // Its room is kept while any profile could take changes, so
-            // choosing another one doesn't resize the picture.
-            if let panel, panel.hasOwnProfiles {
-                SaveLine(profile: panel.saveTarget)
+            // neither choosing another one nor the settings arriving after a
+            // reconnect resizes the picture.
+            if panel?.hasOwnProfiles ?? hadOwnProfiles {
+                SaveLine(profile: panel?.saveTarget)
             }
         }
     }
@@ -37,7 +41,10 @@ private struct SaveLine: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .frame(maxWidth: 420)
-            .help(profile.map { "Changes to the camera’s settings are saved to “\($0)” as you make them" } ?? "")
+            .help(profile.map {
+                "Changes to the camera’s settings are saved to “\($0)” as you make them. "
+                    + "Resolution and frame rate are kept for the camera, not in a profile."
+            } ?? "")
             .accessibilityHidden(profile == nil)
     }
 }

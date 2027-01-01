@@ -11,6 +11,9 @@ struct CameraPanelView: View {
     @State private var choice = InspectorChoice()
     /// The point of the light's curve being edited.
     @State private var curvePoint: Int?
+    /// From the last time the camera's settings were read: they're read
+    /// again on every reconnect, and the bar shouldn't grow when they arrive.
+    @State private var hadOwnProfiles = false
 
     /// `nil` while the Brio isn't connected.
     private var camera: CameraModel? { model.page(of: .brio) == .camera ? cameraModel : nil }
@@ -24,7 +27,7 @@ struct CameraPanelView: View {
             CameraStage(isConnected: camera != nil, isMissing: camera == nil && model.brio != nil)
         } bottomBar: {
             if let camera {
-                CameraBottomBar(panel: camera.panel)
+                CameraBottomBar(panel: camera.panel, hadOwnProfiles: hadOwnProfiles)
             }
         } panelHeader: {
             CameraSectionPicker(section: Binding { section } set: { choice.choose($0) }, hasCamera: camera != nil)
@@ -34,6 +37,9 @@ struct CameraPanelView: View {
             }
         }
         .curveEditing(light, selection: $curvePoint)
+        .onChange(of: camera?.panel?.hasOwnProfiles, initial: true) { _, has in
+            if let has { hadOwnProfiles = has }
+        }
     }
 
     private var notices: [WindowNotice] {
