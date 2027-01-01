@@ -108,9 +108,12 @@ struct ButtonsStateTests {
         let mail = state.begin(isWrite: false)
         _ = state.show(app: Self.safari)
         let safari = state.begin(isWrite: false)
+        // Asked at once: Safari's own answer could put the problem back.
         _ = state.finish(mail, .panel(panel(Self.mail)))
-        _ = state.finish(safari, .failed("Couldn't read Safari."))
         #expect(state.problem.message == "Couldn't read Safari.")
+        #expect(state.shownPanel == nil)
+        _ = state.finish(safari, .panel(panel(Self.safari)))
+        #expect(state.problem.message == nil)
     }
 
     /// A change that didn't save is worth knowing whatever is shown by now.
