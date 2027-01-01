@@ -94,6 +94,7 @@
 				ButtonMapLayout.swift,
 				ButtonScope.swift,
 				CameraSaveTarget.swift,
+				CameraUse.swift,
 				ChartTagPlacement.swift,
 				CornerSnap.swift,
 				DeviceID.swift,

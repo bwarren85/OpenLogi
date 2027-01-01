@@ -6,29 +6,34 @@ import Foundation
 /// `AVCaptureDevice.isInUseByAnotherApplication` stays false while FaceTime
 /// streams from the MX Brio (macOS 26), so MXBar asks CoreMediaIO instead.
 /// Its answer counts this process too: ask while the preview is stopped.
+/// It can also have no answer, which is not the same as "nobody".
 enum CameraActivity {
     /// The property `CameraLive` listens to.
     nonisolated static var runningSomewhereAddress: CMIOObjectPropertyAddress {
         globalAddress(kCMIODevicePropertyDeviceIsRunningSomewhere)
     }
 
-    /// Whether another process is streaming from the camera, asked while this
-    /// process isn't. A "yes" is checked again shortly after, in case it was
-    /// this process's own session still winding down.
-    nonisolated static func isInUseElsewhere(uniqueID: String) -> Bool {
-        guard isRunningSomewhere(uniqueID: uniqueID) else { return false }
-        Thread.sleep(forTimeInterval: 0.3)
-        return isRunningSomewhere(uniqueID: uniqueID)
+    /// Whether another process is streaming from the camera, asked once,
+    /// while this process isn't. A camera CoreMediaIO doesn't list yet, or
+    /// whose state it won't give, is `unknown`: see `CameraUse.settled`.
+    nonisolated static func use(uniqueID: String) -> CameraUse {
+        guard let device = deviceID(forUID: uniqueID), let running = runningSomewhere(device) else {
+            return .unknown
+        }
+        return running ? .inUse : .free
     }
 
-    private nonisolated static func isRunningSomewhere(uniqueID: String) -> Bool {
-        guard let device = deviceID(forUID: uniqueID) else { return false }
-        return isRunningSomewhere(device)
-    }
-
+    /// For following a camera already found: one that can't be read counts
+    /// as not streaming.
     nonisolated static func isRunningSomewhere(_ device: CMIOObjectID) -> Bool {
+        runningSomewhere(device) == true
+    }
+
+    /// `nil` when CoreMediaIO wouldn't say.
+    private nonisolated static func runningSomewhere(_ device: CMIOObjectID) -> Bool? {
         var running: UInt32 = 0
-        return read(device, kCMIODevicePropertyDeviceIsRunningSomewhere, into: &running) && running != 0
+        guard read(device, kCMIODevicePropertyDeviceIsRunningSomewhere, into: &running) else { return nil }
+        return running != 0
     }
 
     nonisolated static func deviceID(forUID uniqueID: String) -> CMIOObjectID? {

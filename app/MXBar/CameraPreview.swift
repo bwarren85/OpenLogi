@@ -2,16 +2,19 @@ import AVFoundation
 import AppKit
 import Observation
 import SwiftUI
+import Synchronization
 
 /// The Brio's live preview: one capture session, shared by every preview on
 /// screen (the camera page and the floating panel), running while at least
 /// one of them is visible.
 ///
 /// The camera's format is only ever chosen while no other app is using the
-/// camera. On macOS a session resets the device to its preset's format when
-/// it starts unless this process holds the device's configuration lock, so
-/// the lock is held for as long as the preview runs: with a chosen mode when
-/// the camera was free, and with the format untouched when it wasn't.
+/// camera, and that has to be known: a camera CoreMediaIO can't yet answer
+/// for is treated as in use (see `CameraUse`). On macOS a session resets the
+/// device to its preset's format when it starts unless this process holds
+/// the device's configuration lock, so the lock is held for as long as the
+/// preview runs: with a chosen mode when the camera was free, and with the
+/// format untouched when it wasn't, or when there was no telling.
 @MainActor
 @Observable
 final class CameraPreview {
@@ -36,9 +39,9 @@ final class CameraPreview {
     private(set) var activeMode: PreviewMode?
     /// Another app was using the camera when the preview started.
     private(set) var sharesCamera = false
-    /// The preview left the other app's format alone. It only changes it when
-    /// a resolution is picked, never on its own.
-    private(set) var keptOtherAppsFormat = false
+    /// Why the preview left the camera's format alone, if it did. It only
+    /// changes another app's when a resolution is picked, never on its own.
+    private(set) var keptFormat: CameraUse.KeptFormat?
     /// The picture that stands in while the camera starts: see
     /// `LoadingPicture`. `nil` until the owner takes one.
     private(set) var loadingPicture: CGImage?
@@ -73,7 +76,12 @@ final class CameraPreview {
     /// camera, because it was just picked.
     @ObservationIgnored private var picked = false
     /// Counts starts and stops, so only the latest start's result is taken.
-    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var generation = 0 {
+        didSet { latest.withLock { $0 = generation } }
+    }
+    /// `generation`, for the session queue: a start that's waiting on
+    /// CoreMediaIO gives up once it's no longer the latest.
+    @ObservationIgnored private let latest = Mutex(0)
 
     private enum Keys {
         static let mirrored = "preview.mirrored"
@@ -219,7 +227,8 @@ final class CameraPreview {
         let preferred = preferred
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked)
+            let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked,
+                                   generation: generation)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.started(outcome, generation: generation) }
             }
@@ -251,7 +260,7 @@ final class CameraPreview {
         var modes: [PreviewMode] = []
         var active: PreviewMode?
         var sharesCamera = false
-        var keptOtherAppsFormat = false
+        var keptFormat: CameraUse.KeptFormat?
     }
 
     /// Take the result of the start numbered `generation`.
@@ -261,12 +270,13 @@ final class CameraPreview {
         modes = outcome.modes
         activeMode = outcome.active
         sharesCamera = outcome.sharesCamera
-        keptOtherAppsFormat = outcome.keptOtherAppsFormat
+        keptFormat = outcome.keptFormat
         status = outcome.failure ?? .running
     }
 
     /// Build and start the session. Runs on `sessionQueue`.
-    nonisolated private func run(uniqueID: String, preferred: PreviewMode?, picked: Bool) -> Outcome {
+    nonisolated private func run(uniqueID: String, preferred: PreviewMode?, picked: Bool,
+                                 generation: Int) -> Outcome {
         guard let device = AVCaptureDevice(uniqueID: uniqueID) else {
             return Outcome(failure: .unavailable)
         }
@@ -279,11 +289,19 @@ final class CameraPreview {
         var outcome = Outcome(modes: PreviewFormats.offered(by: device))
         // Asked before this session starts, so any use is another app's.
         // (`isInUseByAnotherApplication` stays false while FaceTime streams.)
-        let otherAppHasIt = CameraActivity.isInUseElsewhere(uniqueID: uniqueID)
-        outcome.sharesCamera = otherAppHasIt
-        // Another app's format only changes when a resolution was just picked.
-        let setsFormat = !otherAppHasIt || picked
-        outcome.keptOtherAppsFormat = !setsFormat
+        // CoreMediaIO may not list a camera that has only just come back, so
+        // it's asked a few times, here on the session's queue.
+        let isCurrent = { self.latest.withLock { $0 } == generation }
+        let use = CameraUse.settled(probe: { CameraActivity.use(uniqueID: uniqueID) },
+                                    pause: { Thread.sleep(forTimeInterval: $0) }, isCurrent: isCurrent)
+        // Stopped or restarted while it waited: the result would be dropped.
+        guard isCurrent() else { return Outcome(failure: .idle) }
+        outcome.sharesCamera = use == .inUse
+        // Another app's format only changes when a resolution was just
+        // picked, and a camera nobody can answer for is treated as another
+        // app's.
+        let setsFormat = use.setsFormat(picked: picked)
+        outcome.keptFormat = use.keptFormat(picked: picked)
 
         session.beginConfiguration()
         guard session.canAddInput(input) else {
@@ -380,12 +398,12 @@ extension CameraPreview {
     /// A preview that says it's running at `active` and never opens a camera,
     /// for looking at the camera's views without one.
     static func standIn(modes: [PreviewMode], active: PreviewMode?, sharesCamera: Bool = false,
-                        keptOtherAppsFormat: Bool = false) -> CameraPreview {
+                        keptFormat: CameraUse.KeptFormat? = nil) -> CameraPreview {
         let preview = CameraPreview()
         preview.modes = modes
         preview.activeMode = active
         preview.sharesCamera = sharesCamera
-        preview.keptOtherAppsFormat = keptOtherAppsFormat
+        preview.keptFormat = keptFormat
         preview.status = modes.isEmpty ? .idle : .running
         return preview
     }

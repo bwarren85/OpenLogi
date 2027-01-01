@@ -439,8 +439,10 @@ private struct StreamRows: View {
         }
         .disabled(isResting)
         VStack(alignment: .leading, spacing: 4) {
-            if preview.keptOtherAppsFormat {
+            if preview.keptFormat == .forOtherApp {
                 Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
+            } else if preview.keptFormat == .unsure {
+                Text("Emmex couldn’t tell whether another app is using the camera, so the preview kept its resolution. Picking one here sets it.")
             } else if preview.sharesCamera {
                 Text("This resolution also applies to the other app using the camera.")
             } else {

@@ -17,6 +17,7 @@ enum InspectorExample: String, CaseIterable {
     case frameReading = "L Frame, reading"
     case frameUnreadable = "L Frame, unreadable"
     case frameShared = "L Frame, 4K, narrow view, slow link, shared"
+    case frameUnsure = "L Frame, no telling who has the camera"
     case frameInLight = "L Frame, light appearance"
     case image = "N Image"
     case imageByHand = "N Image, set by hand"
@@ -65,7 +66,12 @@ enum InspectorExample: String, CaseIterable {
                 camera: .standIn(panel: .standIn(fov: .narrow, slowLink: SlowLink(
                     speed: "USB 2.0 (480 Mbps)", capable: "USB 3.0 (5 Gbps)"))),
                 preview: .standIn(modes: .standIn, active: PreviewMode(width: 3840, height: 2160, fps: 30),
-                                  sharesCamera: true, keptOtherAppsFormat: true))
+                                  sharesCamera: true, keptFormat: .forOtherApp))
+        case .frameUnsure:
+            InspectorStandIn(
+                section: .frame,
+                preview: .standIn(modes: .standIn, active: PreviewMode(width: 1920, height: 1080, fps: 30),
+                                  keptFormat: .unsure))
         case .frameInLight:
             InspectorStandIn(section: .frame, scheme: .light)
         case .image:
