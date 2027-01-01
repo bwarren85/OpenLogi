@@ -186,7 +186,11 @@ private struct FramingGestures: ViewModifier {
                 watchScrolling()
                 if !isConnected { forgetGestures() }
             }
-            .onDisappear { scroll.stop(saving: isConnected) }
+            .onDisappear {
+                scroll.stop(saving: isConnected)
+                // The window closed, perhaps with the picture still held.
+                endGestures()
+            }
             .pointerStyle(pointerStyle)
             .overlay(alignment: .bottom) {
                 if showsZoomHint {
@@ -213,8 +217,10 @@ private struct FramingGestures: ViewModifier {
         }
     }
 
-    /// Another tab was chosen, perhaps in the middle of a gesture that now
-    /// never ends. What it set is saved, unless the camera is gone.
+    /// Another tab was chosen, or the window closed, perhaps in the middle
+    /// of a gesture that now never ends. What it set is saved, unless the
+    /// camera is gone: the camera already has it, and left unsaved it would
+    /// ride along with the next change that is saved.
     private func endGestures() {
         if isConnected { sent.keys.forEach(save) }
         forgetGestures()
