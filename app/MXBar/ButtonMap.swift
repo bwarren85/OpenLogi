@@ -33,6 +33,9 @@ struct ButtonMap: View {
         }
         // An editor left open would be changing the profile before's button.
         .onChange(of: buttons.app) { editing = nil }
+        // The settings have come over the map, perhaps over the callout an
+        // open editor hangs from.
+        .onChange(of: covered) { if covered > 0 { editing = nil } }
     }
 
     // MARK: Picture
@@ -73,7 +76,7 @@ struct ButtonMap: View {
                 }
                 // On top of everything, so a click on the button itself is a click on its callout.
                 ForEach(shown, id: \.control) { state in
-                    if let point = layout.points[state.control], !layout.isDotCovered(state.control, by: covered) {
+                    if let point = layout.points[state.control], layout.isDotInReach(state.control, under: covered) {
                         dotTarget(state.control, radius: layout.targetRadius(for: state.control))
                             .position(point)
                     }

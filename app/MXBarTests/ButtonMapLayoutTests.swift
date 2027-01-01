@@ -97,7 +97,7 @@ struct ButtonMapLayoutTests {
     @Test func nothingIsCoveredWhileThePanelsAreBesideTheStage() {
         let layout = layout()
         #expect(layout.points.keys.allSatisfy {
-            !layout.isCalloutCovered($0, by: 0) && !layout.isDotCovered($0, by: 0)
+            !layout.isCalloutCovered($0, by: 0) && layout.isDotInReach($0, under: 0)
         })
     }
 
@@ -115,8 +115,21 @@ struct ButtonMapLayoutTests {
         let layout = layout(CGSize(width: 760, height: 500))
         let dot = try #require(layout.points[.back])
         let covered = layout.size.width - dot.x + 1
-        #expect(layout.isDotCovered(.back, by: covered))
+        #expect(!layout.isDotInReach(.back, under: covered))
         #expect(!layout.isCalloutCovered(.back, by: covered))
+    }
+
+    /// Its editor opens from its label, so a dot in view with its label
+    /// under the panels would open an editor nobody can see.
+    @Test func aDotInViewIsOutOfReachWithItsLabelCovered() throws {
+        let layout = layout(CGSize(width: 900, height: 600))
+        let dot = try #require(layout.points[.middle])
+        let label = try #require(layout.callouts[.middle])
+        // Panels that stop between the dot and the end of its label.
+        let covered = layout.size.width - (dot.x + label.maxX) / 2
+        #expect(dot.x < label.maxX)
+        #expect(layout.isCalloutCovered(.middle, by: covered))
+        #expect(!layout.isDotInReach(.middle, under: covered))
     }
 
     @Test func aControlWithoutAMarkerHasNoLine() {

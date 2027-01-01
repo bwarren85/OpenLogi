@@ -91,9 +91,12 @@ struct ButtonMapLayout {
         covered > 0 && (callouts[control]?.maxX ?? 0) > size.width - covered
     }
 
-    /// Whether a control's dot on the mouse is under those panels.
-    func isDotCovered(_ control: MouseControl, by covered: CGFloat) -> Bool {
-        covered > 0 && (points[control]?.x ?? 0) > size.width - covered
+    /// Whether a control's dot on the mouse can be clicked with those panels
+    /// over the stage: it's in view, and so is its callout, which is where
+    /// its editor opens from.
+    func isDotInReach(_ control: MouseControl, under covered: CGFloat) -> Bool {
+        guard covered > 0 else { return true }
+        return (points[control]?.x ?? 0) <= size.width - covered && !isCalloutCovered(control, by: covered)
     }
 
     func leader(for control: MouseControl) -> Leader? {
