@@ -38,6 +38,8 @@ struct CameraConnectionTests {
         case awayAndBack
         /// Moved to another port between two of the agent's scans.
         case anotherID
+        /// A different camera, with settings of its own, and no gap.
+        case anotherCamera
     }
 
     private func connect() async {
@@ -52,10 +54,23 @@ struct CameraConnectionTests {
             model.seen("A")
         case .anotherID:
             model.seen("B")
+        case .anotherCamera:
+            bridge.plug("two")
+            model.seen("B")
         }
     }
 
     private func settled() async -> Bool { await eventually { !model.isWorking } }
+
+    /// Holds the camera's queue with a read, for calls to wait behind.
+    private func busyQueue() async -> FakeBridge.Door {
+        let door = bridge.hold(.cameraPanel)
+        model.refresh()
+        #expect(await eventually { door.hasArrived })
+        return door
+    }
+
+    private var sendsLive: Bool { bridge.calls.contains { if case .preview = $0 { true } else { false } } }
 
     /// What the picture's gestures do with what they have to save.
     private func save(_ values: [Control: Int32]) { values.forEach { model.commit($0, $1) } }
@@ -119,8 +134,8 @@ struct CameraConnectionTests {
     }
 
     /// A pinch leaves the pointer where it was, so the next often begins at
-    /// the same point. The view says an interrupted one is over, as it says
-    /// of one let go; sometimes both.
+    /// the same point. This covers what follows from being told a pinch is
+    /// over. That SwiftUI says so of an interrupted one is for the desk.
     @Test(arguments: [false, true])
     func aPinchAtTheSamePointAfterAnInterruptedOneCounts(isFinishedFirst: Bool) async {
         await connect()
@@ -169,23 +184,29 @@ struct CameraConnectionTests {
         #expect(await eventually { bridge.writes == [.commit(.zoom, 300)] })
     }
 
-    /// A slider or gesture that goes on sending live values.
+    /// A slider or gesture that goes on sending live values. The glide's
+    /// tick is taken here, so nothing hangs on a timer.
     @Test(arguments: Change.allCases)
-    func liveValuesForTheCameraBeforeAreNotSent(change: Change) async throws {
+    func liveValuesForTheCameraBeforeAreNotSent(change: Change) async {
         await connect()
         let connection = model.connection
         replace(change)
         #expect(await settled())
         model.drag(.zoom, to: 400, on: connection)
-        // Several of the glide's ticks.
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(!bridge.calls.contains { if case .preview = $0 { true } else { false } })
+        #expect(!model.glide())
+        // Anything sent would be done before this is.
+        model.refresh()
+        #expect(await settled())
+        #expect(!sendsLive)
     }
 
     @Test func liveValuesForTheCameraThatIsThereAreSent() async {
         await connect()
         model.drag(.zoom, to: 400, on: model.connection)
-        #expect(await eventually { bridge.calls.contains { if case .preview = $0 { true } else { false } } })
+        #expect(model.glide())
+        model.refresh()
+        #expect(await settled())
+        #expect(sendsLive)
     }
 
     // MARK: Calls already waiting
@@ -195,9 +216,7 @@ struct CameraConnectionTests {
     @Test(arguments: Change.allCases)
     func aWriteStillWaitingWhenTheCameraChangesIsNotMade(change: Change) async {
         await connect()
-        let door = bridge.hold(.cameraPanel)
-        model.refresh()
-        #expect(await eventually { door.hasArrived })
+        let door = await busyQueue()
         model.commit(.zoom, 300)
         model.setAuto(.focus, on: true)
         replace(change)
@@ -211,18 +230,16 @@ struct CameraConnectionTests {
     }
 
     /// A live value waits in the same queue.
-    @Test func aLiveValueStillWaitingWhenTheCameraChangesIsNotSent() async throws {
+    @Test(arguments: Change.allCases)
+    func aLiveValueStillWaitingWhenTheCameraChangesIsNotSent(change: Change) async {
         await connect()
-        let door = bridge.hold(.cameraPanel)
-        model.refresh()
-        #expect(await eventually { door.hasArrived })
+        let door = await busyQueue()
         model.drag(.zoom, to: 400, on: model.connection)
-        // Long enough for the glide to have queued one.
-        try await Task.sleep(for: .milliseconds(150))
-        replace(.anotherID)
+        #expect(model.glide())
+        replace(change)
         door.open()
         #expect(await settled())
-        #expect(!bridge.calls.contains { if case .preview = $0 { true } else { false } })
+        #expect(!sendsLive)
     }
 
     /// What can't be helped from here: a write already inside the bridge is
@@ -239,16 +256,100 @@ struct CameraConnectionTests {
         #expect(model.panel == nil)
     }
 
-    /// Renaming a saved profile isn't the camera's, so it isn't lost.
-    @Test func aProfileRenamedAsTheCameraChangesIsStillRenamed() async {
+    // MARK: What's saved for each camera
+
+    private static let hd = PreviewMode(width: 1280, height: 720, fps: 30)
+    private static let uhd = PreviewMode(width: 3840, height: 2160, fps: 30)
+
+    /// A change to what's saved for a camera, and nothing else.
+    enum SavedChange: CaseIterable { case delete, rename, previewMode }
+
+    /// Two cameras with a profile of the same name, each its own.
+    private func saveBoth() {
+        bridge.save(.init(profiles: ["Desk": [.zoom: 150]], previewMode: Self.hd), for: "one")
+        bridge.save(.init(profiles: ["Desk": [.zoom: 350]], previewMode: Self.hd), for: "two")
+    }
+
+    private func make(_ change: SavedChange) {
+        switch change {
+        case .delete: model.deleteProfile("Desk")
+        case .rename: model.renameProfile("Desk", to: "Office")
+        case .previewMode: model.setPreviewMode(Self.uhd)
+        }
+    }
+
+    /// The defect: the bridge looks for the camera as it runs the call, so
+    /// deleting one camera's Desk deleted the other's.
+    @Test(arguments: SavedChange.allCases, Change.allCases)
+    func aSavedChangeStillWaitingIsMadeToNoCamera(saved: SavedChange, change: Change) async {
+        saveBoth()
+        let before = (bridge.saved(for: "one"), bridge.saved(for: "two"))
         await connect()
-        let door = bridge.hold(.cameraPanel)
-        model.refresh()
-        #expect(await eventually { door.hasArrived })
-        model.renameProfile("Desk", to: "Office")
-        replace(.anotherID)
+        let door = await busyQueue()
+        make(saved)
+        replace(change)
         door.open()
         #expect(await settled())
-        #expect(bridge.count(.rename) == 1)
+        #expect(bridge.saved(for: "one") == before.0)
+        #expect(bridge.saved(for: "two") == before.1)
+        // The camera that's there is on show, with its profile.
+        #expect(model.panel?.profiles.map(\.id) == ["Desk"])
+        #expect(model.problem == nil)
+    }
+
+    /// Gone, and not back: nothing changes, nothing is left working, and the
+    /// change is not made when the camera returns.
+    @Test(arguments: SavedChange.allCases)
+    func aSavedChangeStillWaitingWhenTheCameraGoesIsNotMade(saved: SavedChange) async {
+        saveBoth()
+        let before = bridge.saved(for: "one")
+        await connect()
+        let door = await busyQueue()
+        make(saved)
+        bridge.plug(nil)
+        model.seen(nil)
+        door.open()
+        #expect(await settled())
+        #expect(model.panel == nil)
+        #expect(model.problem == nil)
+        bridge.plug("one")
+        await connect()
+        #expect(bridge.saved(for: "one") == before)
+        #expect(model.panel?.profiles.map(\.id) == ["Desk"])
+    }
+
+    @Test func savedChangesAreMadeToTheCameraTheyAreFor() async {
+        saveBoth()
+        let other = bridge.saved(for: "two")
+        await connect()
+        // The agent reporting the same camera again is no change of camera.
+        let door = await busyQueue()
+        make(.rename)
+        make(.previewMode)
+        model.seen("A")
+        door.open()
+        #expect(await settled())
+        #expect(bridge.saved(for: "one") == .init(profiles: ["Office": [.zoom: 150]], previewMode: Self.uhd))
+        model.deleteProfile("Office")
+        #expect(await settled())
+        #expect(bridge.saved(for: "one").profiles.isEmpty)
+        #expect(model.panel?.profiles.isEmpty == true)
+        #expect(bridge.saved(for: "two") == other)
+    }
+
+    /// What can't be helped from here: a deletion already inside the bridge
+    /// is made, to the camera it was for. Its answer changes nothing.
+    @Test func aDeletionAlreadyInTheBridgeIsMadeToItsOwnCamera() async {
+        saveBoth()
+        await connect()
+        let door = bridge.hold(.delete)
+        make(.delete)
+        #expect(await eventually { door.hasArrived })
+        replace(.anotherCamera)
+        door.open()
+        #expect(await settled())
+        #expect(bridge.saved(for: "one").profiles.isEmpty)
+        #expect(bridge.saved(for: "two").profiles.keys.sorted() == ["Desk"])
+        #expect(model.panel?.profiles.map(\.id) == ["Desk"])
     }
 }

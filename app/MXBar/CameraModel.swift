@@ -120,22 +120,21 @@ final class CameraModel {
     }
 
     func renameProfile(_ from: String, to: String) {
-        run(reachesCamera: false) { try $0.renameProfile(from: from, to: to) }
+        run { try $0.renameProfile(from: from, to: to) }
     }
 
     func deleteProfile(_ name: String) {
-        run(reachesCamera: false) { try $0.deleteProfile(name: name) }
+        run { try $0.deleteProfile(name: name) }
     }
 
+    /// Save the resolution just picked for the preview.
     func setPreviewMode(_ mode: PreviewMode) {
         guard let bridge else { return ignore() }
         let ticket = state.ticket
         queue.async {
-            let result = Result { try bridge.setPreviewMode(mode: mode) }
+            let result = self.isLive(ticket) ? Result { try bridge.setPreviewMode(mode: mode) } : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    if case .failure(let error) = result { self.state.failed(ticket, describe(error)) }
-                }
+                MainActor.assumeIsolated { if case .failure(let error) = result { self.state.failed(ticket, describe(error)) } }
             }
         }
     }
@@ -168,10 +167,12 @@ final class CameraModel {
     }
 
     /// One tick: move each control a share of the way to its target, and send
-    /// the ones whose value changed in one batch.
-    private func glide() {
+    /// the ones whose value changed in one batch. Returns whether one was
+    /// sent, for the tests, which take their own ticks.
+    @discardableResult
+    func glide() -> Bool {
         // A write still on its way: skip this tick rather than queue up.
-        guard !glideWriteInFlight else { return }
+        guard !glideWriteInFlight else { return false }
         var values: [ControlValue] = []
         for (control, target) in targets {
             guard let shown = gliding[control] else { continue }
@@ -189,9 +190,12 @@ final class CameraModel {
             // Everything has arrived: rest until the next move.
             glideTimer?.invalidate()
             glideTimer = nil
-            return
+            return false
         }
-        guard let bridge else { return ignore() }
+        guard let bridge else {
+            ignore()
+            return false
+        }
         glideWriteInFlight = true
         let batch = values
         let ticket = state.ticket
@@ -202,6 +206,7 @@ final class CameraModel {
                 MainActor.assumeIsolated { self.glideWriteInFlight = false }
             }
         }
+        return true
     }
 
     /// The camera is still on the connection `ticket` is for.
@@ -209,16 +214,18 @@ final class CameraModel {
         live.withLock { $0 } == ticket
     }
 
-    /// Run a bridge call that returns the updated panel. One that reads or
-    /// writes the camera is dropped if the camera has been replaced by the
-    /// time its turn comes: the bridge sends it to whichever one is there.
-    /// One already in the bridge can't be called back. A change to the saved
-    /// profiles alone isn't the camera's, and goes through.
-    private func run(reachesCamera: Bool = true, _ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
+    /// Run a bridge call that returns the updated panel. It's dropped if the
+    /// camera has been replaced by the time its turn comes: the bridge looks
+    /// for the camera as it runs the call, and the saved profiles are kept
+    /// per camera, so even a change to those alone would be made to whichever
+    /// one is there. Nothing is said of it: what it would have changed is on
+    /// show as it was when the camera is back. One already in the bridge
+    /// can't be called back.
+    private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
         let ticket = state.begin()
         queue.async {
-            let result = !reachesCamera || self.isLive(ticket) ? Result { try call(bridge) } : nil
+            let result = self.isLive(ticket) ? Result { try call(bridge) } : nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.finish(ticket, result) }
             }

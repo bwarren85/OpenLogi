@@ -7,7 +7,8 @@ import Synchronization
 final class FakeBridge: Bridge, @unchecked Sendable {
     /// What was asked of it, in order.
     enum Call: Equatable {
-        case cameraPanel, commit(Control, Int32), preview([ControlValue]), setAuto, rename
+        case cameraPanel, commit(Control, Int32), preview([ControlValue]), setAuto
+        case applyProfile, rename, delete, setPreviewMode(PreviewMode)
         case pointerPanel, setWheelHold, bindingsPanel, resetControl
     }
 
@@ -15,6 +16,20 @@ final class FakeBridge: Bridge, @unchecked Sendable {
         var calls: [Call] = []
         var wheelHold: WheelHoldSetting?
         var failsWrites = false
+        var failingReads = 0
+        /// The serial of the camera that's plugged in.
+        var camera: String? = "one"
+        /// What's saved for each camera, by its serial.
+        var saved: [String: CameraConfig] = [:]
+        /// What each camera is set to.
+        var live: [String: [Control: Int32]] = [:]
+    }
+
+    /// What's saved for one camera.
+    struct CameraConfig: Equatable {
+        var controls: [Control: Int32] = [:]
+        var profiles: [String: [Control: Int32]] = [:]
+        var previewMode: PreviewMode?
     }
 
     private let state: Mutex<State>
@@ -42,7 +57,15 @@ final class FakeBridge: Bridge, @unchecked Sendable {
     var writes: [Call] { calls.filter { if case .commit = $0 { true } else { false } } }
 
     func count(_ call: Call) -> Int { calls.count { $0 == call } }
-    func failWrites() { state.withLock { $0.failsWrites = true } }
+    func failWrites(_ fails: Bool = true) { state.withLock { $0.failsWrites = fails } }
+    /// The next `count` reads of the mouse's settings fail.
+    func failReads(_ count: Int) { state.withLock { $0.failingReads = count } }
+
+    /// Plug in the camera with this serial, or none.
+    func plug(_ serial: String?) { state.withLock { $0.camera = serial } }
+    func saved(for serial: String) -> CameraConfig { state.withLock { $0.saved[serial] ?? CameraConfig() } }
+    func save(_ config: CameraConfig, for serial: String) { state.withLock { $0.saved[serial] = config } }
+    func live(_ control: Control, on serial: String) -> Int32? { state.withLock { $0.live[serial]?[control] } }
 
     /// The next `call` waits inside the bridge, after reading what it reads,
     /// until the door is opened (or ten seconds, so a failing test ends).
@@ -64,35 +87,88 @@ final class FakeBridge: Bridge, @unchecked Sendable {
 
     // MARK: Camera
 
-    /// Zoomed in, so pan and tilt have somewhere to go.
-    static let camera = CameraPanel(
-        controls: [
-            ControlInfo(control: .zoom, min: 100, max: 400, default: 100, current: 200, choices: []),
-            ControlInfo(control: .pan, min: -36000, max: 36000, default: 0, current: 0, choices: []),
-            ControlInfo(control: .tilt, min: -36000, max: 36000, default: 0, current: 0, choices: []),
-        ],
-        autos: [], fov: .wide, profiles: [], activeProfile: nil, previewMode: nil, slowLink: nil)
+    // As the real one does: a call is for whichever camera is plugged in as
+    // it starts, and what it saves is saved under that camera's serial.
+
+    /// The camera a call is for.
+    private func connected() throws -> String {
+        guard let serial = state.withLock({ $0.camera }) else { throw CameraError.NotConnected }
+        return serial
+    }
+
+    /// Zoomed in until it's told otherwise, so pan and tilt have somewhere
+    /// to go.
+    private func panel(_ serial: String) -> CameraPanel {
+        let (saved, live) = state.withLock { ($0.saved[serial] ?? CameraConfig(), $0.live[serial] ?? [:]) }
+        return CameraPanel(
+            controls: [
+                ControlInfo(control: .zoom, min: 100, max: 400, default: 100, current: live[.zoom] ?? 200, choices: []),
+                ControlInfo(control: .pan, min: -36000, max: 36000, default: 0, current: live[.pan] ?? 0, choices: []),
+                ControlInfo(control: .tilt, min: -36000, max: 36000, default: 0, current: live[.tilt] ?? 0, choices: []),
+            ],
+            autos: [], fov: .wide, profiles: saved.profiles.keys.sorted().map { Profile(id: $0, builtin: false) },
+            activeProfile: nil, previewMode: saved.previewMode, slowLink: nil)
+    }
+
+    /// A change to what's saved for the camera that's there.
+    private func change(_ call: Call, _ body: (inout CameraConfig, inout [Control: Int32]) throws -> Void) throws -> CameraPanel {
+        let serial = try connected()
+        did(call)
+        try state.withLock { state in
+            if state.failsWrites { throw CameraError.Config(message: "No") }
+            try body(&state.saved[serial, default: CameraConfig()], &state.live[serial, default: [:]])
+        }
+        return panel(serial)
+    }
 
     override func cameraPanel() throws -> CameraPanel {
+        let panel = panel(try connected())
         did(.cameraPanel)
-        return Self.camera
+        return panel
     }
 
     override func commitControl(control: Control, value: Int32) throws -> CameraPanel {
-        did(.commit(control, value))
-        return Self.camera
+        try change(.commit(control, value)) { saved, live in
+            live[control] = value
+            saved.controls[control] = value
+        }
     }
 
-    override func previewControls(values: [ControlValue]) throws { did(.preview(values)) }
+    override func previewControls(values: [ControlValue]) throws {
+        let serial = try connected()
+        did(.preview(values))
+        state.withLock { state in
+            for value in values { state.live[serial, default: [:]][value.control] = value.value }
+        }
+    }
 
     override func setAuto(mode: Auto, on: Bool) throws -> CameraPanel {
-        did(.setAuto)
-        return Self.camera
+        try change(.setAuto) { _, _ in }
+    }
+
+    override func applyProfile(id: String) throws -> CameraPanel {
+        try change(.applyProfile) { saved, live in
+            guard let profile = saved.profiles[id] else { throw CameraError.UnknownProfile(name: id) }
+            live.merge(profile) { $1 }
+            saved.controls.merge(profile) { $1 }
+        }
     }
 
     override func renameProfile(from: String, to: String) throws -> CameraPanel {
-        did(.rename)
-        return Self.camera
+        try change(.rename) { saved, _ in
+            guard let profile = saved.profiles.removeValue(forKey: from) else {
+                throw CameraError.UnknownProfile(name: from)
+            }
+            saved.profiles[to] = profile
+        }
+    }
+
+    override func deleteProfile(name: String) throws -> CameraPanel {
+        try change(.delete) { saved, _ in saved.profiles[name] = nil }
+    }
+
+    override func setPreviewMode(mode: PreviewMode) throws {
+        _ = try change(.setPreviewMode(mode)) { saved, _ in saved.previewMode = mode }
     }
 
     // MARK: A mouse whose Back button can hold to scroll
@@ -102,6 +178,11 @@ final class FakeBridge: Bridge, @unchecked Sendable {
     override func pointerPanel(mouse: MouseId) throws -> PointerPanel {
         let hold = state.withLock { $0.wheelHold }
         did(.pointerPanel)
+        let fails = state.withLock { state in
+            defer { state.failingReads = max(0, state.failingReads - 1) }
+            return state.failingReads > 0
+        }
+        if fails { throw PointerError.Device(message: "No") }
         return Self.pointer(hold)
     }
 
