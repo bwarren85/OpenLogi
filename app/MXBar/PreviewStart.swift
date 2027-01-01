@@ -8,10 +8,11 @@ protocol PreviewHardware {
     /// Take the camera's configuration lock. `false` if it can't be had.
     func lock() -> Bool
     func unlock()
-    /// Put the camera in the session, with its configuration left open.
+    /// Put the camera in the session, with its configuration left open, and
+    /// find the format to choose, so that `setFormat` only has to set it.
     /// `false` if it can't be added, with nothing left open.
     func open() -> Bool
-    /// Choose the saved format. It takes effect as the configuration closes.
+    /// Set the saved format. It takes effect as the configuration closes.
     func setFormat()
     /// Close the configuration, leaving the session stopped.
     func close()
@@ -25,8 +26,9 @@ protocol PreviewHardware {
 /// doesn't stop it: the lock is over the camera's settings, not its stream.
 /// So whether the camera is free is asked twice, before anything is touched
 /// and again with the lock held, right before the format is chosen. What's
-/// left is the moment between that second answer and the configuration
-/// closing, which nothing in AVFoundation or CoreMediaIO can hold shut.
+/// left is the time from that second answer, through the format and its frame
+/// durations being set, to the configuration closing, which is when they're
+/// applied. Nothing in AVFoundation or CoreMediaIO can hold that shut.
 struct PreviewStart: Equatable {
     enum Ending: Equatable {
         /// Running, with the lock held for as long as it does.

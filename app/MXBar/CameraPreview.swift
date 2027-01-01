@@ -313,13 +313,20 @@ final class CameraPreview {
 
 /// The real camera and session behind `PreviewStart`, used on the session's
 /// queue.
-private struct SessionCamera: PreviewHardware {
+private final class SessionCamera: PreviewHardware {
     let device: AVCaptureDevice
     let input: AVCaptureDeviceInput
     let session: AVCaptureSession
     let frames: AVCaptureVideoDataOutput
-    /// The format to choose, if it comes to that.
-    let mode: PreviewMode?
+    /// The size and rate to choose, if it comes to that.
+    private let mode: PreviewMode?
+    /// The same as the device has it, found as the session opens.
+    private var choice: PreviewFormats.Choice?
+
+    init(device: AVCaptureDevice, input: AVCaptureDeviceInput, session: AVCaptureSession,
+         frames: AVCaptureVideoDataOutput, mode: PreviewMode?) {
+        (self.device, self.input, self.session, self.frames, self.mode) = (device, input, session, frames, mode)
+    }
 
     func use() -> CameraUse { CameraActivity.use(uniqueID: device.uniqueID) }
 
@@ -336,11 +343,14 @@ private struct SessionCamera: PreviewHardware {
         session.addInput(input)
         if !session.outputs.contains(frames), session.canAddOutput(frames) { session.addOutput(frames) }
         frames.connection(with: .video)?.isEnabled = false
+        // Going through the formats takes a while, so it's done here: the
+        // last look at who has the camera comes after this.
+        choice = mode.flatMap { PreviewFormats.choice(of: $0, on: device) }
         return true
     }
 
     func setFormat() {
-        if let mode { PreviewFormats.apply(mode, to: device) }
+        if let choice { PreviewFormats.apply(choice, to: device) }
     }
 
     func close() { session.commitConfiguration() }
@@ -382,11 +392,17 @@ enum PreviewFormats {
         return modes.first
     }
 
-    /// Set `mode` on a device this process has locked for configuration.
-    /// Uses the frame duration the format itself reports, so it can't fall
+    /// One of a device's own formats, and the frame duration to run it at.
+    /// The duration is one the format itself reports, so it can't fall
     /// outside the format's range (which AVFoundation answers with an
     /// exception, not an error).
-    nonisolated static func apply(_ mode: PreviewMode, to device: AVCaptureDevice) {
+    struct Choice {
+        fileprivate let format: AVCaptureDevice.Format
+        fileprivate let duration: CMTime
+    }
+
+    /// The device's format for `mode`. Only reads, so it needs no lock.
+    nonisolated static func choice(of mode: PreviewMode, on device: AVCaptureDevice) -> Choice? {
         let candidates = device.formats.compactMap { format -> (AVCaptureDevice.Format, AVFrameRateRange)? in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             guard UInt32(size.width) == mode.width, UInt32(size.height) == mode.height else { return nil }
@@ -399,10 +415,15 @@ enum PreviewFormats {
             CMFormatDescriptionGetMediaSubType($0.0.formatDescription)
                 == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         } ?? candidates.first
-        guard let (format, range) = chosen else { return }
-        device.activeFormat = format
-        device.activeVideoMinFrameDuration = range.minFrameDuration
-        device.activeVideoMaxFrameDuration = range.minFrameDuration
+        return chosen.map { Choice(format: $0.0, duration: $0.1.minFrameDuration) }
+    }
+
+    /// Set `choice` on the device it came from, which this process has locked
+    /// for configuration.
+    nonisolated static func apply(_ choice: Choice, to device: AVCaptureDevice) {
+        device.activeFormat = choice.format
+        device.activeVideoMinFrameDuration = choice.duration
+        device.activeVideoMaxFrameDuration = choice.duration
     }
 
     /// The size and rate the device is streaming at.
