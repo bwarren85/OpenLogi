@@ -62,6 +62,18 @@ struct ControlSummary: Equatable {
     }
 }
 
+/// An app's name, short enough for the menu above the map.
+enum EditingName {
+    /// Longer than this is cut, with the whole name in help and for
+    /// VoiceOver. A menu button takes the width of its title, whatever room
+    /// it's given.
+    static let longest = 28
+
+    static func short(_ name: String) -> String {
+        name.count > longest ? name.prefix(longest - 1).trimmingCharacters(in: .whitespaces) + "…" : name
+    }
+}
+
 extension BindingsPanel {
     /// This, if it holds `app`'s buttons (all apps' for `nil`). Choosing
     /// another profile names it before its buttons arrive, and until they do

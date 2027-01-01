@@ -14,6 +14,20 @@ enum ButtonFixture {
     }
 }
 
+/// An app's name on the menu above the map.
+struct EditingNameTests {
+    @Test func anOrdinaryNameIsLeftAlone() {
+        #expect(EditingName.short("Safari") == "Safari")
+        #expect(EditingName.short(String(repeating: "a", count: 28)).count == 28)
+    }
+
+    @Test func aLongNameIsCutWithAnEllipsis() {
+        let short = EditingName.short("Standing Desk Reminder and Posture Coach Professional")
+        #expect(short == "Standing Desk Reminder and…")
+        #expect(short.count <= EditingName.longest)
+    }
+}
+
 /// Whose buttons are on show.
 struct BindingsPanelScopeTests {
     private func panel(app: String?) -> BindingsPanel {

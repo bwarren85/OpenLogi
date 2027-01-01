@@ -22,9 +22,6 @@ struct MousePanelView: View {
                 stage
             }
         } bottomBar: {
-            if !isAway {
-                AppProfileBar(appScroll: id == .master ? model.appScroll : nil)
-            }
         } panels: {
             if !isAway {
                 settings
@@ -49,17 +46,26 @@ struct MousePanelView: View {
         }
     }
 
-    /// The buttons on the mouse.
-    @ViewBuilder private var stage: some View {
-        if let panel = buttons.shownPanel {
-            ButtonMap(panel: panel)
-        } else if buttons.isWorking {
-            ProgressView()
-                .accessibilityLabel("Reading the buttons")
+    /// The buttons on the mouse, under whose they are.
+    private var stage: some View {
+        VStack(spacing: 12) {
+            // Above the map and always there, so the profile can be changed
+            // while one is being read, or couldn't be.
+            ButtonsHeading(appScroll: id == .master ? model.appScroll : nil)
                 .clearOfPanels()
-        } else {
-            Button("Try Again") { buttons.refresh() }
-                .clearOfPanels()
+            Group {
+                if let panel = buttons.shownPanel {
+                    ButtonMap(panel: panel)
+                } else if buttons.isWorking {
+                    ProgressView()
+                        .accessibilityLabel("Reading the buttons")
+                        .clearOfPanels()
+                } else {
+                    Button("Try Again") { buttons.refresh() }
+                        .clearOfPanels()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -78,6 +84,26 @@ struct MousePanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
+        }
+    }
+}
+
+/// What the map under it is, and whose buttons it shows and changes.
+private struct ButtonsHeading: View {
+    let appScroll: AppScrollModel?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Buttons")
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 12)
+            Text("Editing")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                // The menu says it.
+                .accessibilityHidden(true)
+            EditingMenu(appScroll: appScroll)
         }
     }
 }

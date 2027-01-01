@@ -412,10 +412,11 @@ extension ActionChoice {
     var isNothing: Bool { label == "Do Nothing" }
 }
 
-/// Which profile the button map shows and edits: all apps, or one app's. One
-/// glass capsule under the stage, whose menu holds every app, so it's the same
-/// size however many there are.
-struct AppProfileBar: View {
+/// Which profile the button map shows and edits: all apps, or one app's. A
+/// menu above the map, which holds every app, so it's the same size however
+/// many there are. Choosing one only changes what's edited here: what the
+/// mouse does follows the app in front.
+struct EditingMenu: View {
     @Environment(ButtonsModel.self) private var buttons
     /// The apps' scroll settings, on the mouse that has them.
     let appScroll: AppScrollModel?
@@ -434,18 +435,6 @@ struct AppProfileBar: View {
     private var settings: String { appScroll == nil ? "buttons" : "buttons and scrolling" }
 
     var body: some View {
-        VStack(spacing: 8) {
-            if let app = buttons.app {
-                Text("Dimmed buttons do what they do in All Apps. Click one to change it in \(AppInfo.name(app)) only.")
-                    .font(.callout)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            menu
-        }
-    }
-
-    private var menu: some View {
         Menu {
             profileItem(nil) { allAppsLabel }
             if !apps.isEmpty { Divider() }
@@ -462,7 +451,7 @@ struct AppProfileBar: View {
             }
         } label: {
             Group {
-                if let app = buttons.app { appLabel(app) } else { allAppsLabel }
+                if let app = buttons.app { appLabel(app, isShort: true) } else { allAppsLabel }
             }
             .lineLimit(1)
         }
@@ -471,9 +460,9 @@ struct AppProfileBar: View {
         .menuStyle(.button)
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .help("Choose whose \(settings) to change")
-        .accessibilityLabel("Profile, \(buttons.app.map(title) ?? "All Apps")")
+        .fixedSize()
+        .help("Editing \(shown). Choose whose \(settings) to change.")
+        .accessibilityLabel("Editing, \(shown)")
         .confirmationDialog("Remove \(removing.map(AppInfo.name) ?? "the app")'s \(settings)?",
                             isPresented: $confirmingRemoval, presenting: removing) { app in
             Button("Remove", role: .destructive) {
@@ -490,18 +479,24 @@ struct AppProfileBar: View {
         Toggle(isOn: Binding { buttons.app == app } set: { _ in buttons.show(app: app) }, label: label)
     }
 
+    /// The profile shown, in words.
+    private var shown: String { buttons.app.map(title) ?? "All Apps" }
+
     private var allAppsLabel: some View {
         Label("All Apps", systemImage: "square.grid.2x2")
     }
 
     /// The app's name, marked if it has scroll settings.
-    private func title(_ id: String) -> String {
-        AppInfo.name(id) + (appScroll?.profiles[id] == nil ? "" : " (scrolling)")
+    private func title(_ id: String) -> String { title(AppInfo.name(id), of: id) }
+
+    private func title(_ name: String, of id: String) -> String {
+        name + (appScroll?.profiles[id] == nil ? "" : " (scrolling)")
     }
 
-    private func appLabel(_ id: String) -> some View {
+    /// `isShort` on the button, whose width is its title's.
+    private func appLabel(_ id: String, isShort: Bool = false) -> some View {
         Label {
-            Text(title(id))
+            Text(isShort ? title(EditingName.short(AppInfo.name(id)), of: id) : title(id))
         } icon: {
             if let icon = AppInfo.icon(id) {
                 Image(nsImage: icon)
