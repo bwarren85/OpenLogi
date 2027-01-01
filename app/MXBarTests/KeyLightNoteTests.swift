@@ -55,8 +55,8 @@ struct KeyLightModelNoteTests {
         func drag(_ command: KeyLightCommand) {}
     }
 
-    private func model() -> KeyLightModel {
-        KeyLightModel(driver: SilentLight(), store: TestStore(), keepDelay: .seconds(60))
+    private func model(keepDelay: Duration = .seconds(60)) -> KeyLightModel {
+        KeyLightModel(driver: SilentLight(), store: TestStore(), keepDelay: keepDelay)
     }
 
     @Test func movingOneSliderIsManualAndUseAutoClearsIt() {
@@ -71,6 +71,24 @@ struct KeyLightModelNoteTests {
         light.commitBrightness(40)
         #expect(light.note == .manual)
         light.useAutoBrightness()
+        #expect(light.note == nil)
+    }
+
+    /// 1% is well off the curve at any hour, so the offer doesn't depend on
+    /// when the test runs.
+    @Test func theModelsOfferAndItsReceiptTakeTheLine() async throws {
+        let light = model(keepDelay: .zero)
+        light.setOn(true)
+        light.commitBrightness(1)
+        for _ in 0..<200 where light.keepPrompt == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let offered = try #require(light.keepPrompt)
+        #expect(light.note == .keep(offered))
+        light.keep()
+        let kept = try #require(light.keepPrompt)
+        #expect(kept != offered)
+        #expect(light.note == .keep(kept))
+        // Closing the panel forgets the receipt, and Keep went back to Auto.
+        light.panelClosed()
         #expect(light.note == nil)
     }
 
