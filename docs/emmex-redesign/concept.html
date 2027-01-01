@@ -416,7 +416,7 @@ function mouseMap(){
         <div class="row"><span>${key==='Thumb wheel'?'Turn up':'Press'}</span><select data-pick="assignment" aria-label="${key} action">
           ${choices.map(v=>`<option ${v===label?'selected':''}>${v}</option>`).join('')}
         </select></div>
-        ${inherited?'<small>Holds and gestures follow All Apps.</small>':''}
+        ${inherited?`<small>${key==='Thumb wheel'?'A turn chosen here gives this app its own wheel: both turns are saved for it.':'A press chosen here replaces the whole button in this app: its holds and swipes won’t work there.'}</small>`:''}
         <button class="link" data-do="clearBinding">${inherited?'Same as All Apps':'Reset to Default'}</button>
       </div>`
     }
