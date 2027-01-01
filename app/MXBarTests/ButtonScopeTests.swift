@@ -111,11 +111,33 @@ struct ControlSummaryTests {
         #expect(!summary.isAppsOwn)
     }
 
-    @Test func anAppThatChangesOneWayOfTheThumbWheelSaysTheOtherFollowsAllApps() {
+    /// What the bridge sends for an app with a wheel of its own: both turns,
+    /// the one the user didn't choose filled in from All Apps when it was
+    /// saved.
+    @Test func anAppsOwnWheelShowsBothItsTurns() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        let summary = ControlSummary(control(.thumbWheel, binding, own: "Scroll Right", ownDown: "Zoom Out"),
+                                     inApp: true)
+        #expect(summary.parts == [.up("Scroll Right"), .down("Zoom Out")])
+        #expect(summary.isAppsOwn)
+    }
+
+    @Test func aWheelTheAppLeavesAloneShowsAllApps() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        let summary = ControlSummary(control(.thumbWheel, binding), inApp: true)
+        #expect(summary.parts == [.up("Scroll Right"), .down("Scroll Left")])
+        #expect(!summary.isAppsOwn)
+    }
+
+    /// Not a state the bridge returns: it fills a missing turn from All Apps
+    /// when it reads, and saves both. If one ever arrived alone, the label
+    /// says what that turn does, not that it follows.
+    @Test func aWheelWithOneTurnSetShowsAllAppsActionForTheOther() {
         let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
         let summary = ControlSummary(control(.thumbWheel, binding, ownDown: "Zoom Out"), inApp: true)
-        #expect(summary.parts == [.up("Same as All Apps"), .down("Zoom Out")])
+        #expect(summary.parts == [.up("Scroll Right"), .down("Zoom Out")])
         #expect(summary.isAppsOwn)
+        #expect(ControlSummary.followingAllApps(control(.thumbWheel, binding, ownDown: "Zoom Out")).isEmpty)
     }
 }
 
@@ -178,16 +200,25 @@ struct FollowingAllAppsTests {
     @Test func aButtonWithOnlyAPressHasNothingToLose() {
         #expect(ButtonFixture.control(.middle, .single(action: action("Middle Click"))).overrideNote(app: "Safari")
             == nil)
-        let wheel = ButtonFixture.control(.thumbWheel, .thumbWheel(up: action("Left"), down: action("Right")))
-        #expect(wheel.overrideNote(app: "Safari") == nil)
     }
 
-    @Test func eachWayOfTheThumbWheelFollowsAllAppsUntilTheAppSetsIt() {
+    /// An app's wheel is saved as a pair: both turns follow All Apps, or
+    /// neither does.
+    @Test func bothTurnsOfTheThumbWheelFollowAllAppsUntilTheAppHasItsOwnWheel() {
         let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
-        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding, ownDown: "Zoom Out"))
-            == [.up("Scroll Right")])
-        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding, own: "Zoom In",
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding))
+            == [.up("Scroll Right"), .down("Scroll Left")])
+        // One turn chosen: the bridge saved the other as it was that day.
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.thumbWheel, binding, own: "Scroll Right",
                                                                       ownDown: "Zoom Out")).isEmpty)
+    }
+
+    @Test func theEditorSaysThatOneTurnOfItsOwnFixesBoth() {
+        let binding = ControlBinding.thumbWheel(up: action("Scroll Right"), down: action("Scroll Left"))
+        #expect(ButtonFixture.control(.thumbWheel, binding).overrideNote(app: "Safari")
+            == "A turn chosen here gives Safari its own wheel: both turns are saved for it.")
+        #expect(ButtonFixture.control(.thumbWheel, binding, own: "Scroll Right", ownDown: "Zoom Out")
+            .overrideNote(app: "Safari") == "Safari has its own wheel. Its turns no longer follow All Apps.")
     }
 
     @Test func theEditorIsTitledWithTheAppItChanges() {

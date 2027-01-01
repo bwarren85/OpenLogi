@@ -44,9 +44,11 @@ struct ControlSummary: Equatable {
     init(_ state: ControlState, inApp: Bool) {
         isAppsOwn = inApp && state.hasAppOverride
         if isAppsOwn {
-            parts = if state.control == .thumbWheel {
-                [.up(state.appOverride?.label ?? "Same as All Apps"),
-                 .down(state.appOverrideDown?.label ?? "Same as All Apps")]
+            parts = if case .thumbWheel(let up, let down) = state.binding {
+                // An app's wheel is saved as a pair (the bridge's rule:
+                // `thumb_wheel.rs`), so both turns arrive set. A turn that
+                // didn't would do what All Apps' does.
+                [.up((state.appOverride ?? up).label), .down((state.appOverrideDown ?? down).label)]
             } else {
                 [.plain(state.appOverride?.label ?? "")]
             }
@@ -90,20 +92,17 @@ extension ControlSummary {
     /// What a control does as in all apps while an app's profile is shown.
     /// An app's own press replaces the whole button in that app (the agent's
     /// rule: `Config::effective_bindings`), so once it has one nothing of All
-    /// Apps is left there, its hold and swipes included. Each way of the
-    /// thumb wheel is a control of its own.
+    /// Apps is left there, its hold and swipes included. The thumb wheel is
+    /// the same: an app's wheel is saved with both its turns (the bridge's
+    /// rule: `thumb_wheel.rs`), so once it has one, neither turn follows.
     static func followingAllApps(_ state: ControlState) -> [Part] {
-        if case .thumbWheel(let up, let down) = state.binding {
-            return (state.appOverride == nil ? [.up(up.label)] : [])
-                + (state.appOverrideDown == nil ? [.down(down.label)] : [])
-        }
-        guard state.appOverride == nil else { return [] }
+        guard !state.hasAppOverride else { return [] }
         return switch state.binding {
         case .single(let action): [.plain("Press: \(action.label)")]
         case .tapAndHold(let tap, let hold): [.plain("Press: \(tap.label)"), .plain("Hold: \(hold.label)")]
         case .gesture(let directions): swipes(directions)
         case .wheelHold(let click): [.plain("Press: \(click.label)"), .plain("Hold to scroll sideways")]
-        case .thumbWheel: []
+        case .thumbWheel(let up, let down): [.up(up.label), .down(down.label)]
         }
     }
 }
@@ -122,8 +121,14 @@ extension ControlState {
     }
 
     /// In an app's editor: what choosing a press there costs, or has cost.
-    /// Nothing to say of a button that only has a press.
+    /// Nothing to say of a button that only has a press. For the thumb
+    /// wheel, that choosing one turn fixes the other too.
     func overrideNote(app name: String) -> String? {
+        if control == .thumbWheel {
+            return hasAppOverride
+                ? "\(name) has its own wheel. Its turns no longer follow All Apps."
+                : "A turn chosen here gives \(name) its own wheel: both turns are saved for it."
+        }
         guard let lost = beyondItsPress else { return nil }
         return appOverride == nil
             ? "A press chosen here replaces the whole button in \(name): its \(lost) won’t work there."

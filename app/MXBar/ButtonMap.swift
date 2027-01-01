@@ -385,7 +385,8 @@ struct ActionInspector: View {
             .accessibilityLabel("As in All Apps: \(rest.map(\.spoken).joined(separator: ", "))")
         }
         if let note = state.overrideNote(app: AppInfo.name(app)) {
-            // An app's own press is the whole button there.
+            // An app's own press is the whole button there, and one turn of
+            // its own is the whole wheel.
             Text(note)
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
