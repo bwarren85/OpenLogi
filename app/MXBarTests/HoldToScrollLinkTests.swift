@@ -29,3 +29,97 @@ struct HoldToScrollLinkTests {
         #expect(!HoldToScrollLink.rereadsSettings(isWrite: false, hasHoldToScroll: flag))
     }
 }
+
+/// The same, with the two models as the app has them and their calls answered
+/// out of step.
+@MainActor
+struct HoldToScrollOrderTests {
+    private func models(_ bridge: FakeBridge, _ mouse: MouseId = .anywhere) -> (PointerModel, ButtonsModel) {
+        let pointer = PointerModel(bridge: bridge, mouse: mouse), buttons = ButtonsModel(bridge: bridge, mouse: mouse)
+        HoldToScrollLink.connect(pointer, buttons)
+        return (pointer, buttons)
+    }
+
+    private func settled(_ pointer: PointerModel, _ buttons: ButtonsModel) async -> Bool {
+        await eventually { !pointer.isWorking && !buttons.isWorking }
+    }
+
+    /// The defect: the first read has the saved settings and is waiting for
+    /// the mouse when Back is reset. Its answer still says "on".
+    @Test func aButtonChangedDuringTheFirstReadIsNotOverwrittenByIt() async {
+        let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))
+        let (pointer, buttons) = models(bridge)
+        let door = bridge.hold(.pointerPanel)
+        pointer.refresh()
+        #expect(await eventually { door.hasArrived })
+        buttons.reset(.back)
+        #expect(await eventually { !buttons.isWorking })
+        #expect(pointer.panel == nil)
+        door.open()
+        #expect(await settled(pointer, buttons))
+        #expect(pointer.panel?.wheelHold == WheelHoldSetting(back: false, forward: false))
+        // The one owed, and no more.
+        #expect(bridge.count(.pointerPanel) == 2)
+    }
+
+    /// The change may have been saved before it failed.
+    @Test func aFailedChangeDuringTheFirstReadIsReadAgainToo() async {
+        let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))
+        bridge.failWrites()
+        let (pointer, buttons) = models(bridge)
+        let door = bridge.hold(.pointerPanel)
+        pointer.refresh()
+        #expect(await eventually { door.hasArrived })
+        buttons.reset(.back)
+        #expect(await eventually { !buttons.isWorking })
+        door.open()
+        #expect(await settled(pointer, buttons))
+        #expect(pointer.panel?.wheelHold?.back == false)
+        #expect(buttons.problem != nil)
+    }
+
+    /// The MX Master 4: no such setting, so its first read is its only one.
+    @Test func aMouseWithoutTheSettingIsReadOnce() async {
+        let bridge = FakeBridge()
+        let (pointer, buttons) = models(bridge, .master)
+        let door = bridge.hold(.pointerPanel)
+        pointer.refresh()
+        #expect(await eventually { door.hasArrived })
+        buttons.reset(.back)
+        #expect(await eventually { !buttons.isWorking })
+        door.open()
+        #expect(await settled(pointer, buttons))
+        buttons.reset(.back)
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 1)
+    }
+
+    /// Each way round once the settings are known: one read, and it stops.
+    @Test func aChangeThroughEitherReadsTheOtherOnce() async {
+        let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))
+        let (pointer, buttons) = models(bridge)
+        pointer.refresh()
+        #expect(await settled(pointer, buttons))
+        buttons.reset(.back)
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 2)
+        #expect(pointer.panel?.wheelHold?.back == false)
+        #expect(bridge.count(.bindingsPanel) == 0)
+        pointer.setWheelHold(.back, on: true)
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.bindingsPanel) == 1)
+        #expect(bridge.count(.pointerPanel) == 2)
+    }
+
+    /// Nothing is being read, so the first read to come has the change in it.
+    @Test func aChangeBeforeAnyReadOwesNothing() async {
+        let bridge = FakeBridge(wheelHold: WheelHoldSetting(back: true, forward: false))
+        let (pointer, buttons) = models(bridge)
+        buttons.reset(.back)
+        #expect(await settled(pointer, buttons))
+        pointer.refresh()
+        #expect(await settled(pointer, buttons))
+        #expect(bridge.count(.pointerPanel) == 1)
+        #expect(pointer.panel?.wheelHold?.back == false)
+    }
+}

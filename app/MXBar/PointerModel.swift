@@ -30,6 +30,7 @@ final class PointerModel {
     /// Told when a change made here is also a change to one of the mouse's
     /// buttons: see `HoldToScrollLink`.
     @ObservationIgnored var onButtonsChanged: (() -> Void)?
+    @ObservationIgnored private var holdToScroll = HoldToScrollLink()
 
     init(bridge: Bridge?, mouse: MouseId) {
         self.bridge = bridge
@@ -53,6 +54,12 @@ final class PointerModel {
 
     func refresh() {
         run(isWrite: false) { try $0.pointerPanel(mouse: $1) }
+    }
+
+    /// One of the mouse's buttons was changed on the map, which may have been
+    /// the one that held the scroll.
+    func buttonsChanged() {
+        if holdToScroll.buttonChanged(panel: panel, isReading: calls > 0) { refresh() }
     }
 
     func dismissProblem() { problemState.dismiss() }
@@ -136,9 +143,11 @@ final class PointerModel {
         case .success(let panel):
             self.panel = panel
             problemState.succeeded(isWrite: isWrite)
+            if holdToScroll.settingsAnswered(panel: panel, isReading: calls > 0) { refresh() }
         case .failure(let error):
             let message = (error as? PointerError)?.message ?? error.localizedDescription
             problemState.failed(message, isWrite: isWrite)
+            _ = holdToScroll.settingsAnswered(panel: nil, isReading: calls > 0)
             // A write that failed may still have changed something, and a
             // value the mouse changed is shown by reading it again.
             if isWrite, calls == 0 { refresh() }
