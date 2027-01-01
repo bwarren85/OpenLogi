@@ -133,15 +133,16 @@ struct FollowingAllAppsTests {
         #expect(ControlSummary.followingAllApps(state).isEmpty)
     }
 
-    @Test func aHoldAlwaysFollowsAllApps() {
+    /// The agent replaces the whole button with the app's press, so its
+    /// hold goes too.
+    @Test func anAppsOwnPressLeavesNoHoldToFollow() {
         let binding = ControlBinding.tapAndHold(tap: action("Back"), hold: action("Mission Control"))
-        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding, own: "New Tab"))
-            == [.plain("Hold: Mission Control")])
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding, own: "New Tab")).isEmpty)
         #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding))
             == [.plain("Press: Back"), .plain("Hold: Mission Control")])
     }
 
-    @Test func swipesAlwaysFollowAllAppsAndThePressUntilTheAppSetsIt() {
+    @Test func anAppsOwnPressLeavesNoSwipesToFollow() {
         let binding = ControlBinding.gesture(directions: [
             DirectionAction(direction: .click, action: action("Mission Control")),
             DirectionAction(direction: .up, action: action("Desktop")),
@@ -149,7 +150,36 @@ struct FollowingAllAppsTests {
         #expect(ControlSummary.followingAllApps(ButtonFixture.control(.gestureButton, binding)).map(\.text)
             == ["Mission Control", "Desktop"])
         #expect(ControlSummary.followingAllApps(ButtonFixture.control(.gestureButton, binding, own: "Launchpad"))
-            .map(\.text) == ["Desktop"])
+            .isEmpty)
+    }
+
+    @Test func anAppsOwnPressLeavesNoHoldToScroll() {
+        let binding = ControlBinding.wheelHold(click: action("Back"))
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding, own: "New Tab")).isEmpty)
+        #expect(ControlSummary.followingAllApps(ButtonFixture.control(.back, binding))
+            == [.plain("Press: Back"), .plain("Hold to scroll sideways")])
+    }
+
+    @Test func theEditorWarnsWhatAPressOfItsOwnWouldCost() {
+        let hold = ButtonFixture.control(.back, .tapAndHold(tap: action("Back"), hold: action("Mission Control")))
+        #expect(hold.overrideNote(app: "Safari")
+            == "A press chosen here replaces the whole button in Safari: its hold won’t work there.")
+        let swipes = ButtonFixture.control(.gestureButton, .gesture(directions: []))
+        #expect(swipes.overrideNote(app: "Safari")
+            == "A press chosen here replaces the whole button in Safari: its swipes won’t work there.")
+    }
+
+    @Test func theEditorSaysWhatAPressOfItsOwnHasCost() {
+        let state = ButtonFixture.control(.back, .wheelHold(click: action("Back")), own: "New Tab")
+        #expect(state.overrideNote(app: "Safari") == "In Safari this button only does the press above. "
+            + "Its hold to scroll sideways from All Apps won’t work there.")
+    }
+
+    @Test func aButtonWithOnlyAPressHasNothingToLose() {
+        #expect(ButtonFixture.control(.middle, .single(action: action("Middle Click"))).overrideNote(app: "Safari")
+            == nil)
+        let wheel = ButtonFixture.control(.thumbWheel, .thumbWheel(up: action("Left"), down: action("Right")))
+        #expect(wheel.overrideNote(app: "Safari") == nil)
     }
 
     @Test func eachWayOfTheThumbWheelFollowsAllAppsUntilTheAppSetsIt() {

@@ -345,23 +345,20 @@ struct ActionInspector: View {
         }
         let rest = ControlSummary.followingAllApps(state)
         if !rest.isEmpty {
-            // What the app doesn't change, or can't: said, not left to be
-            // worked out.
+            // What the app doesn't change: said, not left to be worked out.
             VStack(alignment: .leading, spacing: 2) {
                 Text("As in All Apps")
                     .fontWeight(.medium)
                 ForEach(rest, id: \.spoken) { $0.label }
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("As in All Apps: \(rest.map(\.spoken).joined(separator: ", "))")
         }
-        if control != .thumbWheel {
-            // The thumb wheel has nothing an app can't set.
-            Text("An app can change the press. Holds and swipes are set in All Apps.")
+        if let note = state.overrideNote(app: AppInfo.name(app)) {
+            // An app's own press is the whole button there.
+            Text(note)
                 .font(.callout)
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
