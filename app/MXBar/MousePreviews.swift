@@ -20,6 +20,9 @@ enum MouseExample: String, CaseIterable {
     case mapNarrow = "Q Map, narrow, settings tucked away"
     case mapCovered = "Q Map, narrow, settings opened over it"
     case mapCoveredLongName = "Q Map, narrow, settings over it, a long name"
+    case mapCrowded = "Q Map, four gesture buttons, smallest window"
+    case mapCrowdedRoomy = "Q Map, four gesture buttons, room for them"
+    case mapNoRenderCovered = "Q Map, no render, smallest window, settings over it"
     case editor = "Q Editor, All Apps"
     case editorOwn = "Q Editor, Safari's own press"
     case editorInherited = "Q Editor, Safari, a button with swipes"
@@ -50,6 +53,11 @@ enum MouseExample: String, CaseIterable {
         case .mapCoveredLongName:
             MousePageStandIn(buttons: MouseStandIn.buttons(app: MouseStandIn.longName),
                              size: CGSize(width: 720, height: 540), opensSettings: true)
+        case .mapCrowded: MousePageStandIn(buttons: MouseStandIn.crowded, size: MouseStandIn.smallest)
+        case .mapCrowdedRoomy: MousePageStandIn(buttons: MouseStandIn.crowded, size: CGSize(width: 1180, height: 760))
+        case .mapNoRenderCovered:
+            MousePageStandIn(buttons: .standIn(panels: MouseStandIn.panels, art: nil), size: MouseStandIn.smallest,
+                             opensSettings: true)
         case .editor: EditorStandIn(control: .back, buttons: MouseStandIn.buttons())
         case .editorOwn: EditorStandIn(control: .back, buttons: inSafari)
         case .editorInherited: EditorStandIn(control: .gestureButton, buttons: inSafari)
@@ -154,6 +162,31 @@ private enum MouseStandIn {
     /// Narrow enough to tuck the settings away, near the smallest the main
     /// window goes.
     static let narrow = CGSize(width: 760, height: 540)
+    /// The smallest the main window goes.
+    static let smallest = CGSize(width: 720, height: 540)
+
+    /// Every button down the left of the picture given a press and four
+    /// swipes, with the buttons where the MX Master 4's render has them: the
+    /// most its labels ever have to say.
+    static var crowded: ButtonsModel {
+        let swiping: Set<MouseControl> = [.gestureButton, .forward, .hapticPanel, .back]
+        let controls = controls(own: [:]).map { state in
+            guard swiping.contains(state.control) else { return state }
+            var state = state
+            state.binding = swipes
+            return state
+        }
+        let panel = BindingsPanel(mouse: .master, app: nil, controls: controls, apps: [])
+        return .standIn(panels: [panel], art: masterArt, catalog: catalog)
+    }
+
+    private static let swipes = ControlBinding.gesture(directions: [
+        DirectionAction(direction: .click, action: action("Mission Control")),
+        DirectionAction(direction: .up, action: action("Mission Control")),
+        DirectionAction(direction: .down, action: action("App Exposé")),
+        DirectionAction(direction: .left, action: action("Previous Desktop")),
+        DirectionAction(direction: .right, action: action("Next Desktop")),
+    ])
 
     /// The mouse with `app`'s buttons on show.
     static func buttons(app: String? = nil) -> ButtonsModel {
@@ -194,13 +227,7 @@ private enum MouseStandIn {
             (.forward, .single(action: action("Browser Forward"))),
             (.modeShift, .single(action: action("Toggle SmartShift"))),
             (.thumbWheel, .thumbWheel(up: action("Scroll Left"), down: action("Scroll Right"))),
-            (.gestureButton, .gesture(directions: [
-                DirectionAction(direction: .click, action: action("Mission Control")),
-                DirectionAction(direction: .up, action: action("Mission Control")),
-                DirectionAction(direction: .down, action: action("App Exposé")),
-                DirectionAction(direction: .left, action: action("Previous Desktop")),
-                DirectionAction(direction: .right, action: action("Next Desktop")),
-            ])),
+            (.gestureButton, swipes),
             (.hapticPanel, .single(action: action("Mission Control"))),
         ]
         return bindings.map { control, binding in
@@ -212,21 +239,28 @@ private enum MouseStandIn {
     }
 
     /// A pale shape the size of a render, and where its buttons might be.
-    static let art: (MouseArt, NSImage) = {
-        let size = CGSize(width: 560, height: 800)
+    static let art = art(size: CGSize(width: 560, height: 800), markers: [
+        (.middle, 0.56, 0.22), (.modeShift, 0.60, 0.40), (.thumbWheel, 0.44, 0.58),
+        (.gestureButton, 0.30, 0.40), (.forward, 0.33, 0.50), (.hapticPanel, 0.24, 0.55), (.back, 0.36, 0.62),
+    ])
+
+    /// The same shape in the MX Master 4 render's proportions, with its
+    /// buttons where that render marks them.
+    static let masterArt = art(size: CGSize(width: 636, height: 1024), markers: [
+        (.middle, 0.755, 0.19), (.modeShift, 0.805, 0.395), (.thumbWheel, 0.565, 0.564),
+        (.gestureButton, 0.386, 0.361), (.forward, 0.425, 0.47), (.hapticPanel, 0.304, 0.489), (.back, 0.473, 0.60),
+    ])
+
+    private static func art(size: CGSize, markers: [(MouseControl, Double, Double)]) -> (MouseArt, NSImage) {
         let image = NSImage(size: size, flipped: true) { bounds in
             NSColor(white: 0.82, alpha: 1).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 90, dy: 40), xRadius: 180, yRadius: 220).fill()
             return true
         }
-        let markers: [(MouseControl, Double, Double)] = [
-            (.middle, 0.56, 0.22), (.modeShift, 0.60, 0.40), (.thumbWheel, 0.44, 0.58),
-            (.gestureButton, 0.30, 0.40), (.forward, 0.33, 0.50), (.hapticPanel, 0.24, 0.55), (.back, 0.36, 0.62),
-        ]
         let art = MouseArt(imagePath: "", aspect: size.width / size.height,
                            markers: markers.map { ControlMarker(control: $0.0, x: $0.1, y: $0.2) })
         return (art, image)
-    }()
+    }
 }
 
 private extension PointerPanel {
@@ -281,5 +315,13 @@ private extension UserDefaults {
         }
         return store
     }
+}
+
+#Preview("Q Map, four gesture buttons, smallest window", traits: .sizeThatFitsLayout) { MouseExample.mapCrowded.view }
+#Preview("Q Map, four gesture buttons, room for them", traits: .sizeThatFitsLayout) {
+    MouseExample.mapCrowdedRoomy.view
+}
+#Preview("Q Map, no render, smallest window, settings over it", traits: .sizeThatFitsLayout) {
+    MouseExample.mapNoRenderCovered.view
 }
 #endif
