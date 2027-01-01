@@ -16,6 +16,9 @@ struct ButtonMap: View {
     @State private var hovered: MouseControl?
     /// The callout the keyboard is on.
     @FocusState private var focused: MouseControl?
+    /// The open editor was opened from the keyboard, so that's where focus
+    /// goes back to. Closed by a click elsewhere, it leaves focus there.
+    @State private var returnsFocus = false
 
     /// The callouts' column width either side of the render.
     private static let calloutWidth: CGFloat = 170
@@ -95,10 +98,15 @@ struct ButtonMap: View {
         Color.clear
             .frame(width: radius * 2, height: radius * 2)
             .contentShape(.circle)
-            .onTapGesture { editing = control }
+            .onTapGesture { open(control) }
             .pointerStyle(.link)
             .onHover { hover(control, $0) }
             .accessibilityHidden(true)
+    }
+
+    private func open(_ control: MouseControl) {
+        returnsFocus = focused == control
+        editing = control
     }
 
     private func hover(_ control: MouseControl, _ isInside: Bool) {
@@ -113,7 +121,7 @@ struct ButtonMap: View {
         let summary = summary(state)
         // The app shown, when it sets this action itself.
         let owner = summary.isAppsOwn ? buttons.app.map(AppInfo.name) : nil
-        return Button { editing = state.control } label: {
+        return Button { open(state.control) } label: {
             VStack(alignment: alignment, spacing: 1) {
                 Text(state.control.label)
                     .font(.caption)
@@ -151,7 +159,7 @@ struct ButtonMap: View {
             guard !shown, editing == state.control else { return }
             editing = nil
             // Back where the keyboard was, on the button the editor was for.
-            focused = state.control
+            if returnsFocus { focused = state.control }
         }, arrowEdge: alignment == .trailing ? .trailing : .leading) {
             ActionInspector(control: state.control)
                 .environment(buttons)
