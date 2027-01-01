@@ -246,7 +246,29 @@ struct ButtonsHintTests {
 
     @Test func anAppWithButtonsOfItsOwnSaysHowTheyAreMarked() {
         #expect(panel(app: "com.apple.Safari", own: "New Tab").hint(app: "Safari", hasPicture: true)
-            == "Buttons marked “Safari only” differ from All Apps.")
+            == "Buttons marked “Safari only” have their own setting in Safari.")
+    }
+
+    /// Safari given the action All Apps already has: still Safari's own, and
+    /// marked, and the line doesn't claim a difference there isn't.
+    @Test func anOverrideTheSameAsAllAppsIsStillTheAppsOwn() {
+        let panel = panel(app: "com.apple.Safari", own: "Back")
+        let summary = ControlSummary(panel.controls[0], inApp: true)
+        #expect(summary.isAppsOwn)
+        #expect(summary.parts == [.plain("Back")])
+        #expect(!panel.hint(app: "Safari", hasPicture: true).contains("differ"))
+    }
+
+    /// The case where the press is the same and the button still isn't: the
+    /// app's press is all that's left of it, and the editor says so.
+    @Test func anAppsPressOnAButtonWithAHoldShowsOnlyThePress() {
+        let binding = ControlBinding.tapAndHold(tap: ButtonFixture.action("Back"),
+                                                hold: ButtonFixture.action("Mission Control"))
+        let state = ButtonFixture.control(.back, binding, own: "Back")
+        let summary = ControlSummary(state, inApp: true)
+        #expect(summary.parts == [.plain("Back")])
+        #expect(summary.isAppsOwn)
+        #expect(state.overrideNote(app: "Safari")?.contains("only does the press") == true)
     }
 
     /// Nothing is marked, so the line doesn't point at marks.

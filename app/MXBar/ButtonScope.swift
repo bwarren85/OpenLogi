@@ -158,7 +158,9 @@ extension BindingsPanel {
     }
 
     /// The line under the map: how to change a button, or which ones the app
-    /// shown changes. `app` is that app's name, short enough to quote.
+    /// shown has a setting of its own for. It says whose the setting is, not
+    /// that it differs: an app can be given the very action All Apps has.
+    /// `app` is that app's name, short enough to quote.
     func hint(app name: String?, hasPicture: Bool) -> String {
         guard let name else {
             return hasPicture
@@ -166,7 +168,7 @@ extension BindingsPanel {
                 : "Click a button to change what it does."
         }
         return controls.contains(where: \.hasAppOverride)
-            ? "Buttons marked “\(name) only” differ from All Apps."
+            ? "Buttons marked “\(name) only” have their own setting in \(name)."
             : "Every button does what it does in All Apps. Click one to change it for \(name)."
     }
 }
