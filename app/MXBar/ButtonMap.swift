@@ -548,23 +548,22 @@ struct EditingMenu: View {
     }
 
     /// The profile shown, in words.
-    private var shown: String { buttons.app.map(title) ?? "All Apps" }
+    private var shown: String { buttons.app.map(AppInfo.name) ?? "All Apps" }
 
     private var allAppsLabel: some View {
         Label("All Apps", systemImage: "square.grid.2x2")
     }
 
-    /// The app's name, marked if it has scroll settings.
-    private func title(_ id: String) -> String { title(AppInfo.name(id), of: id) }
-
-    private func title(_ name: String, of id: String) -> String {
-        name + (appScroll?.profiles[id] == nil ? "" : " (scrolling)")
+    /// The app's name in the menu, marked if it has scroll settings.
+    private func title(_ id: String) -> String {
+        AppInfo.name(id) + (appScroll?.profiles[id] == nil ? "" : " (scrolling)")
     }
 
-    /// `isShort` on the button, whose width is its title's.
+    /// `isShort` on the button, whose width is its title's: the name alone,
+    /// cut to fit. Its scrolling is in the settings beside the map.
     private func appLabel(_ id: String, isShort: Bool = false) -> some View {
         Label {
-            Text(isShort ? title(EditingName.short(AppInfo.name(id)), of: id) : title(id))
+            Text(isShort ? EditingName.short(AppInfo.name(id)) : title(id))
         } icon: {
             if let icon = AppInfo.icon(id) {
                 Image(nsImage: icon)
