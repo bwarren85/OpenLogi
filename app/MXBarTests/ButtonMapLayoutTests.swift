@@ -89,10 +89,16 @@ struct ButtonMapLayoutTests {
         #expect(layout.targetRadius(for: .middle) == 18)
     }
 
-    /// The thumb buttons are a few points apart in the smallest window.
-    @Test func crowdedDotsStayLargeEnoughToHit() {
+    /// Buttons closer together than two of the least radius, which the MX
+    /// Master 4's never are in a window it can have: each gets less than the
+    /// least, and a click is still on one button only.
+    @Test func dotsTooCloseForTheLeastRadiusShareTheGapBetweenThem() throws {
         let layout = layout(CGSize(width: 400, height: 300))
-        #expect(layout.targetRadius(for: .forward) == 6)
+        let forward = try #require(layout.points[.forward]), back = try #require(layout.points[.back])
+        let apart = hypot(forward.x - back.x, forward.y - back.y)
+        #expect(apart < 12)
+        #expect(layout.targetRadius(for: .forward) + layout.targetRadius(for: .back) <= apart)
+        #expect(layout.targetRadius(for: .forward) > 0)
     }
 
     @Test func nothingIsCoveredWhileThePanelsAreBesideTheStage() {

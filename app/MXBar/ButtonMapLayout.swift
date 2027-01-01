@@ -127,13 +127,16 @@ struct ButtonMapLayout {
     }
 
     /// How far from a button's dot a click still counts as on it: as far as
-    /// it can without reaching the nearest other button's.
+    /// it can without reaching the nearest other button's. Never further
+    /// than half way to it, whatever the least radius says: on the MX
+    /// Master 4 the least is met at every size its window can be, and a
+    /// render with closer buttons gets smaller targets, not shared ones.
     func targetRadius(for control: MouseControl) -> CGFloat {
         guard let point = points[control] else { return 0 }
         let nearest = points.filter { $0.key != control }
             .map { hypot($0.value.x - point.x, $0.value.y - point.y) }
             .min() ?? .infinity
-        return min(max(nearest / 2 - 1, Self.targetRadii.lowerBound), Self.targetRadii.upperBound)
+        return min(max(nearest / 2 - 1, Self.targetRadii.lowerBound), Self.targetRadii.upperBound, nearest / 2)
     }
 
     /// Whether a control's callout is under panels floating over the stage's
