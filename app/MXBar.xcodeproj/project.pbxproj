@@ -112,6 +112,7 @@
 				LightCurveHistory.swift,
 				LoginItems.swift,
 				MenuBarIcon.swift,
+				MouseSettingsSummary.swift,
 				PanelCamera.swift,
 				PanelMouse.swift,
 				PanelPlacement.swift,

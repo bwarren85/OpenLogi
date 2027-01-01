@@ -189,6 +189,57 @@ private struct HairlineRows<Content: View>: View {
     }
 }
 
+/// Rows that open and close from their title, inside a `SettingsGroup`: for
+/// what's set once, if ever. Closed, the title's row says in a word or a
+/// figure what's inside, when there's something true to say.
+struct SettingsDisclosure<Content: View>: View {
+    let title: String
+    var summary: String?
+    @Binding var isExpanded: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The rows start under the title, past the chevron.
+    private static var indent: CGFloat { 20 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.forward")
+                        .font(.callout.weight(.semibold))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 12)
+                    Text(title)
+                        .fontWeight(.medium)
+                    Spacer(minLength: 12)
+                    if !isExpanded, let summary {
+                        Text(summary)
+                            .monospacedDigit()
+                            .transition(.opacity)
+                    }
+                }
+                .frame(minHeight: 22)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(isExpanded ? "Expanded" : ["Collapsed", summary].compactMap(\.self).joined(separator: ", "))
+            .accessibilityAddTraits(.isHeader)
+            if isExpanded {
+                HairlineRows { content }
+                    .padding(.leading, Self.indent)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The rows, as the group closes over them.
+        .clipped()
+    }
+}
+
 /// A settings panel that opens and closes from its title, for what's set once.
 struct DisclosureCard<Content: View>: View {
     let title: String
