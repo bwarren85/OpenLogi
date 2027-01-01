@@ -11,12 +11,12 @@ import Observation
 @Observable
 final class ButtonsModel {
     let mouse: MouseId
-    /// `nil` until the first read finishes. After `show(app:)` it's still
-    /// the profile before's until the new one arrives: views use
-    /// `shownPanel`.
-    private(set) var panel: BindingsPanel?
-    /// The buttons of the profile `app` names, once they're read.
-    var shownPanel: BindingsPanel? { panel?.showing(app) }
+    /// Which profile is shown, its buttons, and which replies may change
+    /// them: see `ButtonsState`.
+    private var state = ButtonsState()
+    /// The buttons of the profile `app` names, once a read made since it was
+    /// chosen has answered.
+    var shownPanel: BindingsPanel? { state.shownPanel }
     private(set) var art: MouseArt?
     /// `art`'s render, decoded.
     private(set) var artImage: NSImage?
@@ -24,11 +24,10 @@ final class ButtonsModel {
     private(set) var artUnavailable = false
     private(set) var catalog: [ActionChoice] = []
     /// The last failure, shown until the next change succeeds or is dismissed.
-    var problem: String? { problemState.message }
-    private var problemState = ProblemState()
-    private(set) var isWorking = false
+    var problem: String? { state.problem.message }
+    var isWorking: Bool { state.isWorking }
     /// The app profile shown, by bundle id; `nil` for all apps.
-    private(set) var app: String?
+    var app: String? { state.app }
     /// Apps added here that have no override yet. A profile only exists in
     /// the config once it overrides something, so these live here until then.
     private(set) var addedApps: [String] = []
@@ -36,7 +35,6 @@ final class ButtonsModel {
     /// `nil` for a stand-in, whose calls go nowhere.
     @ObservationIgnored private let bridge: Bridge?
     @ObservationIgnored private let queue: DispatchQueue
-    @ObservationIgnored private var calls = 0
     @ObservationIgnored private var loadingArt = false
     #if DEBUG
     /// A stand-in's profiles, in place of the agent's.
@@ -54,7 +52,7 @@ final class ButtonsModel {
 
     /// Every app with a profile, saved or just added, in a stable order.
     var apps: [String] {
-        let saved = panel?.apps ?? []
+        let saved = state.panel?.apps ?? []
         return saved + addedApps.filter { !saved.contains($0) }
     }
 
@@ -64,8 +62,8 @@ final class ButtonsModel {
         // The profile shown's buttons, not the one before's: those are still
         // here after a failed read of another app's.
         let read = retry.shouldRead(
-            hasIdentity: mouse?.hasIdentity == true, hasPanel: shownPanel != nil, isReading: calls > 0)
-        if mouse == nil { panel = nil }
+            hasIdentity: mouse?.hasIdentity == true, hasPanel: shownPanel != nil, isReading: isWorking)
+        if mouse == nil { state.mouseGone() }
         if wanted, read { refresh() }
     }
 
@@ -78,19 +76,17 @@ final class ButtonsModel {
         run(isWrite: false) { try $0.bindingsPanel(mouse: $1, app: app) }
     }
 
-    func dismissProblem() { problemState.dismiss() }
+    func dismissProblem() { state.dismissProblem() }
 
     func show(app: String?) {
-        guard app != self.app else { return }
-        self.app = app
+        guard state.show(app: app) else { return }
         refresh()
     }
 
     /// Start a profile for the app at `url`, or show it if it has one.
     func addApp(at url: URL) {
         guard let id = Bundle(url: url)?.bundleIdentifier else {
-            problemState.failed(
-                "That app has no bundle identifier, so it can't have its own buttons.", isWrite: true)
+            state.refuse("That app has no bundle identifier, so it can't have its own buttons.")
             return
         }
         if !apps.contains(id) { addedApps.append(id) }
@@ -99,7 +95,7 @@ final class ButtonsModel {
 
     func removeApp(_ id: String) {
         addedApps.removeAll { $0 == id }
-        if app == id { app = nil }
+        if app == id { _ = state.show(app: nil) }
         let app = app
         run { bridge, mouse in
             _ = try bridge.removeAppProfile(mouse: mouse, app: id)
@@ -163,33 +159,22 @@ final class ButtonsModel {
         isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> BindingsPanel
     ) {
         guard let bridge else { return }
-        calls += 1
-        isWorking = true
+        let ticket = state.begin(isWrite: isWrite)
         let mouse = mouse
         queue.async {
             let result = Result { try call(bridge, mouse) }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(result, isWrite: isWrite) }
+                MainActor.assumeIsolated { self.finish(ticket, result) }
             }
         }
     }
 
-    private func finish(_ result: Result<BindingsPanel, Error>, isWrite: Bool) {
-        calls -= 1
-        isWorking = calls > 0
-        switch result {
-        case .success(let panel):
-            // Before the guard: a change succeeded even if its profile is no
-            // longer the one shown.
-            problemState.succeeded(isWrite: isWrite)
-            // A reply for a profile no longer shown is stale.
-            guard panel.app == app else { return }
-            self.panel = panel
-        case .failure(let error):
-            let message = (error as? BindingError)?.message ?? error.localizedDescription
-            problemState.failed(message, isWrite: isWrite)
-            if isWrite, calls == 0 { refresh() }
+    private func finish(_ ticket: ButtonsState.Ticket, _ result: Result<BindingsPanel, Error>) {
+        let reply: ButtonsState.Reply = switch result {
+        case .success(let panel): .panel(panel)
+        case .failure(let error): .failed((error as? BindingError)?.message ?? error.localizedDescription)
         }
+        if state.finish(ticket, reply) { refresh() }
     }
 }
 
@@ -202,13 +187,14 @@ extension ButtonsModel {
                         catalog: [ActionChoice] = [], isWorking: Bool = false) -> ButtonsModel {
         let buttons = ButtonsModel(bridge: nil, mouse: .master)
         buttons.standInPanels = panels
-        buttons.app = app
+        _ = buttons.state.show(app: app)
         buttons.catalog = catalog
         buttons.art = art?.0
         buttons.artImage = art?.1
         buttons.artUnavailable = art == nil
-        buttons.isWorking = isWorking
         buttons.showStandIn()
+        // Left reading for good.
+        if isWorking { _ = buttons.state.begin(isWrite: false) }
         return buttons
     }
 }
@@ -218,7 +204,9 @@ private extension ButtonsModel {
     /// The stand-in's profile for the app shown, as a read would bring it.
     func showStandIn() {
         #if DEBUG
-        panel = standInPanels.first { $0.app == app }
+        // As a read would: answered at once, or not at all.
+        guard let panel = standInPanels.first(where: { $0.app == app }) else { return }
+        _ = state.finish(state.begin(isWrite: false), .panel(panel))
         #endif
     }
 }

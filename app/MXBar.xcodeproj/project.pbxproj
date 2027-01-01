@@ -93,6 +93,7 @@
 				AppScrollModel.swift,
 				ButtonMapLayout.swift,
 				ButtonScope.swift,
+				ButtonsState.swift,
 				CameraSaveTarget.swift,
 				CameraSettingsState.swift,
 				CameraUse.swift,
