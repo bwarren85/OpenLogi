@@ -136,6 +136,31 @@ struct PreviewPreferenceTests {
         #expect(preview.request.mode == Self.hd)
     }
 
+    /// The camera went as the pick was being saved. It was saved, so the next
+    /// start is at it, though the answer came after the camera had gone.
+    @Test func aPickSavedAsTheCameraWentIsKept() async {
+        model.seen("A")
+        #expect(await settled())
+        let door = bridge.hold(.setPreviewMode(Self.uhd))
+        pick(Self.uhd)
+        #expect(await eventually { door.hasArrived })
+        bridge.plug(nil)
+        model.seen(nil)
+        door.open()
+        #expect(await eventually { saved == Self.uhd })
+        // This read fails, after the save has answered.
+        model.refresh()
+        #expect(await settled())
+        // What the preview starts at, before the camera has been read.
+        bridge.plug("one")
+        let read = bridge.hold(.cameraPanel)
+        model.seen("A")
+        #expect(preview.request.mode == Self.uhd)
+        read.open()
+        #expect(await settled())
+        #expect(preview.request.mode == Self.uhd)
+    }
+
     @Test func anotherCameraBringsItsOwn() async {
         bridge.save(.init(previewMode: Self.fullHD), for: "two")
         let door = await readUnderWay()

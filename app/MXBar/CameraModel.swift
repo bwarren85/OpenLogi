@@ -153,11 +153,13 @@ final class CameraModel {
 
     private func finish(_ mode: PreviewMode, _ pick: PreviewPreference.Moment,
                         _ ticket: CameraSettingsState.Ticket, _ result: Result<Void, any Error>?) {
-        // For a camera that has gone, the change of camera dealt with it.
+        // Saved is saved, even if the camera has gone since: it's what the
+        // preview should open at when it's back. Another camera's own read
+        // comes after this, and replaces it.
+        if case .success = result { preference.wasSaved(mode) }
         guard ticket == state.ticket, let result else { return }
         switch result {
         case .success:
-            preference.wasSaved(mode)
             state.succeeded(ticket)
         case .failure(let error):
             state.failed(ticket, describe(error))
@@ -246,7 +248,8 @@ final class CameraModel {
     /// per camera, so even a change to those alone would be made to whichever
     /// one is there. Nothing is said of it: what it would have changed is on
     /// show as it was when the camera is back. One already in the bridge
-    /// can't be called back.
+    /// can't be called back, and nor can one made in the moment between the
+    /// bridge taking up another camera and telling the app of it.
     private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
         let ticket = state.begin()
