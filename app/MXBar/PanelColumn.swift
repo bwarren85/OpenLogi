@@ -38,21 +38,40 @@ struct InspectorColumn<Header: View, Content: View>: View {
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
+    /// Rows have gone under the header.
+    @State private var isScrolled = false
+
     /// Between the surface's edge and what's in it.
     private static var padding: CGFloat { 14 }
     /// Between one group of rows and the next.
     private static var groupGap: CGFloat { 18 }
+    /// From the header to the line under it, which the rows stop at.
+    private static var headerGap: CGFloat { 8 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Self.groupGap) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding([.horizontal, .bottom], Self.padding)
+        VStack(spacing: 0) {
+            header
+                .padding([.horizontal, .top], Self.padding)
+                .padding(.bottom, Self.headerGap)
+            // Only once there's something under it to set the header apart
+            // from. A mask that fades the rows out instead flattens the
+            // quiet fills among them to plain black or white.
+            Divider()
+                .padding(.horizontal, Self.padding)
+                .opacity(isScrolled ? 1 : 0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Self.groupGap) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding([.horizontal, .bottom], Self.padding)
+                    .padding(.top, Self.padding - Self.headerGap)
+            }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { isScrolled = $1 }
+            .id(section)
+            // The system's edge effect is for rows passing under a bar.
+            .scrollEdgeEffectHidden(true, for: .top)
         }
-        .id(section)
-        .safeAreaBar(edge: .top, spacing: 0) {
-            header.padding(Self.padding)
-        }
+        // The next section starts from its top.
+        .onChange(of: section) { isScrolled = false }
         .frame(width: Design.panelColumnWidth)
         .frame(maxHeight: .infinity)
         // Rows scrolled to the surface's edge stop at its corners.
