@@ -37,6 +37,10 @@ struct LightSection: View {
         .onChange(of: light.touch(selectedPoint: selection)) { before, now in
             if isShowing, now.isEdit(since: before) { edited() }
         }
+        // Another device's tab was chosen with a point or one of its sliders
+        // still held. The camera's page is hidden, not taken away, so nothing
+        // disappears, and a drag under a hidden page never says it ended.
+        .onChange(of: isShowing) { if !isShowing { light.finishCurveDrag() } }
     }
 }
 
