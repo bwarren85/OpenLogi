@@ -29,7 +29,7 @@ struct KeyLightSection: View {
 }
 
 /// The light's levels now, to set by hand: the sliders, why a change didn't
-/// reach the light, and the offer to keep one for this time of day.
+/// reach the light, and one line on how long the levels last.
 struct KeyLightLevels: View {
     let light: KeyLightModel
     /// On a glass panel, where secondary text is too faint to read.
@@ -39,15 +39,14 @@ struct KeyLightLevels: View {
         let quiet = isOnGlass ? HierarchicalShapeStyle.primary : .secondary
         VStack(alignment: .leading, spacing: 12) {
             KeyLightSliders(light: light, quiet: quiet)
-            // Below the sliders, so neither moves the one being dragged.
+            // Below the sliders, so neither moves the one being dragged. A
+            // refused change keeps its own line: the note never stands in
+            // for it.
             if let failure = light.failure {
                 KeyLightProblem(message: failure.message, quiet: quiet)
             }
-            if let prompt = light.keepPrompt {
-                HStack(spacing: 7) {
-                    KeepLine(prompt: prompt, quiet: quiet, keep: light.keep, undo: light.undoKeep)
-                }
-                .font(.callout)
+            if let note = light.note {
+                KeyLightNoteLine(note: note, quiet: quiet, keep: light.keep, undo: light.undoKeep)
             }
         }
     }
@@ -121,6 +120,35 @@ private struct AutoSlot: View {
                 .disabled(isAuto)
                 .accessibilityHidden(isAuto)
         }
+    }
+}
+
+/// Under the sliders: how long the levels last, or the offer to keep them.
+/// As tall either way, so one replacing the other moves nothing.
+private struct KeyLightNoteLine: View {
+    let note: KeyLightNote
+    let quiet: HierarchicalShapeStyle
+    let keep: @MainActor () -> Void
+    let undo: @MainActor () -> Void
+
+    /// A small button's height, which the Keep line has and a hint doesn't.
+    private static let height: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 7) {
+            switch note {
+            case .keep(let prompt):
+                KeepLine(prompt: prompt, quiet: quiet, keep: keep, undo: undo)
+            case .nextTime, .manual:
+                if let hint = note.hint {
+                    Text(hint)
+                        .foregroundStyle(quiet)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .font(.callout)
+        .frame(minHeight: Self.height)
     }
 }
 

@@ -101,6 +101,7 @@
 				KeyLightAutomation.swift,
 				KeyLightDriver.swift,
 				KeyLightModel.swift,
+				KeyLightNote.swift,
 				KeyLightReport.swift,
 				KeyLightThrottle.swift,
 				LightCurve.swift,
