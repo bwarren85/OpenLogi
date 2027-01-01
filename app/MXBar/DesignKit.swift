@@ -568,6 +568,8 @@ struct CapsuleSlider: View {
     let spokenValue: String
     /// Grey while the light is off.
     var isLit = true
+    /// The knob was picked up, before any change.
+    var begin: () -> Void = {}
     let drag: (Double) -> Void
     let adjust: (Double) -> Void
     let commit: (Double) -> Void
@@ -649,11 +651,12 @@ struct CapsuleSlider: View {
             .onChanged { drag in
                 let start = drag.startLocation.x - Self.height / 2
                 // One that comes back to where it began is still the same drag.
-                if drag.translation == .zero, drag.startLocation != dragStart {
+                if self.grip == nil || drag.translation == .zero && drag.startLocation != dragStart {
                     // A drag that was interrupted never ended.
                     dragStart = drag.startLocation
                     self.grip = nil
                     hasMoved = false
+                    begin()
                 }
                 // Picked up by the knob it stays under the pointer; anywhere
                 // else it comes to the pointer.
@@ -749,22 +752,22 @@ struct SliderValue: View {
 
 extension CapsuleSlider {
     /// The key light's brightness, 1 to 100%.
-    static func brightness(_ percent: Int, isLit: Bool = true, spokenPrefix: String = "",
+    static func brightness(_ percent: Int, isLit: Bool = true, spokenPrefix: String = "", begin: @escaping () -> Void = {},
                            drag: @escaping (Int) -> Void, adjust: @escaping (Int) -> Void,
                            commit: @escaping (Int) -> Void) -> CapsuleSlider {
         CapsuleSlider(title: "Brightness", look: .brightness, value: Double(percent),
                       range: KeyLightAutomation.brightnessRange.asDoubles,
-                      spokenValue: "\(spokenPrefix)\(percent) percent", isLit: isLit,
+                      spokenValue: "\(spokenPrefix)\(percent) percent", isLit: isLit, begin: begin,
                       drag: { drag(Int($0)) }, adjust: { adjust(Int($0)) }, commit: { commit(Int($0)) })
     }
 
     /// The key light's temperature, 2900 to 7000 K.
-    static func temperature(_ kelvin: Int, isLit: Bool = true, spokenPrefix: String = "",
+    static func temperature(_ kelvin: Int, isLit: Bool = true, spokenPrefix: String = "", begin: @escaping () -> Void = {},
                             drag: @escaping (Int) -> Void, adjust: @escaping (Int) -> Void,
                             commit: @escaping (Int) -> Void) -> CapsuleSlider {
         CapsuleSlider(title: "Temperature", look: .temperature, value: Double(kelvin),
                       range: KeyLightCommand.temperatureRange.asDoubles, step: Double(KeyLightCommand.temperatureStep),
-                      spokenValue: "\(spokenPrefix)\(kelvin) Kelvin", isLit: isLit,
+                      spokenValue: "\(spokenPrefix)\(kelvin) Kelvin", isLit: isLit, begin: begin,
                       drag: { drag(Int($0)) }, adjust: { adjust(Int($0)) }, commit: { commit(Int($0)) })
     }
 }

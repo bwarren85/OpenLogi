@@ -11,7 +11,8 @@ struct LightCurveChart: View {
     let selected: Int?
     /// `nil` deselects.
     let select: (Int?) -> Void
-    /// A point is being dragged, then let go.
+    /// A point is picked up, dragged, then let go.
+    let begin: () -> Void
     let drag: (LightCurve, LightCurveEdit) -> Void
     let commit: (LightCurve, LightCurveEdit) -> Void
     /// A step from the keyboard or VoiceOver, to save at once.
@@ -234,6 +235,7 @@ struct LightCurveChart: View {
                     grip = CGSize(width: x(placed.minute) - value.startLocation.x,
                                   height: y(Double(placed.point.brightness)) - value.startLocation.y)
                     dragged = nil
+                    begin()
                     focused = placed.point.id
                     select(placed.point.id)
                 }

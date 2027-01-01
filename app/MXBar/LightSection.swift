@@ -78,7 +78,8 @@ private struct ThroughTheDay: View {
             }
             LightCurveChart(curve: curve, sun: sun, now: now, selected: selected?.id,
                             select: { selection = $0 },
-                            drag: light.dragCurve, commit: light.commitCurve, adjust: light.adjustCurve)
+                            begin: light.beginCurveDrag, drag: light.dragCurve, commit: light.endCurveDrag,
+                            adjust: light.adjustCurve)
             if let selected {
                 PointEditor(light: light, point: selected, sun: sun)
                     .padding(.top, 4)
@@ -188,17 +189,17 @@ private struct PointEditor: View {
                 .help(light.schedule.curve.canRemove ? "Delete this point" : "The curve needs at least 2 points")
             }
             CapsuleSliderRow(slider: .brightness(
-                point.brightness, spokenPrefix: spokenTime,
+                point.brightness, spokenPrefix: spokenTime, begin: light.beginCurveDrag,
                 drag: { setBrightness($0) { light.dragCurve($0, as: .changeBrightness(point.id)) } },
                 adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
-                commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {
+                commit: { setBrightness($0) { light.endCurveDrag($0, as: .changeBrightness(point.id)) } })) {
                 SliderValue(text: "\(point.brightness)%")
             }
             CapsuleSliderRow(slider: .temperature(
-                point.kelvin, spokenPrefix: spokenTime,
+                point.kelvin, spokenPrefix: spokenTime, begin: light.beginCurveDrag,
                 drag: { setKelvin($0) { light.dragCurve($0, as: .changeTemperature(point.id)) } },
                 adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
-                commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {
+                commit: { setKelvin($0) { light.endCurveDrag($0, as: .changeTemperature(point.id)) } })) {
                 SliderValue(text: "\(point.kelvin) K")
             }
         }
@@ -207,8 +208,9 @@ private struct PointEditor: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selected point")
         // Escape deselects the point with one of these sliders still held,
-        // and takes them away before they can say they were let go.
-        .onDisappear { light.finishCurveDrag() }
+        // and takes them away before they can say they were let go. A point
+        // held on the chart is the chart's to finish.
+        .onDisappear { light.finishPointSliderDrag() }
     }
 
     private func move(to minute: Double) {

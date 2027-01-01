@@ -28,6 +28,8 @@ final class KeyLightModel {
     let curveHistory = LightCurveHistory()
     /// What a drag of the curve that hasn't been let go will be saved as.
     @ObservationIgnored private var unfinishedDrag: LightCurveEdit?
+    /// The drag in hand has been finished for it, and may not know.
+    @ObservationIgnored private var isCurveDragOver = false
 
     enum KeepPrompt: Equatable {
         /// Offered, with the time it would be kept for.
@@ -173,22 +175,49 @@ final class KeyLightModel {
 
     func setAutomation(_ on: Bool) { handle(.setAutomation(on)) }
 
+    /// A point, or one of its sliders, was picked up. One before it that was
+    /// interrupted and never said so is finished first, as its own step.
+    func beginCurveDrag() {
+        finishCurveDrag()
+        isCurveDragOver = false
+    }
+
     /// A point is being dragged, or one of its sliders. A light in Auto
     /// follows, and it's saved when the point is let go: as `edit`, which is
     /// also what it's saved as if it's never let go (`finishCurveDrag`).
     func dragCurve(_ curve: LightCurve, as edit: LightCurveEdit) {
+        guard !isCurveDragOver else { return }
         curveHistory.dragging(from: schedule.curve)
         setCurve(curve, delivery: .throttled, saves: false)
         unfinishedDrag = edit
     }
 
-    /// What was being dragged went away before it was let go: Escape took
-    /// the point's sliders, the inspector was hidden, the window closed. The
+    /// What was being dragged was let go. Nothing to do if it was finished
+    /// for it, or if what it changed has been saved or undone since.
+    func endCurveDrag(_ curve: LightCurve, as edit: LightCurveEdit) {
+        guard !isCurveDragOver, unfinishedDrag != nil else { return }
+        commitCurve(curve, as: edit)
+    }
+
+    /// What was being dragged went away or was hidden before it was let go:
+    /// another section or tab, the inspector hidden, the window closed. The
     /// light already follows the dragged curve, so it's saved as if let go,
-    /// with its one step to undo. Nothing to do when no drag is under way.
+    /// with its one step to undo. The hand may still be moving: nothing more
+    /// it says counts until another drag begins.
     func finishCurveDrag() {
         guard let edit = unfinishedDrag else { return }
         commitCurve(schedule.curve, as: edit)
+        isCurveDragOver = true
+    }
+
+    /// The selected point's sliders went away, as Escape takes them. Only a
+    /// drag of one of them is finished: a point being dragged on the chart is
+    /// still in the hand, and is saved when it's let go.
+    func finishPointSliderDrag() {
+        switch unfinishedDrag {
+        case .changeBrightness, .changeTemperature: finishCurveDrag()
+        default: break
+        }
     }
 
     func commitCurve(_ curve: LightCurve, as edit: LightCurveEdit) {

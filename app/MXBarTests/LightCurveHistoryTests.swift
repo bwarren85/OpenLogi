@@ -95,14 +95,112 @@ final class LightCurveHistoryTests {
         #expect(!manager.canUndo)
     }
 
-    /// Escape during a drag on the chart: the sliders go, the drag goes on,
-    /// and letting go doesn't add a second step for the same change.
-    @Test func lettingGoAfterTheDragWasFinishedForItAddsNoStep() {
-        model.dragCurve(curve(50), as: .movePoint(1))
-        model.finishCurveDrag()
-        model.commitCurve(curve(50), as: .movePoint(1))
+    /// The defect: Escape with a point held on the chart took its sliders
+    /// away, which finished the chart's drag at 60. Going on to 50 was then a
+    /// second step, and Undo went back to 60.
+    @Test func aPointDraggedOnAfterEscapeIsStillOneStep() {
+        model.setOn(true)
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: .movePoint(4))
+        let saves = curveSaves
+        model.finishPointSliderDrag()
+        #expect(!manager.canUndo)
+        #expect(curveSaves == saves)
+        model.dragCurve(curve(50), as: .movePoint(4))
+        #expect(light.sent.last == .brightness(50))
+        model.endCurveDrag(curve(50), as: .movePoint(4))
+        #expect(savedCurve == curve(50))
+        #expect(curveSaves == saves + 1)
+        #expect(manager.undoActionName == "Move Point")
         manager.undo()
         #expect(model.schedule.curve == LightCurve())
+        #expect(!manager.canUndo)
+    }
+
+    /// Let go where Escape found it: saved once, by the letting go.
+    @Test func aPointLetGoRightAfterEscapeIsSavedOnce() {
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: .movePoint(4))
+        let saves = curveSaves
+        model.finishPointSliderDrag()
+        model.endCurveDrag(curve(60), as: .movePoint(4))
+        #expect(curveSaves == saves + 1)
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(!manager.canUndo)
+    }
+
+    /// A slider's drag is the one Escape does end.
+    @Test(arguments: [LightCurveEdit.changeBrightness(4), .changeTemperature(4)])
+    func aPointsSliderHeldThroughEscapeIsSaved(edit: LightCurveEdit) {
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: edit)
+        model.finishPointSliderDrag()
+        #expect(savedCurve == curve(60))
+        #expect(manager.undoActionName == edit.title)
+    }
+
+    /// The tab changed or the window closed with the hand still moving: what
+    /// it had set is saved, and nothing it says afterwards counts, until the
+    /// next drag.
+    @Test func aDragFinishedForItChangesNothingMore() {
+        model.setOn(true)
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: .movePoint(4))
+        model.finishCurveDrag()
+        let saves = curveSaves, sent = light.sent
+        model.dragCurve(curve(50), as: .movePoint(4))
+        model.finishCurveDrag()
+        model.endCurveDrag(curve(50), as: .movePoint(4))
+        model.endCurveDrag(curve(50), as: .movePoint(4))
+        #expect(model.schedule.curve == curve(60))
+        #expect(curveSaves == saves)
+        #expect(light.sent == sent)
+
+        model.beginCurveDrag()
+        model.dragCurve(curve(40), as: .movePoint(4))
+        model.endCurveDrag(curve(40), as: .movePoint(4))
+        #expect(savedCurve == curve(40))
+        manager.undo()
+        #expect(model.schedule.curve == curve(60))
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(!manager.canUndo)
+    }
+
+    /// An interrupted drag never says it ended. Picking up another point
+    /// finishes it, as a step of its own.
+    @Test func aDragThatNeverEndedIsItsOwnStepWhenTheNextBegins() {
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: .changeBrightness(4))
+        model.beginCurveDrag()
+        #expect(savedCurve == curve(60))
+        model.dragCurve(curve(50), as: .movePoint(5))
+        model.endCurveDrag(curve(50), as: .movePoint(5))
+        manager.undo()
+        #expect(model.schedule.curve == curve(60))
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+    }
+
+    /// ⌘Z with the point still held: letting go without moving doesn't put
+    /// back what was undone.
+    @Test func lettingGoAfterAnUndoDoesNotRedoIt() {
+        model.commitCurve(curve(70), as: .movePoint(4))
+        model.beginCurveDrag()
+        model.dragCurve(curve(60), as: .movePoint(4))
+        manager.undo()
+        let undone = model.schedule.curve
+        model.endCurveDrag(curve(60), as: .movePoint(4))
+        #expect(model.schedule.curve == undone)
+    }
+
+    /// A click on a point picks it up and lets it go without moving it.
+    @Test func pickingUpAPointChangesNothing() {
+        let saves = curveSaves
+        model.beginCurveDrag()
+        model.endCurveDrag(curve(60), as: .movePoint(4))
+        #expect(curveSaves == saves)
         #expect(!manager.canUndo)
     }
 
@@ -224,6 +322,8 @@ final class LightCurveHistoryTests {
         #expect(model.schedule.curve == LightCurve())
         #expect(manager.redoActionName == "Delete Point")
     }
+
+    private var curveSaves: Int { store.writes(of: "keyLight.curve") }
 
     private var savedCurve: LightCurve? {
         store.data(forKey: "keyLight.curve").flatMap { try? JSONDecoder().decode(LightCurve.self, from: $0) }
