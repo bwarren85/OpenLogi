@@ -130,6 +130,7 @@
 				SliderSteps.swift,
 				StageLayout.swift,
 				StatusMenuEntry.swift,
+				StreamChoices.swift,
 				SunSchedule.swift,
 				WheelMode.swift,
 				WindowNotice.swift,

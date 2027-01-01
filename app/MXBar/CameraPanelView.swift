@@ -421,39 +421,29 @@ private struct StreamRows: View {
     let slowLink: SlowLink?
 
     var body: some View {
-        // A pick made while the preview restarts would replace the one being
-        // applied.
-        let isResting = preview.modes.isEmpty || preview.status == .starting
+        let choices = choices
         SettingRow(title: "Resolution") {
             Picker("Resolution", selection: sizeSelection) {
-                ForEach(sizes, id: \.self) { size in
+                ForEach(choices.sizes, id: \.self) { size in
                     Text(size.label).tag(Optional(size))
                 }
             }
             .labelsHidden()
             .fixedSize()
         }
-        .disabled(isResting)
+        .disabled(!choices.canPickSize)
         SettingRow(title: "Frame rate") {
             Picker("Frame rate", selection: rateSelection) {
-                ForEach(rates, id: \.self) { fps in
+                ForEach(choices.rates, id: \.self) { fps in
                     Text("\(fps) fps").tag(Optional(fps))
                 }
             }
             .labelsHidden()
             .fixedSize()
         }
-        .disabled(isResting)
+        .disabled(!choices.canPickRate)
         VStack(alignment: .leading, spacing: 4) {
-            if preview.keptFormat == .forOtherApp {
-                Text("Another app is using the camera, so the preview kept its resolution. Picking one here changes it in that app too.")
-            } else if preview.keptFormat == .unsure {
-                Text("Emmex couldn’t tell whether another app is using the camera, so the preview kept its resolution. Picking one here sets it.")
-            } else if preview.sharesCamera {
-                Text("This resolution also applies to the other app using the camera.")
-            } else {
-                Text("Apps that open the camera while the preview is showing get this resolution too.")
-            }
+            Text(note)
             if let slowLink {
                 Label("The camera is on a \(slowLink.speed) link but supports \(slowLink.capable), so it offers fewer resolutions. Connect it directly or through a faster hub to see them all.",
                       systemImage: "exclamationmark.triangle")
@@ -463,49 +453,30 @@ private struct StreamRows: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var active: PreviewMode? { preview.activeMode }
-
-    /// The short list of sizes the camera offers, plus the one it's streaming
-    /// at if another app chose something else.
-    private var sizes: [FrameSize] {
-        var sizes = FrameSize.offered.filter { size in preview.modes.contains { size.matches($0) } }
-        if let active, !sizes.contains(where: { $0.matches(active) }) {
-            sizes.append(FrameSize(width: active.width, height: active.height))
-        }
-        return sizes
+    private var choices: StreamChoices {
+        StreamChoices(modes: preview.modes, active: preview.activeMode, isStarting: preview.status == .starting)
     }
 
-    /// The short list of rates the current size offers, plus the active one.
-    private var rates: [UInt32] {
-        guard let active else { return [] }
-        var rates = FrameSize.rates.filter { fps in
-            preview.modes.contains { $0.width == active.width && $0.height == active.height && $0.fps == fps }
-        }
-        if !rates.contains(active.fps) { rates.append(active.fps) }
-        return rates.sorted()
+    private var note: String {
+        let hasFailed = if case .failed = preview.status { true } else { false }
+        return StreamChoices.note(hasFailed: hasFailed, sharesCamera: preview.sharesCamera,
+                                  keptFormat: preview.keptFormat)
     }
 
     private var sizeSelection: Binding<FrameSize?> {
         Binding {
-            active.map { FrameSize(width: $0.width, height: $0.height) }
+            preview.activeMode.map { FrameSize(width: $0.width, height: $0.height) }
         } set: { size in
-            guard let size else { return }
-            // Keep the frame rate if the new size has it, else the fastest
-            // listed rate it does have.
-            let offered = preview.modes.filter(size.matches)
-            let fps = active.map(\.fps).flatMap { fps in offered.first { $0.fps == fps }?.fps }
-                ?? FrameSize.rates.reversed().first { fps in offered.contains { $0.fps == fps } }
-                ?? offered.first?.fps
-            guard let fps else { return }
-            choose(PreviewMode(width: size.width, height: size.height, fps: fps))
+            guard let size, let mode = choices.mode(for: size) else { return }
+            choose(mode)
         }
     }
 
     private var rateSelection: Binding<UInt32?> {
         Binding {
-            active?.fps
+            preview.activeMode?.fps
         } set: { fps in
-            guard let fps, let active else { return }
+            guard let fps, let active = preview.activeMode else { return }
             choose(PreviewMode(width: active.width, height: active.height, fps: fps))
         }
     }
@@ -705,34 +676,6 @@ extension Auto {
         case .focus: "Autofocus"
         case .exposure: "Auto exposure"
         case .whiteBalance: "Auto white balance"
-        }
-    }
-}
-
-/// A frame size in the resolution picker.
-private struct FrameSize: Hashable {
-    let width: UInt32
-    let height: UInt32
-
-    /// The sizes worth offering; the camera has many smaller ones.
-    static let offered = [
-        FrameSize(width: 3840, height: 2160),
-        FrameSize(width: 2560, height: 1440),
-        FrameSize(width: 1920, height: 1080),
-        FrameSize(width: 1280, height: 720),
-    ]
-    /// The frame rates worth offering.
-    static let rates: [UInt32] = [24, 30, 60]
-
-    func matches(_ mode: PreviewMode) -> Bool { mode.width == width && mode.height == height }
-
-    var label: String {
-        switch (width, height) {
-        case (3840, 2160): "4K (3840 × 2160)"
-        case (2560, 1440): "1440p (2560 × 1440)"
-        case (1920, 1080): "1080p (1920 × 1080)"
-        case (1280, 720): "720p (1280 × 720)"
-        default: "\(width) × \(height)"
         }
     }
 }
