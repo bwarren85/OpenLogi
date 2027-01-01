@@ -6,6 +6,10 @@ struct CameraPanelView: View {
     @Environment(CameraModel.self) private var cameraModel: CameraModel?
     @Environment(AgentModel.self) private var model
     @Environment(LoginItems.self) private var loginItems
+    @Environment(KeyLightModel.self) private var light
+    /// The point of the light's curve being edited. Kept here, above the
+    /// panels, so hiding them leaves it selected.
+    @State private var curvePoint: Int?
 
     /// `nil` while the Brio isn't connected.
     private var camera: CameraModel? { model.page(of: .brio) == .camera ? cameraModel : nil }
@@ -23,6 +27,7 @@ struct CameraPanelView: View {
         } panels: {
             controls
         }
+        .curveEditing(light, selection: $curvePoint)
     }
 
     private var notices: [WindowNotice] {
@@ -37,7 +42,7 @@ struct CameraPanelView: View {
             FramingCard(panel: camera.panel)
         }
         // Outside, so it doesn't wait for the camera.
-        LightingCard()
+        LightingCard(selection: $curvePoint)
         if let panel = camera?.panel {
             ExposureCard(panel: panel)
             ColourCard(panel: panel)

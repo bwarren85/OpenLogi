@@ -225,11 +225,13 @@ enum PanelGallery {
 
 private struct PreviewLighting: View {
     let light: KeyLightModel
+    @State private var selection: Int?
 
     var body: some View {
-        LightingCard()
+        LightingCard(selection: $selection)
             .frame(width: 380)
             .padding()
+            .curveEditing(light, selection: $selection)
             .environment(light)
             .preferredColorScheme(.dark)
     }

@@ -5,7 +5,8 @@ import SwiftUI
 /// works without the dongle.
 struct LightingCard: View {
     @Environment(KeyLightModel.self) private var light
-    @State private var selection: Int?
+    /// The point being edited.
+    @Binding var selection: Int?
 
     var body: some View {
         SettingsCard(title: "Lighting") {
@@ -34,7 +35,6 @@ private struct ThroughTheDay: View {
     let light: KeyLightModel
     let date: Date
     @Binding var selection: Int?
-    @Environment(\.undoManager) private var undoManager
     @State private var isConfirmingReset = false
 
     var body: some View {
@@ -85,13 +85,6 @@ private struct ThroughTheDay: View {
             .font(.callout)
         }
         .onExitCommand { selection = nil }
-        .onChange(of: undoManager, initial: true) { _, manager in
-            if let manager { light.curveHistory.use(manager) }
-        }
-        // A deleted point's number can be given to another later.
-        .onChange(of: selected == nil) { _, isGone in
-            if isGone { selection = nil }
-        }
     }
 
     /// At the current time, or where there's most room if a point is already
@@ -102,6 +95,32 @@ private struct ThroughTheDay: View {
         else { return }
         light.commitCurve(curve, as: .addPoint)
         selection = id
+    }
+}
+
+extension View {
+    /// What editing `light`'s curve needs from the page its views are on, so
+    /// it holds while they're away: the window's undo manager, and a
+    /// selection that never outlives its point.
+    func curveEditing(_ light: KeyLightModel, selection: Binding<Int?>) -> some View {
+        modifier(CurveEditing(light: light, selection: selection))
+    }
+}
+
+private struct CurveEditing: ViewModifier {
+    let light: KeyLightModel
+    @Binding var selection: Int?
+    @Environment(\.undoManager) private var undoManager
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: undoManager, initial: true) { _, manager in
+                if let manager { light.curveHistory.use(manager) }
+            }
+            // A deleted point's number can be given to another later.
+            .onChange(of: light.schedule.curve) { _, curve in
+                if let selection, curve.point(selection) == nil { self.selection = nil }
+            }
     }
 }
 
