@@ -24,6 +24,17 @@ extension PointerPanel {
         smartshift.map { WheelMode($0).title }
     }
 
+    /// Under the scrolling rows: what isn't plain from their names.
+    /// `forBothMice` while the app shows two mice, which share the speed.
+    func scrollingNote(forBothMice: Bool) -> String? {
+        let notes = [
+            forBothMice ? "Scroll speed applies to both mice." : nil,
+            wheelHold == nil ? nil
+                : "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.",
+        ].compactMap(\.self)
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
+    }
+
     /// A report rate is only a setting when there's more than one to choose.
     var reportRateChoice: ReportRateSetting? {
         reportRate.flatMap { $0.supported.count > 1 ? $0 : nil }

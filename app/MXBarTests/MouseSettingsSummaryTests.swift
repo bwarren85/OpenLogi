@@ -3,12 +3,13 @@ import Testing
 /// What a mouse's closed groups of settings say (`docs/plans/phase-13.md`).
 struct MouseSettingsSummaryTests {
     private func panel(smartshift: SmartShiftSetting? = nil, force: ForceSetting? = nil, speed: Float = 50,
-                       highResolution: Bool? = nil, rates: [UInt16]? = nil) -> PointerPanel {
+                       highResolution: Bool? = nil, rates: [UInt16]? = nil,
+                       wheelHold: WheelHoldSetting? = nil) -> PointerPanel {
         PointerPanel(online: true, dpi: nil, pointerSpeed: nil,
                      reportRate: rates.map { ReportRateSetting(current: $0.first ?? 125, supported: $0) },
                      smartshift: smartshift, force: force,
                      scroll: ScrollSetting(inverted: false, highResolution: highResolution, smooth: false, speed: speed),
-                     thumbWheelSpeed: nil, wheelHold: nil)
+                     thumbWheelSpeed: nil, wheelHold: wheelHold)
     }
 
     private func wheel(ratchet: Bool, smart: Bool) -> SmartShiftSetting {
@@ -55,5 +56,19 @@ struct MouseSettingsSummaryTests {
         #expect(panel(rates: [125]).reportRateChoice == nil)
         #expect(!panel(rates: [125]).hasAdvanced)
         #expect(panel(rates: [125, 1000]).reportRateChoice?.supported == [125, 1000])
+    }
+
+    @Test func scrollingHasNoNoteWithNothingToExplain() {
+        #expect(panel().scrollingNote(forBothMice: false) == nil)
+    }
+
+    @Test func scrollingSaysTheSpeedIsSharedOnlyWhileBothMiceShow() {
+        #expect(panel().scrollingNote(forBothMice: true) == "Scroll speed applies to both mice.")
+    }
+
+    @Test func scrollingExplainsHoldingAButtonToScrollSideways() throws {
+        let note = try #require(panel(wheelHold: WheelHoldSetting(back: true, forward: false))
+            .scrollingNote(forBothMice: false))
+        #expect(note.hasPrefix("Hold the button and turn the wheel"))
     }
 }

@@ -190,7 +190,10 @@ private struct AllAppsGroup: View {
     var body: some View {
         SettingsGroup(title: "All Apps") {
             PointerRows(panel: panel)
-            SettingsDisclosure(title: "Scrolling", summary: panel.scrollingSummary(), isExpanded: $showsScrolling) {
+            SettingsDisclosure(title: "Scrolling", summary: panel.scrollingSummary(),
+                               // Only worth saying of both while the app shows both.
+                               note: panel.scrollingNote(forBothMice: DeviceID.shown.contains(.anywhere)),
+                               isExpanded: $showsScrolling) {
                 ScrollingRows(panel: panel)
             }
             if let title = panel.wheelTitle {
@@ -316,21 +319,6 @@ private struct ScrollingRows: View {
                 hold.forward
             } set: { pointer.setWheelHold(.forward, on: $0) }, isWorking: pointer.isWorking)
         }
-        if let note {
-            Text(note)
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var note: String? {
-        let notes = [
-            // Only worth saying while the app shows both.
-            DeviceID.shown.contains(.anywhere) ? "Scroll speed applies to both mice." : nil,
-            panel.wheelHold == nil ? nil
-                : "Hold the button and turn the wheel to scroll left and right. A press without scrolling still goes back or forward.",
-        ].compactMap(\.self)
-        return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
     /// A 0–100 slider labelled as a multiple of normal speed. Normal sits at

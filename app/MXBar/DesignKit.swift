@@ -173,6 +173,8 @@ private struct HairlineRows<Content: View>: View {
 struct SettingsDisclosure<Content: View>: View {
     let title: String
     var summary: String?
+    /// Under the rows, with no hairline of its own.
+    var note: String?
     @Binding var isExpanded: Bool
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -207,9 +209,16 @@ struct SettingsDisclosure<Content: View>: View {
             .accessibilityValue(isExpanded ? "Expanded" : ["Collapsed", summary].compactMap(\.self).joined(separator: ", "))
             .accessibilityAddTraits(.isHeader)
             if isExpanded {
-                HairlineRows { content }
-                    .padding(.leading, Self.indent)
-                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 4) {
+                    HairlineRows { content }
+                    if let note {
+                        Text(note)
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.leading, Self.indent)
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
