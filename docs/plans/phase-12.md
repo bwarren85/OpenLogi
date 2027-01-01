@@ -98,3 +98,85 @@ Branch `feat/emmex-redesign`, 16 commits ahead of `master`, nothing pushed. The 
 ## Checkpoint
 
 Installed build, then stop. Things to try: change sections; hide and show the panels with a point selected; ⌘Z and ⇧⌘Z across sections; switch the KVM away, edit the light, switch back; do the same without editing; pick a resolution during a call; select a profile of your own and a built-in one; narrow the window below 920 pt. Phase 13 starts only after your sign-off, with its own plan.
+
+## Results
+
+Built 1 Jan 2027, in the evening, with the MX Brio and the light's dongle away from this Mac (the owner was off the KVM). So nothing here was checked against the real camera or the real light: see "Not checked".
+
+### Commits
+
+After `39f38783` (this plan), in order:
+
+| Commit | What |
+|---|---|
+| `1f5b940a` | The curve's selected point and its undo registration held by the camera page |
+| `c6c3c076` | `InspectorSection` and `InspectorChoice`, with tests |
+| `8a90ae81` | `SettingsGroup` split out of `SettingsCard` |
+| `5b685d9b` | The scaffold's header slot and `InspectorColumn` |
+| `dd2db3b8` | Frame, Light and Image on the camera page, with the picker |
+| `4562ca70` | Light leads with the levels; the point editor is titled with its time |
+| `860430bc` | Light stays when it was edited while the camera was away |
+| `d462ab66` | Inspector states in the Debug states window |
+| `b4cf93d3` | The save line under the bottom bar, with tests |
+| `31f884cf` | Fix: rows stop at a hairline under the picker, not behind it |
+| `749359ae` | Scrolled states in the Debug states window |
+| `2a6a5fb6` | Simplifier's pass; the tests share one silent light |
+| `ed47ff55` | Accessibility: a point's sliders say their time; the picture's hint names the Frame section |
+| `5868af5a` | Review: Use Auto counts as an edit; edits count only while the camera's page is on show; Reset Curve… keeps the section |
+| `0d9aa7a5` | Review: "a selection never outlives its point" as a tested value |
+| `969ad12b` | Review: the save line's room kept across a reconnect; its help says resolution isn't in a profile |
+
+The `docs:` commit that holds this section, `DESIGN.md` and `PLAN.md` follows them.
+
+### Checks
+
+- `scripts/test-app.sh`: 295 tests in 35 suites before the phase, **324 tests in 40 suites** after, all passing.
+- Debug build through Xcode's build tool after every step: succeeded.
+- `check_glass.py --target 27.0` on each changed view file: no errors or warnings. On `PanelColumn.swift` the linter itself stops with an error since `InspectorColumn` was added (it read the earlier file cleanly), so that file was checked by reading: one `glassEffect`, nothing glass inside it.
+- Nothing under `crates/` changed. `CameraModel.swift` is the only file changed that isn't a view or a test: its bridge is optional so the Debug window can show a camera that isn't there.
+
+### How it was looked at
+
+- The Debug states window (`MXBAR_GALLERY=K`, `L`, `N`, `O`, `P`), one visible window, closed after each look: Light (Auto, set by hand, offering to keep, a point selected, no dongle, light appearance, scrolled to the end in dark and light), Frame (read, being read, unreadable, 4K with 65° and the slow-link and shared notes), Image (automatic, by hand, being read), camera away, and the bottom bar (own profile, a long name, built-in selected, no profiles of one's own).
+- Changing section sends nothing: a state that changes section every second, with a stand-in light and camera that count what they're asked, read "Sent to the light: 2. Asked of the camera: 0." after one second and still after eight.
+- The real page in the Debug copy, camera away and no dongle, at 1500 by 895, 919 by 700 and 760 by 560: one glass surface, the picker dimmed on Light, the stage's message centred in what the inspector leaves.
+
+### Review
+
+An independent read of the whole diff found no crash, no unwanted write to the camera or the light, and nothing about the stage's identity; the mouse pages are untouched. It found four gaps, all fixed: Use Auto pressed while the camera was away wasn't counted as an edit; an edit made from the menu bar panel while another device's page was showing was; the save line's room wasn't kept while the settings were read again after a reconnect; and the "Reset the curve?" question would vanish if the camera came back while it was open.
+
+The accessibility read (from the code, not from VoiceOver running) led to two fixes: the point editor's sliders now say "At 10:00 am, 82 percent", since they share their names with the levels above them; and the picture's hint names the Frame section.
+
+### Differences from the plan
+
+- **The picker isn't pinned with `safeAreaBar`.** With it, rows showed through the picker as they scrolled under it, on glass. A fade hid them but flattened the point editor's quiet fill to black. So the picker sits above the scroll view, and a hairline appears under it once anything has scrolled past.
+- **The picker keeps the system's width**, centred. The redesign drew it the inspector's full width.
+- **The rule for "the light was edited" is sharper than planned:** a level going back to Auto counts unless the light went dark in the same moment, and nothing counts while the camera's page is out of sight. An edit made in the menu bar panel while the camera's page is showing does count.
+- **The save line's room is also kept across a reconnect**, from what the last read found.
+- No narrow-window state in the Debug window; the real page was looked at narrow.
+
+### For the owner to judge
+
+- One full-height glass surface in place of five panels (decision 1).
+- The picker dimmed on Light while the camera is away, rather than hidden (decision 3).
+- The save line costing about 20 pt of the picture's height when there are saved profiles (decision 4).
+- The Undo, + and trash icons in the Light section are the system's grey on glass, as they were in the Lighting panel. If they look faint now that they sit beside a headline, they can be made primary.
+
+### Not checked
+
+With the camera and the dongle away, and nothing hidden allowed to take input, these are for the desk:
+
+1. Frame against the real camera: field of view, zoom, pan, tilt, Reset Framing, drag and scroll on the picture, the 4K warning.
+2. Resolution and frame rate: picked before the settings finish reading; picked during a call in another app (its format must only change when you pick); the other-apps note.
+3. Image against the real camera: exposure and white balance going from automatic to by hand and back, rows that depend on them dimming, anti-flicker.
+4. The picture keeps running, without a flicker or a restart, through a change of section and through hiding and showing the panels (⌃⌘I).
+5. Light with the dongle in: the levels and Use Auto, the line under them, hold a level 10 s then Keep, Undo. That nothing is sent to the light by changing section.
+6. A point selected, then: change section and come back; hide and show the panels; ⌘Z and ⇧⌘Z from Frame and from Image.
+7. KVM away with Frame showing: the inspector goes to Light with the picker dimmed, and nothing jumps. Back without touching the light: Frame returns. Away again, move a point or a level, back: Light stays. Away with the light set by hand and "Turn on with the camera" on: the light goes dark after its wait, and Frame still returns.
+8. "Reset Curve…" asked while the camera is away, then the KVM switched back with the question still open.
+9. The save line: choose a saved profile of your own, then a built-in one; the picture must not change size. After a KVM switch the bar should come back at its full height at once.
+10. Scrolling: the hairline appearing under the picker, and a drag on a slider or a curve point inside the scrolling section not scrolling it.
+11. Keyboard and VoiceOver: Tab through each section; the picker read as "Section"; whether the dimmed picker's help ("Frame and Image come back with the camera") is spoken; Escape deselecting a point after a change of section (it needs focus back in the curve first).
+12. Below 920 pt wide with the live picture: the part under the inspector dimmed and its text readable.
+13. Light appearance, Increase Contrast and Reduce Transparency on the real page.
+

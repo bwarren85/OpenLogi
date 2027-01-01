@@ -190,10 +190,10 @@ Key facts from reading the upstream code:
 The owner's approved direction for three screens, in `docs/emmex-redesign/`. It changes views only: the camera session, the light's automation and transport, the bridge, the agent and the supported devices stay as they are. Built on the branch `feat/emmex-redesign`, one phase at a time, each reviewed in the installed app before the next starts. Not merged until the owner approves the whole.
 
 - **Phase 11, the menu bar panel** (`docs/plans/phase-11.md`): nothing over the picture; a status row under it that says when the camera is starting; a fixed place beside each light level for "Auto" or Use Auto; one line under the sliders saying how long the levels last.
-- **Phase 12, the MX Brio page:** one inspector with Frame, Light and Image sections, and a line saying which profile camera changes save to.
+- **Phase 12, the MX Brio page** (`docs/plans/phase-12.md`): one glass inspector with Frame, Light and Image sections under a picker that stays put; Light leads with the two levels; a point's editor is titled with its time; a line under the bottom bar says which profile camera changes save to.
 - **Phase 13, the mouse page:** the mouse's own render stays the button map, with its dots clickable; the app being edited is named above the map; the settings column leads with what the open app changes.
 
-**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do.
+**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do. Phase 12 built 1 Jan 2027 with the camera and the light's dongle away from the Mac, so it was checked in the Debug states window and on the page without a camera; what's left for the desk is at the end of `docs/plans/phase-12.md`. Not yet signed off.
 
 ## Optional / backlog
 
@@ -276,3 +276,13 @@ Phase 11 (1 Jan 2027), which replaces the entries it contradicts:
 - The status row's text is 12 pt in, in line with the cards' text, not the 8 pt the redesign drew.
 - At each phase's review the branch is installed over the app in `/Applications` with `scripts/install.sh`. Going back is the same script from `master`.
 - The inspector in Phase 12 is one glass surface with headed groups, which takes back Phase 10's separate glass panels.
+
+Phase 12 (1 Jan 2027), which replaces the entries it contradicts:
+
+- The camera's settings are one glass inspector the column's full height, with Frame, Light and Image sections. The picker never scrolls; the section scrolls inside the glass and stops at a hairline under the picker. The mouse pages keep separate panels until Phase 13.
+- The section shown is Frame on a first visit and is kept while the window is open, never saved. Without the camera it's Light, with the picker dimmed in place. The earlier section comes back with the camera unless the light was changed or a point picked meanwhile. The light going dark on its own after the camera leaves doesn't count as a change.
+- The light's levels lead the Light section, above "Turn on with the camera" and the curve. A point's editor is titled "Light at" its time.
+- A selected point and the curve's undo are held by the page, so they last through a change of section and hiding the panels. ⌘Z undoes the curve from any section.
+- "Camera changes save to" a profile of the owner's is a line under the bottom bar, with its room kept whenever there's such a profile to choose. Built-in profiles and Custom say nothing.
+- The segmented picker keeps the system's own width, centred, not the full width the redesign drew.
+- No new shortcuts, settings or menu commands for sections.
