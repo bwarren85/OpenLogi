@@ -61,8 +61,10 @@ final class ButtonsModel {
     /// The agent reported this mouse: read it again if it just woke, or if a
     /// read left no panel (see `PanelRetry`).
     func seen(_ mouse: Mouse?) {
+        // The profile shown's buttons, not the one before's: those are still
+        // here after a failed read of another app's.
         let read = retry.shouldRead(
-            hasIdentity: mouse?.hasIdentity == true, hasPanel: panel != nil, isReading: calls > 0)
+            hasIdentity: mouse?.hasIdentity == true, hasPanel: shownPanel != nil, isReading: calls > 0)
         if mouse == nil { panel = nil }
         if wanted, read { refresh() }
     }
