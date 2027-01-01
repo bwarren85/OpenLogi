@@ -106,6 +106,9 @@ private struct ThroughTheDay: View {
             .font(.callout)
         }
         .onExitCommand { selection = nil }
+        // Hidden with the inspector, or closed with the window, while a
+        // point was being dragged: nothing will say it was let go.
+        .onDisappear { light.finishCurveDrag() }
     }
 
     /// At the current time, or where there's most room if a point is already
@@ -182,14 +185,14 @@ private struct PointEditor: View {
             }
             CapsuleSliderRow(slider: .brightness(
                 point.brightness, spokenPrefix: spokenTime,
-                drag: { setBrightness($0, light.dragCurve) },
+                drag: { setBrightness($0) { light.dragCurve($0, as: .changeBrightness(point.id)) } },
                 adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
                 commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {
                 SliderValue(text: "\(point.brightness)%")
             }
             CapsuleSliderRow(slider: .temperature(
                 point.kelvin, spokenPrefix: spokenTime,
-                drag: { setKelvin($0, light.dragCurve) },
+                drag: { setKelvin($0) { light.dragCurve($0, as: .changeTemperature(point.id)) } },
                 adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
                 commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {
                 SliderValue(text: "\(point.kelvin) K")
@@ -199,6 +202,9 @@ private struct PointEditor: View {
         .background(.fill.quaternary, in: .rect(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selected point")
+        // Escape deselects the point with one of these sliders still held,
+        // and takes them away before they can say they were let go.
+        .onDisappear { light.finishCurveDrag() }
     }
 
     private func move(to minute: Double) {

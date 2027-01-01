@@ -12,7 +12,7 @@ struct LightCurveChart: View {
     /// `nil` deselects.
     let select: (Int?) -> Void
     /// A point is being dragged, then let go.
-    let drag: (LightCurve) -> Void
+    let drag: (LightCurve, LightCurveEdit) -> Void
     let commit: (LightCurve, LightCurveEdit) -> Void
     /// A step from the keyboard or VoiceOver, to save at once.
     let adjust: (LightCurve, LightCurveEdit) -> Void
@@ -245,7 +245,7 @@ struct LightCurveChart: View {
                 next.setBrightness(Int(max(0, min(100, brightness)).rounded()), of: placed.point.id)
                 guard next != curve else { return }
                 dragged = next
-                drag(next)
+                drag(next, .movePoint(placed.point.id))
             }
             .onEnded { _ in
                 if let dragged { commit(dragged, .movePoint(placed.point.id)) }

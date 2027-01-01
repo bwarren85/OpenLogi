@@ -46,7 +46,7 @@ final class LightCurveHistoryTests {
     }
 
     @Test func aDragIsOneStep() {
-        for brightness in [70, 60, 50] { model.dragCurve(curve(brightness)) }
+        for brightness in [70, 60, 50] { model.dragCurve(curve(brightness), as: .movePoint(1)) }
         #expect(!history.canUndo)
         model.commitCurve(curve(50), as: .movePoint(1))
         #expect(manager.undoActionName == "Move Point")
@@ -59,9 +59,56 @@ final class LightCurveHistoryTests {
         #expect(history.canUndo)
     }
 
+    /// The defect: a slider still held when Escape, ⌃⌘I or ⌘W took it away
+    /// left the light on a curve that was never saved, and the next change's
+    /// undo went back past it.
+    @Test func aDragWhoseViewGoesAwayIsSavedAsOneStep() {
+        for brightness in [70, 60, 50] { model.dragCurve(curve(brightness), as: .changeBrightness(4)) }
+        #expect(savedCurve != curve(50))
+        model.finishCurveDrag()
+        #expect(savedCurve == curve(50))
+        #expect(manager.undoActionName == "Change Brightness")
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(!history.canUndo)
+    }
+
+    @Test func theNextChangeAfterAnUnfinishedDragIsItsOwnStep() {
+        model.dragCurve(curve(50), as: .changeBrightness(4))
+        model.finishCurveDrag()
+        model.commitCurve(curve(30), as: .movePoint(1))
+        manager.undo()
+        #expect(model.schedule.curve == curve(50))
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+    }
+
+    @Test func finishingWithNoDragUnderWayDoesNothing() {
+        model.finishCurveDrag()
+        #expect(!manager.canUndo)
+        // Nor after one that was let go in the ordinary way.
+        model.dragCurve(curve(50), as: .movePoint(1))
+        model.commitCurve(curve(50), as: .movePoint(1))
+        model.finishCurveDrag()
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(!manager.canUndo)
+    }
+
+    /// Escape during a drag on the chart: the sliders go, the drag goes on,
+    /// and letting go doesn't add a second step for the same change.
+    @Test func lettingGoAfterTheDragWasFinishedForItAddsNoStep() {
+        model.dragCurve(curve(50), as: .movePoint(1))
+        model.finishCurveDrag()
+        model.commitCurve(curve(50), as: .movePoint(1))
+        manager.undo()
+        #expect(model.schedule.curve == LightCurve())
+        #expect(!manager.canUndo)
+    }
+
     @Test func aDragBackToWhereItBeganIsNoStep() {
-        model.dragCurve(curve(60))
-        model.dragCurve(LightCurve())
+        model.dragCurve(curve(60), as: .movePoint(1))
+        model.dragCurve(LightCurve(), as: .movePoint(1))
         model.commitCurve(LightCurve(), as: .movePoint(1))
         #expect(!manager.canUndo)
     }

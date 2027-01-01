@@ -126,7 +126,7 @@ final class KeyLightModelTests {
         let model = model()
         model.setOn(true)
         let dragged = curve(model.schedule.curve, brightness: 30, kelvin: 5000)
-        model.dragCurve(dragged)
+        model.dragCurve(dragged, as: .movePoint(1))
         #expect(driver.sent.suffix(2) == [.dragged(.temperature(5000)), .dragged(.brightness(30))])
         #expect(self.model().schedule.curve == LightCurve())
         model.commitCurve(dragged, as: .movePoint(1))

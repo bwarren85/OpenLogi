@@ -26,6 +26,8 @@ final class KeyLightModel {
     private(set) var keepPrompt: KeepPrompt?
     /// Undo and redo for the curve, in the window that shows it.
     let curveHistory = LightCurveHistory()
+    /// What a drag of the curve that hasn't been let go will be saved as.
+    @ObservationIgnored private var unfinishedDrag: LightCurveEdit?
 
     enum KeepPrompt: Equatable {
         /// Offered, with the time it would be kept for.
@@ -171,11 +173,22 @@ final class KeyLightModel {
 
     func setAutomation(_ on: Bool) { handle(.setAutomation(on)) }
 
-    /// A point is being dragged. A light in Auto follows, and it's saved when
-    /// the point is let go.
-    func dragCurve(_ curve: LightCurve) {
+    /// A point is being dragged, or one of its sliders. A light in Auto
+    /// follows, and it's saved when the point is let go: as `edit`, which is
+    /// also what it's saved as if it's never let go (`finishCurveDrag`).
+    func dragCurve(_ curve: LightCurve, as edit: LightCurveEdit) {
         curveHistory.dragging(from: schedule.curve)
         setCurve(curve, delivery: .throttled, saves: false)
+        unfinishedDrag = edit
+    }
+
+    /// What was being dragged went away before it was let go: Escape took
+    /// the point's sliders, the inspector was hidden, the window closed. The
+    /// light already follows the dragged curve, so it's saved as if let go,
+    /// with its one step to undo. Nothing to do when no drag is under way.
+    func finishCurveDrag() {
+        guard let edit = unfinishedDrag else { return }
+        commitCurve(schedule.curve, as: edit)
     }
 
     func commitCurve(_ curve: LightCurve, as edit: LightCurveEdit) {
@@ -197,7 +210,11 @@ final class KeyLightModel {
         // Undoing an earlier Keep would undo this too.
         forgetKept()
         schedule.curve = curve
-        if saves { save(curve, Self.curveKey) }
+        if saves {
+            save(curve, Self.curveKey)
+            // Saved, so whatever was being dragged is as good as let go.
+            unfinishedDrag = nil
+        }
         handle(.autoChanged, delivery: delivery, saves: saves)
     }
 
