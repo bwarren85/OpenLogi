@@ -142,15 +142,32 @@ The panel's quiet text is `.secondary`, as `DESIGN.md` has it for the panel's st
 - VoiceOver, the keyboard, Increase Contrast, Reduce Transparency and Reduce Motion, live. A second display and the rightmost menu bar position.
 - The real light: nothing was sent to it.
 
-### For the owner's review
+### Signed off, with checks still to do
 
-1. Open the panel twice: "Starting camera…", then the red dot and "Live", with nothing over the picture.
-2. Open it during a call: "In use by another app".
-3. Pop Out and Put Back, from the button and the shortcut. Close the panel while it's live and watch the row as it fades.
-4. Move the brightness only: Use Auto appears beside it alone, and the line says "Manual until the light turns off". Use Auto puts it back.
-5. Switch the light off and move the temperature ("Levels for next time", and the light stays off), then the brightness (it comes on).
-6. Hold a level well off the curve for 10 seconds: Keep, then Undo.
-7. The Lighting card on the MX Brio page, which shares these rows.
-8. The KVM switched away, and back.
+The owner signed the phase off on 1 Jan 2027 from the Debug states window, away from the desk: no MX Brio, no dongle, no KVM. Nothing below has been seen on the real camera or light yet. The owner means to go through it on the morning of 2 Jan 2027, in the installed Emmex, which is this branch's build (open it from Applications first: it wasn't running when the phase was signed off).
 
-The question this phase has to answer: at the desk, does a clear picture earn the extra row?
+At the desk:
+
+- [ ] Open the panel twice: "Starting camera…", then the red dot and "Live", with nothing over the picture, and the panel the same height throughout.
+- [ ] Open it during a call: "In use by another app".
+- [ ] Pop Out and Put Back, from the button and the shortcut.
+- [ ] Close the panel while it's live: the row keeps saying "Live" as it fades, never "Starting camera…".
+- [ ] Move the brightness only: Use Auto appears beside it alone, and the line says "Manual until the light turns off". Does the panel growing by that line, under the drag, feel right? Use Auto puts it back.
+- [ ] Switch the light off and move the temperature: "Levels for next time", and the light stays off. Then the brightness: it comes on.
+- [ ] Hold a level well off the curve for 10 seconds: Keep, then Undo, with the real light following.
+- [ ] The Lighting card on the MX Brio page, which shares these rows.
+- [ ] The KVM switched away, and back.
+- [ ] How long the panel takes to open, against how it felt before.
+
+From `docs/emmex-redesign/CHECKS.md`, not yet done live by anyone:
+
+- [ ] Light appearance, a non-blue accent, Increase Contrast, Reduce Transparency, Reduce Motion.
+- [ ] Keyboard only, and VoiceOver.
+- [ ] A second display, and the icon at the right-hand end of the menu bar.
+
+Still to decide:
+
+- [ ] At the desk, does a clear picture earn the extra row? Reverting `0dc41e42` and `6f5cae74` takes it back.
+- [ ] "Auto" and the line under the sliders: quiet, as the redesign draws them, or primary so they read more easily (see Contrast above)?
+
+Anything these turn up is fixed on this branch before the redesign is merged, whichever phase is under way by then.

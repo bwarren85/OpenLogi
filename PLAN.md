@@ -193,7 +193,7 @@ The owner's approved direction for three screens, in `docs/emmex-redesign/`. It 
 - **Phase 12, the MX Brio page:** one inspector with Frame, Light and Image sections, and a line saying which profile camera changes save to.
 - **Phase 13, the mouse page:** the mouse's own render stays the button map, with its dots clickable; the app being edited is named above the map; the settings column leads with what the open app changes.
 
-**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027; review pending.
+**Done when:** each phase passes its rows of `docs/emmex-redesign/CHECKS.md` on the owner's hardware and the owner signs it off. Phase 11 built 1 Jan 2027 and signed off the same day away from the desk, from a Debug window of its states; its checks on the real camera and light, and two choices left open, are listed at the end of `docs/plans/phase-11.md` and are still to do.
 
 ## Optional / backlog
 
