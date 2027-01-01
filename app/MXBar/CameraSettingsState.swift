@@ -12,6 +12,8 @@ struct CameraSettingsState {
     private(set) var problem: String?
     private var calls = 0
     private var connection = 0
+    /// The capture id of the camera the connection is to.
+    private var camera: String?
 
     /// A read or write is in progress.
     var isWorking: Bool { calls > 0 }
@@ -40,9 +42,21 @@ struct CameraSettingsState {
         return ticket
     }
 
-    /// The Brio went away: forget what it reported, and whatever its calls
-    /// still have to say.
-    mutating func clear() {
+    /// The agent reported the camera by its capture id, or that there's none.
+    /// A different camera is a different connection, with or without a gap
+    /// between them: moved to another port between two of the agent's scans,
+    /// the Brio is reported under a new id and never as gone. Returns
+    /// whether the connection changed.
+    mutating func seen(_ camera: String?) -> Bool {
+        guard camera != self.camera else { return false }
+        self.camera = camera
+        clear()
+        return true
+    }
+
+    /// Forget what the camera reported, and whatever its calls still have
+    /// to say.
+    private mutating func clear() {
         connection += 1
         panel = nil
         problem = nil

@@ -43,11 +43,14 @@ final class CameraModel {
         run { try $0.cameraPanel() }
     }
 
-    /// The Brio went away: forget what it reported, and what calls still
-    /// out to it have to say.
-    func clear() {
-        state.clear()
-        stopGlide()
+    /// The agent reported the Brio by its capture id, or that there's none.
+    /// A camera that went away, or another one in its place, takes with it
+    /// what it reported and what calls still out to it have to say. One
+    /// that's there is read: the bridge has already written its saved
+    /// settings to a Brio that just appeared.
+    func seen(_ id: String?) {
+        if state.seen(id) { stopGlide() }
+        if id != nil { refresh() }
     }
 
     func dismissProblem() { state.dismissProblem() }

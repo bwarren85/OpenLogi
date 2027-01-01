@@ -149,9 +149,7 @@ final class AgentModel {
         self.brio = .some(brio)
         preview.setCamera(brio?.uniqueId)
         cameraLive.watch(brio?.uniqueId)
-        // The bridge has already written the saved settings to a Brio that
-        // just appeared, so the panel reads what the camera has now.
-        if brio != nil { camera?.refresh() } else { camera?.clear() }
+        camera?.seen(brio?.uniqueId)
     }
 
     fileprivate func cameraReapplied() { camera?.refresh() }
