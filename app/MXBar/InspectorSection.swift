@@ -1,0 +1,74 @@
+/// A section of the MX Brio's inspector.
+enum InspectorSection: String, CaseIterable, Identifiable, Sendable {
+    case frame, light, image
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .frame: "Frame"
+        case .light: "Light"
+        case .image: "Image"
+        }
+    }
+}
+
+/// Which section the inspector shows. It lasts as long as the window and is
+/// never saved.
+struct InspectorChoice: Equatable {
+    /// What was last asked for: Frame, until something else is.
+    private(set) var requested = InspectorSection.frame
+
+    /// Without the camera, only the light's section has anything in it. The
+    /// camera's settings still being read doesn't count as without.
+    func effective(hasCamera: Bool) -> InspectorSection {
+        hasCamera ? requested : .light
+    }
+
+    mutating func choose(_ section: InspectorSection) {
+        requested = section
+    }
+
+    /// The light was edited in its section. With the camera away, that makes
+    /// Light the section to come back to: the camera's return shouldn't take
+    /// away what's being worked on. Otherwise the earlier section comes back.
+    mutating func lightEdited(hasCamera: Bool) {
+        if !hasCamera { requested = .light }
+    }
+}
+
+/// What a person can change from the light's section, to tell their edits
+/// from the light's own changes.
+struct LightTouch: Equatable {
+    var curve: LightCurve
+    /// The point of the curve being edited.
+    var selectedPoint: Int?
+    var turnsOnWithCamera: Bool
+    /// A level set by hand; `nil` for one on Auto.
+    var handBrightness: Int?
+    var handKelvin: Int?
+
+    /// Whether going from `before` to this was a person's doing. A level
+    /// going back to Auto isn't, nor is a point no longer selected: the light
+    /// does the first itself when it turns off after the camera leaves.
+    func isEdit(since before: LightTouch) -> Bool {
+        curve != before.curve
+            || turnsOnWithCamera != before.turnsOnWithCamera
+            || Self.isSet(selectedPoint, since: before.selectedPoint)
+            || Self.isSet(handBrightness, since: before.handBrightness)
+            || Self.isSet(handKelvin, since: before.handKelvin)
+    }
+
+    private static func isSet(_ now: Int?, since before: Int?) -> Bool {
+        now != nil && now != before
+    }
+}
+
+extension KeyLightModel {
+    func touch(selectedPoint: Int?) -> LightTouch {
+        var kelvin: Int?
+        if case .manual(let byHand) = temperatureMode { kelvin = byHand }
+        return LightTouch(curve: schedule.curve, selectedPoint: selectedPoint, turnsOnWithCamera: isAutomationOn,
+                          handBrightness: brightnessMode == .manual ? brightness : nil, handKelvin: kelvin)
+    }
+}
