@@ -10,11 +10,14 @@ import Observation
 @Observable
 final class CameraModel {
     /// `nil` until the first read finishes (or while no Brio is connected).
-    private(set) var panel: CameraPanel?
+    var panel: CameraPanel? { state.panel }
     /// The last failure, shown until the next change succeeds or is dismissed.
-    private(set) var problem: String?
+    var problem: String? { state.problem }
     /// A read or write is in progress.
-    private(set) var isWorking = false
+    var isWorking: Bool { state.isWorking }
+    /// What's known of the camera, and which replies may change it: only
+    /// those to calls made on the connection it has now.
+    private var state = CameraSettingsState()
     /// Called with each panel the camera reports.
     @ObservationIgnored var onPanel: ((CameraPanel) -> Void)?
 
@@ -30,7 +33,6 @@ final class CameraModel {
     @ObservationIgnored private var gliding: [Control: Double] = [:]
     @ObservationIgnored private var glideTimer: Timer?
     @ObservationIgnored private var glideWriteInFlight = false
-    @ObservationIgnored private var calls = 0
 
     init(bridge: Bridge?) {
         self.bridge = bridge
@@ -41,14 +43,14 @@ final class CameraModel {
         run { try $0.cameraPanel() }
     }
 
-    /// The Brio went away: forget what it reported.
+    /// The Brio went away: forget what it reported, and what calls still
+    /// out to it have to say.
     func clear() {
-        panel = nil
-        problem = nil
+        state.clear()
         stopGlide()
     }
 
-    func dismissProblem() { problem = nil }
+    func dismissProblem() { state.dismissProblem() }
 
     /// A slider or framing gesture moved: set the camera live without saving.
     /// The camera doesn't jump to `value`; it glides there in small, even
@@ -104,11 +106,12 @@ final class CameraModel {
 
     func setPreviewMode(_ mode: PreviewMode) {
         guard let bridge else { return ignore() }
+        let ticket = state.ticket
         queue.async {
             let result = Result { try bridge.setPreviewMode(mode: mode) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    if case .failure(let error) = result { self.problem = describe(error) }
+                    if case .failure(let error) = result { self.state.failed(ticket, describe(error)) }
                 }
             }
         }
@@ -180,29 +183,24 @@ final class CameraModel {
     /// Run a bridge call that returns the updated panel.
     private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
-        calls += 1
-        isWorking = true
+        let ticket = state.begin()
         queue.async {
             let result = Result { try call(bridge) }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(result) }
+                MainActor.assumeIsolated { self.finish(ticket, result) }
             }
         }
     }
 
     private func ignore() { ignoredCalls += 1 }
 
-    private func finish(_ result: Result<CameraPanel, any Error>) {
-        calls -= 1
-        isWorking = calls > 0
-        switch result {
-        case .success(let panel):
-            self.panel = panel
-            problem = nil
-            onPanel?(panel)
-        case .failure(let error):
-            problem = describe(error)
+    private func finish(_ ticket: CameraSettingsState.Ticket, _ result: Result<CameraPanel, any Error>) {
+        let reply: CameraSettingsState.Reply = switch result {
+        case .success(let panel): .panel(panel)
+        case .failure(let error): .failed(describe(error))
         }
+        // Nothing to announce from a camera that has since left.
+        if let panel = state.finish(ticket, reply) { onPanel?(panel) }
     }
 }
 
@@ -233,8 +231,7 @@ extension CameraModel {
     /// views without one.
     static func standIn(panel: CameraPanel?, isWorking: Bool = false) -> CameraModel {
         let camera = CameraModel(bridge: nil)
-        camera.panel = panel
-        camera.isWorking = isWorking
+        camera.state = CameraSettingsState(panel: panel, isWorking: isWorking)
         return camera
     }
 }
