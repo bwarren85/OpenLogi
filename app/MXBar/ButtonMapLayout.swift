@@ -74,6 +74,15 @@ struct ButtonMapLayout {
         }
     }
 
+    /// The controls in the order to read their callouts, and for the keyboard
+    /// to visit them: down the leading column, then down the trailing one.
+    func reading(_ controls: [MouseControl]) -> [MouseControl] {
+        controls.filter { callouts[$0] != nil }.sorted {
+            let a = callouts[$0] ?? .zero, b = callouts[$1] ?? .zero
+            return (a.minX, a.minY) < (b.minX, b.minY)
+        }
+    }
+
     /// How far from a button's dot a click still counts as on it: as far as
     /// it can without reaching the nearest other button's.
     func targetRadius(for control: MouseControl) -> CGFloat {

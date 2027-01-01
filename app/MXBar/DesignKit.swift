@@ -222,8 +222,11 @@ struct SettingsDisclosure<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The rows, as the group closes over them.
+        // The rows, as the group closes over them: with room left around
+        // the title for the keyboard's focus ring.
+        .padding(4)
         .clipped()
+        .padding(-4)
     }
 }
 
@@ -299,6 +302,7 @@ private struct WriteSpinner: View {
         ProgressView()
             .controlSize(.mini)
             .opacity(isSlow ? 1 : 0)
+            .accessibilityLabel("Saving")
             .accessibilityHidden(!isSlow)
             .task {
                 try? await Task.sleep(for: Self.delay)

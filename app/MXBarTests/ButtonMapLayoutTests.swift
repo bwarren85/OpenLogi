@@ -132,6 +132,17 @@ struct ButtonMapLayoutTests {
         #expect(!layout.isDotInReach(.middle, under: covered))
     }
 
+    /// Whatever order the agent lists the controls in.
+    @Test func calloutsAreReadDownOneColumnThenTheOther() throws {
+        let layout = layout()
+        let order = layout.reading(Array(layout.points.keys))
+        let frames = try order.map { try #require(layout.callouts[$0]) }
+        #expect(order.count == layout.points.count)
+        for (before, after) in zip(frames, frames.dropFirst()) {
+            #expect(before.minX < after.minX || (before.minX == after.minX && before.minY < after.minY))
+        }
+    }
+
     @Test func aControlWithoutAMarkerHasNoLine() {
         #expect(layout().leader(for: .hapticPanel) == nil)
     }

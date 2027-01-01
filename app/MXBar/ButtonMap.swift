@@ -64,8 +64,8 @@ struct ButtonMap: View {
                         LeaderLine(leader: leader, isActive: isActive(state.control))
                     }
                 }
-                ForEach(shown, id: \.control) { state in
-                    if let frame = layout.callouts[state.control] {
+                ForEach(layout.reading(shown.map(\.control)), id: \.self) { control in
+                    if let frame = layout.callouts[control], let state = shown.first(where: { $0.control == control }) {
                         let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
                         let isCovered = layout.isCalloutCovered(state.control, by: covered)
                         callout(state, alignment: alignment)
@@ -166,6 +166,8 @@ struct ButtonMap: View {
         }
         .accessibilityLabel("\(state.control.label): \(summary.spoken)\(owner.map { ", \($0) only" } ?? "")")
         .accessibilityHint("Choose what it does")
+        // All of it, for a label too long for its tag.
+        .help("\(state.control.label): \(summary.spoken)")
     }
 
     /// Used when no render is available.
@@ -177,6 +179,9 @@ struct ButtonMap: View {
                     .card(padding: 4)
             }
         }
+        // Not under settings floating over the stage, where a card couldn't
+        // be seen and the keyboard would still find it.
+        .clearOfPanels()
     }
 
     /// Under the pointer (its callout or its dot), under the keyboard, or
@@ -189,7 +194,9 @@ struct ButtonMap: View {
     /// wheel, and one more for the app note.
     private func calloutHeight(_ state: ControlState) -> CGFloat {
         let summary = summary(state)
-        let body: CGFloat = summary.hasDirections ? 30 + 17 * CGFloat(summary.parts.count) : 50
+        // Text longer than about a line of the tag takes a second one.
+        let wraps = summary.parts.map(\.text).joined(separator: ", ").count > 22
+        let body: CGFloat = summary.hasDirections ? 30 + 17 * CGFloat(summary.parts.count) : wraps ? 62 : 50
         return body + (summary.isAppsOwn ? 15 : 0)
     }
 
@@ -285,13 +292,14 @@ struct ActionInspector: View {
                 Text(control.editorTitle(app: buttons.app.map(AppInfo.name)))
                     .font(.headline)
                     .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
                 if let app = buttons.app {
                     appRows(state, app: app)
                 } else {
                     allAppsRows(state)
                 }
                 HStack {
-                    if buttons.isWorking { ProgressView().controlSize(.mini) }
+                    if buttons.isWorking { ProgressView().controlSize(.mini).accessibilityLabel("Saving") }
                     Spacer()
                     if buttons.app != nil {
                         Button("Same as All Apps") { buttons.reset(control) }
@@ -339,9 +347,8 @@ struct ActionInspector: View {
             })
         case .wheelHold(let click):
             row("Press", ActionPicker(current: click) { buttons.set(control, .tap, to: $0) })
-            Text("Holding it scrolls sideways with the wheel. Turn that off in the Scrolling panel.")
+            Text("Holding it scrolls sideways with the wheel. Turn that off under Scrolling in the settings.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -418,7 +425,8 @@ struct ActionInspector: View {
         var picker = picker
         picker.name = "\(control.label), \(title)"
         return HStack {
-            Text(title)
+            // The menu names itself with the control and this.
+            Text(title).accessibilityHidden(true)
             Spacer(minLength: 12)
             picker
         }

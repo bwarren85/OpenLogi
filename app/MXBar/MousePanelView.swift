@@ -79,9 +79,10 @@ struct MouseStage: View {
             if let panel = buttons.shownPanel {
                 Text(panel.hint(app: buttons.app.map { EditingName.short(AppInfo.name($0)) },
                                 hasPicture: !buttons.artUnavailable))
+                    // At full strength: it's small, and in the light
+                    // appearance secondary falls short over the stage.
                     .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.center)
                     .clearOfPanels()
             }
@@ -110,6 +111,7 @@ struct MouseSettings: View {
                 Text("Reading the mouse…")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -277,6 +279,10 @@ private struct DpiPresetsRow: View {
                     }
                 }
                 .help("Set \(String(preset)) DPI. Right-click to remove.")
+                .accessibilityLabel("\(String(preset)) DPI")
+                .accessibilityAction(named: "Remove Preset") {
+                    pointer.setDpiPresets(dpi.presets.filter { $0 != preset })
+                }
             }
             if !dpi.presets.contains(dpi.current), dpi.presets.count < Self.limit {
                 Button {
@@ -286,6 +292,7 @@ private struct DpiPresetsRow: View {
                 }
                 .panelTextButton()
                 .help("Save the current DPI as a preset")
+                .accessibilityLabel("Add \(String(dpi.current)) DPI as a preset")
             }
         }
     }
