@@ -8,7 +8,7 @@ struct LightSection: View {
     /// The point being edited.
     @Binding var selection: Int?
     /// Something here was changed by hand, or a point picked.
-    var edited: () -> Void = {}
+    let edited: () -> Void
 
     var body: some View {
         SettingsGroup(title: "Key light") {

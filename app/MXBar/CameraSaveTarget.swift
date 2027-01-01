@@ -3,8 +3,7 @@ extension CameraPanel {
     /// shown under: the selected one, when it's one the user saved. A
     /// built-in profile and Custom take no changes.
     var saveTarget: String? {
-        guard let activeProfile, let profile = profiles.first(where: { $0.id == activeProfile }),
-              !profile.builtin else { return nil }
+        guard let profile = profiles.first(where: { $0.id == activeProfile }), !profile.builtin else { return nil }
         return profile.displayName
     }
 

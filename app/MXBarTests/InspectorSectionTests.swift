@@ -94,16 +94,6 @@ struct LightTouchTests {
 /// The same, read from the light's model.
 @MainActor
 struct KeyLightModelTouchTests {
-    private final class SilentLight: KeyLightSending {
-        var isDonglePresent = true
-        var failure: KeyLightFailure?
-        var channel = KeyLightChannel.all
-        var onDongleChange: ((Bool) -> Void)?
-        func send(_ commands: [KeyLightCommand]) {}
-        func sendNow(_ commands: [KeyLightCommand]) {}
-        func drag(_ command: KeyLightCommand) {}
-    }
-
     private func model() -> KeyLightModel {
         KeyLightModel(driver: SilentLight(), store: TestStore(), keepDelay: .seconds(60))
     }

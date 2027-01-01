@@ -28,6 +28,9 @@ enum InspectorExample: String, CaseIterable {
     case barBuiltIn = "P Bar, built-in selected"
     case barNoOwn = "P Bar, no profiles of one's own"
 
+    /// The point of the curve the states with one selected show.
+    @MainActor private var examplePoint: Int { LightCurve().points[3].id }
+
     @MainActor @ViewBuilder var view: some View {
         switch self {
         case .light:
@@ -40,15 +43,15 @@ enum InspectorExample: String, CaseIterable {
         case .lightOffering:
             InspectorStandIn(section: .light, light: .preview { $0.commitBrightness(90) })
         case .lightPoint:
-            InspectorStandIn(section: .light, point: LightCurve().points[3].id)
+            InspectorStandIn(section: .light, point: examplePoint)
         case .lightNoDongle:
             InspectorStandIn(section: .light, light: .preview(hasDongle: false))
         case .lightInLight:
-            InspectorStandIn(section: .light, point: LightCurve().points[3].id, scheme: .light)
+            InspectorStandIn(section: .light, point: examplePoint, scheme: .light)
         case .lightScrolled:
-            InspectorStandIn(section: .light, point: LightCurve().points[3].id, height: 420, startsAtEnd: true)
+            InspectorStandIn(section: .light, point: examplePoint, height: 420, startsAtEnd: true)
         case .lightScrolledInLight:
-            InspectorStandIn(section: .light, point: LightCurve().points[3].id, scheme: .light, height: 420,
+            InspectorStandIn(section: .light, point: examplePoint, scheme: .light, height: 420,
                              startsAtEnd: true)
         case .frame:
             InspectorStandIn(section: .frame)
@@ -78,8 +81,8 @@ enum InspectorExample: String, CaseIterable {
         case .barOwn:
             BarStandIn(own: ["Desk"], active: "Desk")
         case .barLongName:
-            BarStandIn(own: ["Standing at the window in the afternoon with the blinds half down"],
-                       active: "Standing at the window in the afternoon with the blinds half down")
+            let name = "Standing at the window in the afternoon with the blinds half down"
+            BarStandIn(own: [name], active: name)
         case .barBuiltIn:
             BarStandIn(own: ["Desk"], active: "video_call")
         case .barNoOwn:
@@ -148,14 +151,11 @@ private struct InspectorStandIn: View {
         }
         .task {
             guard cycles else { return }
-            var next = InspectorSection.allCases.makeIterator()
+            var turn = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                let section = next.next() ?? {
-                    next = InspectorSection.allCases.makeIterator()
-                    return next.next() ?? .frame
-                }()
-                choice.choose(section)
+                choice.choose(InspectorSection.allCases[turn % InspectorSection.allCases.count])
+                turn += 1
             }
         }
     }

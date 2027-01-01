@@ -72,7 +72,7 @@ struct CameraSections: View {
     let panel: CameraPanel?
     @Binding var curvePoint: Int?
     /// The light was changed by hand in its section.
-    var lightEdited: () -> Void = {}
+    let lightEdited: () -> Void
 
     var body: some View {
         switch section {

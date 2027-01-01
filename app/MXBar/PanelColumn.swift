@@ -70,7 +70,7 @@ struct InspectorColumn<Header: View, Content: View>: View {
             // The system's edge effect is for rows passing under a bar.
             .scrollEdgeEffectHidden(true, for: .top)
         }
-        // The next section starts from its top.
+        // A section starts from its top, with nothing under the header.
         .onChange(of: section) { isScrolled = false }
         .frame(width: Design.panelColumnWidth)
         .frame(maxHeight: .infinity)

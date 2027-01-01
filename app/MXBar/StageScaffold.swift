@@ -9,8 +9,8 @@ import SwiftUI
 /// and go.
 struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: View, Panels: View>: View {
     private let hasPanels: Bool
-    /// What the panels' header is for, when there is one: the settings are
-    /// then one inspector, with `panels` as the section under the header.
+    /// Which section `panels` is, under `panelHeader` in one inspector.
+    /// `nil` for separate panels.
     private let section: AnyHashable?
     private let panelHeader: PanelHeader
     private let deviceNotices: [WindowNotice]

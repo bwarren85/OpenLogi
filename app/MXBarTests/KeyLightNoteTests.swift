@@ -45,16 +45,6 @@ struct KeyLightNoteTests {
 /// The same, read from the model as the views do.
 @MainActor
 struct KeyLightModelNoteTests {
-    private final class SilentLight: KeyLightSending {
-        var isDonglePresent = true
-        var failure: KeyLightFailure?
-        var channel = KeyLightChannel.all
-        var onDongleChange: ((Bool) -> Void)?
-        func send(_ commands: [KeyLightCommand]) {}
-        func sendNow(_ commands: [KeyLightCommand]) {}
-        func drag(_ command: KeyLightCommand) {}
-    }
-
     private func model(keepDelay: Duration = .seconds(60)) -> KeyLightModel {
         KeyLightModel(driver: SilentLight(), store: TestStore(), keepDelay: keepDelay)
     }
