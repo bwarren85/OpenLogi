@@ -73,7 +73,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
             let isShown = hasPanels && choice.shows(isNarrow: isNarrow, tucksWhenNarrow: tucksPanelsWhenNarrow)
             let layout = StageLayout(windowWidth: window.size.width, panelsShown: isShown, narrowWidth: narrowWidth)
             stageArea(layout.panels)
-                .padding(.trailing, layout.panels == .beside ? Self.panelsWidth : 0)
+                .padding(.trailing, layout.widthBesideStage)
                 .overlay(alignment: .trailing) {
                     if layout.panels != .hidden {
                         column

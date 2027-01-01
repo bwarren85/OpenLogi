@@ -89,9 +89,13 @@ struct StageLayout: Equatable {
     /// What the panels take from the window's trailing edge.
     static let panelsWidth = panelColumnWidth + panelInset
 
+    /// What the panels take from the stage's trailing edge: nothing unless
+    /// they're beside it.
+    var widthBesideStage: CGFloat { panels == .beside ? Self.panelsWidth : 0 }
+
     /// How wide the stage is in a window this wide.
     func stageWidth(inWindow width: CGFloat) -> CGFloat {
-        max(0, width - (panels == .beside ? Self.panelsWidth : 0) - 2 * Self.margin)
+        max(0, width - widthBesideStage - 2 * Self.margin)
     }
 
     let panels: Panels
