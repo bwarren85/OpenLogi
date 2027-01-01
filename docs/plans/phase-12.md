@@ -162,21 +162,22 @@ The accessibility read (from the code, not from VoiceOver running) led to two fi
 - The save line costing about 20 pt of the picture's height when there are saved profiles (decision 4).
 - The Undo, + and trash icons in the Light section are the system's grey on glass, as they were in the Lighting panel. If they look faint now that they sit beside a headline, they can be made primary.
 
-### Not checked
+### Signed off, with checks still to do
 
-With the camera and the dongle away, and nothing hidden allowed to take input, these are for the desk:
+The owner moved on to Phase 13 on the evening of 1 Jan 2027 without looking the phase over: with the mock agent running there's no camera, so the page showed only "The camera isn't connected" and the Light section. (The Debug states window, which shows Frame and Image with a stand-in camera, came up empty the first time because it was asked for wrongly; it was reopened afterwards.) So this phase has been seen by its builder only, and nothing below has been seen on the real camera or light. It's for the desk, in the installed Emmex, which is this branch's build, along with Phase 11's list in `docs/plans/phase-11.md`. Whatever the checks turn up is fixed on this branch, and the four points under "For the owner to judge" above are still the owner's to decide.
 
-1. Frame against the real camera: field of view, zoom, pan, tilt, Reset Framing, drag and scroll on the picture, the 4K warning.
-2. Resolution and frame rate: picked before the settings finish reading; picked during a call in another app (its format must only change when you pick); the other-apps note.
-3. Image against the real camera: exposure and white balance going from automatic to by hand and back, rows that depend on them dimming, anti-flicker.
-4. The picture keeps running, without a flicker or a restart, through a change of section and through hiding and showing the panels (⌃⌘I).
-5. Light with the dongle in: the levels and Use Auto, the line under them, hold a level 10 s then Keep, Undo. That nothing is sent to the light by changing section.
-6. A point selected, then: change section and come back; hide and show the panels; ⌘Z and ⇧⌘Z from Frame and from Image.
-7. KVM away with Frame showing: the inspector goes to Light with the picker dimmed, and nothing jumps. Back without touching the light: Frame returns. Away again, move a point or a level, back: Light stays. Away with the light set by hand and "Turn on with the camera" on: the light goes dark after its wait, and Frame still returns.
-8. "Reset Curve…" asked while the camera is away, then the KVM switched back with the question still open.
-9. The save line: choose a saved profile of your own, then a built-in one; the picture must not change size. After a KVM switch the bar should come back at its full height at once.
-10. Scrolling: the hairline appearing under the picker, and a drag on a slider or a curve point inside the scrolling section not scrolling it.
-11. Keyboard and VoiceOver: Tab through each section; the picker read as "Section"; whether the dimmed picker's help ("Frame and Image come back with the camera") is spoken; Escape deselecting a point after a change of section (it needs focus back in the curve first).
-12. Below 920 pt wide with the live picture: the part under the inspector dimmed and its text readable.
-13. Light appearance, Increase Contrast and Reduce Transparency on the real page.
+At the desk:
 
+- [ ] Frame against the real camera: field of view, zoom, pan, tilt, Reset Framing, drag and scroll on the picture, the 4K warning.
+- [ ] Resolution and frame rate: picked before the settings finish reading; picked during a call in another app (its format must only change when you pick); the other-apps note.
+- [ ] Image against the real camera: exposure and white balance going from automatic to by hand and back, rows that depend on them dimming, anti-flicker.
+- [ ] The picture keeps running, without a flicker or a restart, through a change of section and through hiding and showing the panels (⌃⌘I).
+- [ ] Light with the dongle in: the levels and Use Auto, the line under them, hold a level 10 s then Keep, Undo. That nothing is sent to the light by changing section.
+- [ ] A point selected, then: change section and come back; hide and show the panels; ⌘Z and ⇧⌘Z from Frame and from Image.
+- [ ] KVM away with Frame showing: the inspector goes to Light with the picker dimmed, and nothing jumps. Back without touching the light: Frame returns. Away again, move a point or a level, back: Light stays. Away with the light set by hand and "Turn on with the camera" on: the light goes dark after its wait, and Frame still returns.
+- [ ] "Reset Curve…" asked while the camera is away, then the KVM switched back with the question still open.
+- [ ] The save line: choose a saved profile of your own, then a built-in one; the picture must not change size. After a KVM switch the bar should come back at its full height at once.
+- [ ] Scrolling: the hairline appearing under the picker, and a drag on a slider or a curve point inside the scrolling section not scrolling it.
+- [ ] Keyboard and VoiceOver: Tab through each section; the picker read as "Section"; whether the dimmed picker's help ("Frame and Image come back with the camera") is spoken; Escape deselecting a point after a change of section (it needs focus back in the curve first).
+- [ ] Below 920 pt wide with the live picture: the part under the inspector dimmed and its text readable.
+- [ ] Light appearance, Increase Contrast and Reduce Transparency on the real page.
