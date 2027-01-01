@@ -51,6 +51,14 @@ extension CameraUse {
         self == .free || picked
     }
 
+    /// Whether a preview may start at all. A session started without the
+    /// camera's configuration lock resets the camera to the session's own
+    /// format, so without the lock it only starts on a camera known to be
+    /// free: nobody else's picture can change.
+    func mayStart(locked: Bool) -> Bool {
+        locked || self == .free
+    }
+
     /// Why a preview that didn't choose the format left it alone.
     enum KeptFormat: Equatable, Sendable {
         /// Another app is streaming at it.

@@ -84,6 +84,19 @@ struct CameraUseTests {
         #expect(use.keptFormat(picked: true) == nil)
     }
 
+    @Test(arguments: [CameraUse.free, .inUse, .unknown])
+    func aLockedCameraMayAlwaysStart(use: CameraUse) {
+        #expect(use.mayStart(locked: true))
+    }
+
+    /// Without the lock the session would reset the camera's format, which
+    /// is only nobody else's business when the camera is known to be free.
+    @Test func withoutTheLockOnlyAFreeCameraStarts() {
+        #expect(CameraUse.free.mayStart(locked: false))
+        #expect(!CameraUse.inUse.mayStart(locked: false))
+        #expect(!CameraUse.unknown.mayStart(locked: false))
+    }
+
     @Test func aFormatLeftAloneSaysWhy() {
         #expect(CameraUse.free.keptFormat(picked: false) == nil)
         #expect(CameraUse.inUse.keptFormat(picked: false) == .forOtherApp)

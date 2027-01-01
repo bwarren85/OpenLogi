@@ -302,16 +302,22 @@ final class CameraPreview {
         // app's.
         let setsFormat = use.setsFormat(picked: picked)
         outcome.keptFormat = use.keptFormat(picked: picked)
+        // Before the session is touched: started without the lock it would
+        // reset the camera's format, whoever is using it.
+        let locked = (try? device.lockForConfiguration()) != nil
+        guard use.mayStart(locked: locked) else {
+            return Outcome(failure: .failed("The camera is busy in another app, so Emmex left it alone."))
+        }
 
         session.beginConfiguration()
         guard session.canAddInput(input) else {
             session.commitConfiguration()
+            if locked { device.unlockForConfiguration() }
             return Outcome(failure: .failed("The camera couldn't be added to the preview."))
         }
         session.addInput(input)
         if !session.outputs.contains(frames), session.canAddOutput(frames) { session.addOutput(frames) }
         frames.connection(with: .video)?.isEnabled = false
-        let locked = (try? device.lockForConfiguration()) != nil
         if locked, setsFormat,
            let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {
             PreviewFormats.apply(mode, to: device)
