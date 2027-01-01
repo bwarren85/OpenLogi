@@ -1,19 +1,44 @@
 import SwiftUI
 
 /// Under the camera's picture: its profiles, and how the picture is shown.
-/// Two glass capsules, for the stage's `GlassEffectContainer`.
+/// Two glass capsules, for the stage's `GlassEffectContainer`, and under them
+/// a line naming the profile that changes to the camera are saved to.
 struct CameraBottomBar: View {
     /// Without it there are no profiles to show, but the picture's own
     /// controls don't depend on the camera's settings being read.
     let panel: CameraPanel?
 
     var body: some View {
-        HStack(spacing: 12) {
-            if let panel {
-                ProfileGroup(panel: panel)
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                if let panel {
+                    ProfileGroup(panel: panel)
+                }
+                PictureGroup()
             }
-            PictureGroup()
+            // Its room is kept while any profile could take changes, so
+            // choosing another one doesn't resize the picture.
+            if let panel, panel.hasOwnProfiles {
+                SaveLine(profile: panel.saveTarget)
+            }
         }
+    }
+}
+
+/// Which profile changes to the camera are saved to. Only the camera's: the
+/// light, and how the preview is shown, belong to no profile.
+private struct SaveLine: View {
+    /// `nil` while the selected profile takes no changes.
+    let profile: String?
+
+    var body: some View {
+        Text(profile.map { "Camera changes save to \($0)" } ?? " ")
+            .font(.callout)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: 420)
+            .help(profile.map { "Changes to the camera’s settings are saved to “\($0)” as you make them" } ?? "")
+            .accessibilityHidden(profile == nil)
     }
 }
 

@@ -91,6 +91,7 @@
 				ActionShortcutRecorder.swift,
 				AgentRestart.swift,
 				AppScrollModel.swift,
+				CameraSaveTarget.swift,
 				ChartTagPlacement.swift,
 				CornerSnap.swift,
 				DeviceID.swift,
