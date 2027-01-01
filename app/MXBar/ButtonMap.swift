@@ -372,10 +372,13 @@ struct ActionInspector: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("As in All Apps: \(rest.map(\.spoken).joined(separator: ", "))")
         }
-        Text("An app sets the press, or the thumb wheel’s turns. Holds and swipes are set in All Apps.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+        if control != .thumbWheel {
+            // The thumb wheel has nothing an app can't set.
+            Text("An app can change the press. Holds and swipes are set in All Apps.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// An app override's picker: unset follows All Apps, cleared with the
@@ -389,9 +392,11 @@ struct ActionInspector: View {
     /// Flips the thumb wheel's sideways scroll by swapping its two actions;
     /// nothing is sent to the mouse. Off when it does something else.
     private func reverseToggle(_ state: ControlState) -> some View {
-        Toggle("Reverse direction", isOn: Binding {
+        Toggle(isOn: Binding {
             state.thumbWheelReversed == true
-        } set: { buttons.setThumbWheelReversed($0) })
+        } set: { buttons.setThumbWheelReversed($0) }) {
+            switchTitle("Reverse direction")
+        }
         .toggleStyle(.switch)
         .controlSize(.small)
         .disabled(state.thumbWheelReversed == nil)
@@ -401,11 +406,19 @@ struct ActionInspector: View {
     }
 
     private func gestureToggle(on: Bool) -> some View {
-        Toggle("Hold and swipe for gestures", isOn: Binding {
+        Toggle(isOn: Binding {
             on
-        } set: { buttons.setGestures(control, on: $0) })
+        } set: { buttons.setGestures(control, on: $0) }) {
+            switchTitle("Hold and swipe for gestures")
+        }
         .toggleStyle(.switch)
         .controlSize(.small)
+    }
+
+    /// A switch's title, with the switch at the trailing edge under the
+    /// rows' menus.
+    private func switchTitle(_ title: String) -> some View {
+        Text(title).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func row(_ title: String, _ picker: ActionPicker) -> some View {
