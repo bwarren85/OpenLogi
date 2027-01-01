@@ -61,8 +61,9 @@ private struct KeyLightSliders: View {
     /// Both values get the room the wider one needs, so "Auto" sits in one
     /// column and neither moves as the figures change.
     private static let widestValue = "7000 K"
-    /// The light never says what it's showing.
-    private static let valueHelp = "What Emmex last sent. The light doesn't report its own levels."
+    /// The light never says what it's showing. True while it's off too, when
+    /// the levels are what switching it on would send.
+    private static let valueHelp = "What Emmex sends. The light doesn't report its own levels."
 
     var body: some View {
         let autoTemperature = light.temperatureMode == .schedule
@@ -111,7 +112,8 @@ private struct AutoSlot: View {
                 .controlSize(.small)
                 // Keeps the row the height of its text.
                 .padding(.vertical, -4)
-                .help(hint)
+                // Shown over the word "Auto" too, where nothing is handed back.
+                .help(isAuto ? "Follows the time of day" : hint)
                 .accessibilityLabel("Use Auto \(subject)")
                 .accessibilityHint(hint)
                 .opacity(isAuto ? 0 : 1)
