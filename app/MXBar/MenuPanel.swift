@@ -33,19 +33,6 @@ struct MenuPanel: View {
 
 // MARK: What it shows
 
-/// What the top of the panel has to show.
-enum PanelCamera: Equatable {
-    /// The first scan for the camera hasn't finished.
-    case searching
-    case notConnected
-    /// The preview is explaining why there's no picture, so nothing is drawn
-    /// over it.
-    case message
-    /// A picture, or one about to start. `status` says who the camera is
-    /// streaming to; `nil` while it isn't.
-    case picture(status: String?)
-}
-
 /// The floating preview's button.
 struct PopOut {
     let isShown: Bool
@@ -56,18 +43,13 @@ struct PopOut {
 
 extension AgentModel {
     fileprivate var panelCamera: PanelCamera {
-        guard let brio else { return .searching }
-        guard brio != nil else { return .notConnected }
-        switch preview.status {
-        case .needsAccess, .denied, .unavailable, .failed: return .message
-        // The stream is counted before the preview says it's running, so
-        // until then it can't be told from another app's.
-        case .idle, .starting: return .picture(status: nil)
-        // `sharesCamera` is as of the preview's start, the only time MXBar
-        // can tell its own use of the camera from another app's.
-        case .running:
-            return .picture(status: preview.sharesCamera ? "In use by another app" : brioLiveLabel)
+        let phase: PanelCamera.Preview = switch preview.status {
+        case .needsAccess, .denied, .unavailable, .failed: .explaining
+        case .idle, .starting: .waiting
+        case .running: .running
         }
+        return PanelCamera(isFound: brio.map { $0 != nil }, preview: phase,
+                           sharesCamera: preview.sharesCamera, isStreaming: cameraLive.isStreaming)
     }
 }
 
@@ -151,15 +133,16 @@ private struct PanelCameraView<Video: View>: View {
     @ViewBuilder private var controls: some View {
         if case .picture(let status) = camera {
             HStack(spacing: 8) {
-                if let status {
+                // Only a stream is said over the picture, as before.
+                if status.marksStream, let label = status.label {
                     HStack(spacing: 6) {
                         StatusDot()
-                        Text(status)
+                        Text(label)
                     }
                     .previewCapsule()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Camera")
-                    .accessibilityValue(status)
+                    .accessibilityValue(label)
                 }
                 Spacer(minLength: 0)
                 PopOutButton(popOut: popOut)

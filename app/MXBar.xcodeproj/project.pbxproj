@@ -107,6 +107,7 @@
 				LightCurveHistory.swift,
 				LoginItems.swift,
 				MenuBarIcon.swift,
+				PanelCamera.swift,
 				PanelMouse.swift,
 				PanelPlacement.swift,
 				PanelRetry.swift,

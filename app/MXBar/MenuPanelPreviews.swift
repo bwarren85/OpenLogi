@@ -57,7 +57,7 @@ import SwiftUI
 }
 
 #Preview("G In use by another app", traits: .sizeThatFitsLayout) {
-    PreviewPanel(camera: .picture(status: "In use by another app"), light: .preview(),
+    PreviewPanel(camera: .picture(.shared), light: .preview(),
                  mice: [.preview(.master, 62)])
 }
 
@@ -111,7 +111,7 @@ private struct PreviewLighting: View {
 }
 
 private struct PreviewPanel: View {
-    var camera = PanelCamera.picture(status: "Live")
+    var camera = PanelCamera.picture(.live)
     let light: KeyLightModel
     var warning: String?
     var mice: [PanelMouse] = []
