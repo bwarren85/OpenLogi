@@ -30,15 +30,15 @@ struct ButtonsStateTests {
 
     @Test func choosingTheProfileShownReadsNothing() {
         var state = showing(Self.safari)
-        let answer1 = state.show(app: Self.safari)
-        #expect(!answer1)
+        let needsRead = state.show(app: Self.safari)
+        #expect(!needsRead)
         #expect(state.shownPanel != nil)
     }
 
     @Test func anotherProfilesButtonsDontShowUnderTheNewName() {
         var state = showing(Self.safari)
-        let answer2 = state.show(app: Self.mail)
-        #expect(answer2)
+        let needsRead = state.show(app: Self.mail)
+        #expect(needsRead)
         #expect(state.shownPanel == nil)
         // Still there for the menu's list of apps.
         #expect(state.panel?.apps == [Self.safari])
@@ -81,8 +81,8 @@ struct ButtonsStateTests {
         _ = state.show(app: Self.mail)
         _ = state.show(app: Self.safari)
         let read = state.begin(isWrite: false)
-        let answer3 = state.finish(read, .failed("The agent didn't answer."))
-        #expect(!answer3)
+        let needsRead = state.finish(read, .failed("The agent didn't answer."))
+        #expect(!needsRead)
         #expect(state.shownPanel == nil)
         #expect(!state.isWorking)
         #expect(state.problem.message == "The agent didn't answer.")
@@ -119,8 +119,8 @@ struct ButtonsStateTests {
         let write = state.begin(isWrite: true)
         _ = state.show(app: Self.mail)
         let mail = state.begin(isWrite: false)
-        let answer4 = state.finish(write, .failed("Couldn't save."))
-        #expect(!answer4)
+        let needsRead = state.finish(write, .failed("Couldn't save."))
+        #expect(!needsRead)
         #expect(state.problem.message == "Couldn't save.")
         // The read that follows mustn't hide why the change failed.
         _ = state.finish(mail, .panel(panel(Self.mail)))
@@ -130,13 +130,13 @@ struct ButtonsStateTests {
 
     @Test func aFailedChangeWithNothingElseOutAsksForARead() {
         var state = showing(nil)
-        let answer5 = state.finish(state.begin(isWrite: true), .failed("Couldn't save."))
-        #expect(answer5)
+        let needsRead = state.finish(state.begin(isWrite: true), .failed("Couldn't save."))
+        #expect(needsRead)
         // One already on its way will do.
         let write = state.begin(isWrite: true)
         let read = state.begin(isWrite: false)
-        let answer6 = state.finish(write, .failed("Couldn't save."))
-        #expect(!answer6)
+        let needsAnotherRead = state.finish(write, .failed("Couldn't save."))
+        #expect(!needsAnotherRead)
         _ = state.finish(read, .panel(panel(nil)))
     }
 
@@ -161,8 +161,8 @@ struct ButtonsStateTests {
     @Test func removingTheOpenAppShowsAllApps() {
         var state = showing(Self.safari)
         let pending = state.begin(isWrite: false)
-        let answer7 = state.show(app: nil)
-        #expect(answer7)
+        let needsRead = state.show(app: nil)
+        #expect(needsRead)
         let remove = state.begin(isWrite: true)
         _ = state.finish(pending, .panel(panel(Self.safari)))
         #expect(state.shownPanel == nil)

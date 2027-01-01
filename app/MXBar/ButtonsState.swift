@@ -72,9 +72,10 @@ struct ButtonsState {
         switch reply {
         case .panel(let panel):
             if counts { problem.succeeded(isWrite: ticket.isWrite) }
-            guard isCurrent, panel.app == app else { return false }
-            self.panel = panel
-            panelMoment = moment
+            if isCurrent, panel.app == app {
+                self.panel = panel
+                panelMoment = moment
+            }
             return false
         case .failed(let message):
             if counts { problem.failed(message, isWrite: ticket.isWrite) }
