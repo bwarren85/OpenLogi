@@ -46,16 +46,22 @@ struct StreamChoicesTests {
     /// as if a resolution was applied anywhere.
     @Test func aPreviewThatDidNotStartClaimsNoResolution() {
         for sharesCamera in [false, true] {
-            let note = StreamChoices.note(hasFailed: true, sharesCamera: sharesCamera, keptFormat: nil)
+            let note = StreamChoices(modes: Self.modes, active: nil).note(hasFailed: true, sharesCamera: sharesCamera, keptFormat: nil)
             #expect(note.hasPrefix("The preview isn’t running."))
             #expect(!note.contains("This resolution"))
             #expect(!note.contains("is showing"))
         }
     }
 
+    /// The camera couldn't be opened at all, so the menu is empty.
+    @Test func withNothingToPickTheNoteDoesNotSayToPick() {
+        let note = StreamChoices(modes: [], active: nil).note(hasFailed: true, sharesCamera: false, keptFormat: nil)
+        #expect(!note.contains("Picking"))
+    }
+
     @Test func aRunningPreviewSaysWhoElseItAffects() {
         func note(_ shares: Bool, _ kept: CameraUse.KeptFormat?) -> String {
-            StreamChoices.note(hasFailed: false, sharesCamera: shares, keptFormat: kept)
+            StreamChoices(modes: Self.modes, active: Self.modes[0]).note(hasFailed: false, sharesCamera: shares, keptFormat: kept)
         }
         #expect(note(true, .forOtherApp).contains("kept its resolution"))
         #expect(note(false, .unsure).contains("couldn’t tell"))

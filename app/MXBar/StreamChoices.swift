@@ -45,8 +45,9 @@ struct StreamChoices {
 
     /// Who else the resolution affects. `hasFailed` is a preview that isn't
     /// running because it couldn't start, or was refused.
-    static func note(hasFailed: Bool, sharesCamera: Bool, keptFormat: CameraUse.KeptFormat?) -> String {
+    func note(hasFailed: Bool, sharesCamera: Bool, keptFormat: CameraUse.KeptFormat?) -> String {
         if hasFailed {
+            guard canPickSize else { return "The preview isn’t running, so there are no resolutions to pick from." }
             return "The preview isn’t running. Picking a resolution saves it and tries again. If the preview then starts, any other app using the camera changes to it too."
         }
         return switch keptFormat {

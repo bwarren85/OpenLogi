@@ -158,6 +158,10 @@ private struct FramingGestures: ViewModifier {
     @State private var size = CGSize.zero
     /// The drag and the pinch in hand, and the camera they're for.
     @State private var hold = FramingHold()
+    /// Whether each is in hand, by SwiftUI's account, which unlike `onEnded`
+    /// also says when one was interrupted.
+    @GestureState private var isDragging = false
+    @GestureState private var isPinching = false
     @State private var showsZoomHint = false
     @State private var scroll = ScrollZoom()
 
@@ -188,6 +192,11 @@ private struct FramingGestures: ViewModifier {
                 watchScrolling()
                 showsZoomHint = false
             }
+            // Over, let go or interrupted: the next one may begin at the same
+            // point, as a pinch does when the pointer hasn't moved. `onEnded`
+            // may have been here first, and then there's nothing left to do.
+            .onChange(of: isDragging) { if !isDragging { finish(.drag) } }
+            .onChange(of: isPinching) { if !isPinching { finish(.pinch) } }
             .onDisappear {
                 scroll.stop(saving: isConnected)
                 // The window closed, perhaps with the picture still held.
@@ -242,6 +251,7 @@ private struct FramingGestures: ViewModifier {
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 2)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
                 guard isShowing, let connection = camera?.connection,
                       hold.moved(.drag, from: value.startLocation, on: connection),
@@ -264,12 +274,13 @@ private struct FramingGestures: ViewModifier {
             }
             .onEnded { _ in
                 showsZoomHint = false
-                save(hold.ended(.drag, on: camera?.connection))
+                finish(.drag)
             }
     }
 
     private var pinch: some Gesture {
         MagnifyGesture()
+            .updating($isPinching) { _, isPinching, _ in isPinching = true }
             .onChanged { value in
                 guard isShowing, let connection = camera?.connection,
                       hold.moved(.pinch, from: value.startLocation, on: connection),
@@ -277,7 +288,7 @@ private struct FramingGestures: ViewModifier {
                 let start = hold.start(.pinch, current: [.zoom: zoom.current])[.zoom] ?? zoom.current
                 send(.zoom, clamp(Double(start) * value.magnification, zoom), by: .pinch, on: connection)
             }
-            .onEnded { _ in save(hold.ended(.pinch, on: camera?.connection)) }
+            .onEnded { _ in finish(.pinch) }
     }
 
     /// One scroll-wheel event over the preview: wheel away from you zooms in.
@@ -303,6 +314,11 @@ private struct FramingGestures: ViewModifier {
                       on connection: FramingHold.Connection) {
         hold.sent(value, to: control, by: gesture)
         camera?.drag(control, to: value, on: connection)
+    }
+
+    /// `gesture` is over: save what it set, once.
+    private func finish(_ gesture: FramingHold.Gesture) {
+        save(hold.ended(gesture, on: camera?.connection))
     }
 
     /// Save what a gesture last sent. Pan before tilt, so calls go out in the
@@ -438,8 +454,8 @@ private struct StreamRows: View {
 
     private var note: String {
         let hasFailed = if case .failed = preview.status { true } else { false }
-        return StreamChoices.note(hasFailed: hasFailed, sharesCamera: preview.sharesCamera,
-                                  keptFormat: preview.keptFormat)
+        return choices.note(hasFailed: hasFailed, sharesCamera: preview.sharesCamera,
+                            keptFormat: preview.keptFormat)
     }
 
     private var sizeSelection: Binding<FrameSize?> {

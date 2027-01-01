@@ -118,6 +118,23 @@ struct CameraConnectionTests {
         #expect(bridge.writes == [.commit(.pan, 7200)])
     }
 
+    /// A pinch leaves the pointer where it was, so the next often begins at
+    /// the same point. The view says an interrupted one is over, as it says
+    /// of one let go; sometimes both.
+    @Test(arguments: [false, true])
+    func aPinchAtTheSamePointAfterAnInterruptedOneCounts(isFinishedFirst: Bool) async {
+        await connect()
+        let hold = Hand()
+        _ = hold.moved(.pinch, from: .zero, on: model.connection)
+        hold.sent(300, to: .zoom, by: .pinch)
+        if isFinishedFirst { save(hold.finishAll(on: model.connection)) } else { replace(.awayAndBack) }
+        save(hold.ended(.pinch, on: model.connection))
+        save(hold.ended(.pinch, on: model.connection))
+        #expect(await settled())
+        #expect(bridge.writes == (isFinishedFirst ? [.commit(.zoom, 300)] : []))
+        #expect(hold.moved(.pinch, from: .zero, on: model.connection))
+    }
+
     @Test func aGestureKeepsTheValuesItBeganFrom() {
         let hold = Hand()
         #expect(hold.moved(.drag, from: .zero, on: model.connection))
