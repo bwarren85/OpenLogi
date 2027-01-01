@@ -17,10 +17,7 @@ enum CameraActivity {
     /// while this process isn't. A camera CoreMediaIO doesn't list yet, or
     /// whose state it won't give, is `unknown`: see `CameraUse.settled`.
     nonisolated static func use(uniqueID: String) -> CameraUse {
-        guard let device = deviceID(forUID: uniqueID), let running = runningSomewhere(device) else {
-            return .unknown
-        }
-        return running ? .inUse : .free
+        CameraUse(find: { deviceID(forUID: uniqueID) }, isRunning: runningSomewhere)
     }
 
     /// For following a camera already found: one that can't be read counts

@@ -12,6 +12,17 @@ enum CameraUse: Equatable, Sendable {
 }
 
 extension CameraUse {
+    /// What a raw lookup says: `find` is the camera in CoreMediaIO's list,
+    /// `isRunning` its "running somewhere". Either having no answer is
+    /// `unknown`, never `free`.
+    init<Device>(find: () -> Device?, isRunning: (Device) -> Bool?) {
+        self = switch find().flatMap(isRunning) {
+        case true?: .inUse
+        case false?: .free
+        case nil: .unknown
+        }
+    }
+
     /// How many times a camera that can't be read is asked about.
     static let tries = 8
     /// Between those: two seconds in all, before the preview starts anyway.
@@ -51,14 +62,22 @@ extension CameraUse {
         self == .free || picked
     }
 
-    /// Why a preview mustn't start, or `nil` if it may. A session started
-    /// without the camera's configuration lock resets the camera to the
-    /// session's own format, so without the lock it only starts on a camera
-    /// known to be free: nobody else's picture can change.
-    func refusal(locked: Bool) -> String? {
-        if locked { return nil }
-        return switch self {
-        case .free: nil
+    /// What to go by after asking again. Only a camera that was free both
+    /// times is free; an answer lost the second time leaves one that was in
+    /// use in use.
+    func followed(by later: CameraUse) -> CameraUse {
+        switch later {
+        case .free: self
+        case .inUse: .inUse
+        case .unknown: self == .inUse ? .inUse : .unknown
+        }
+    }
+
+    /// What to say when the camera's configuration lock can't be had, as far
+    /// as is known of why.
+    var refusal: String {
+        switch self {
+        case .free: "Emmex couldn’t take hold of the camera, so it left it alone."
         case .inUse: "The camera is busy in another app, so Emmex left it alone."
         case .unknown: "Emmex couldn’t take hold of the camera or tell whether another app is using it, so it left it alone."
         }

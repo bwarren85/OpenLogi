@@ -123,6 +123,7 @@
 				PanelRetry.swift,
 				PermissionNotice.swift,
 				PlaceSearch.swift,
+				PreviewStart.swift,
 				ProblemState.swift,
 				ReadableText.swift,
 				ScrollZoom.swift,

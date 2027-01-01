@@ -31,8 +31,9 @@ struct CameraUseTests {
         #expect(script.pauses.isEmpty)
     }
 
-    /// The case behind the fix: a lookup that fails must not read as "free".
-    @Test func aCameraThatCantBeReadStaysUnknown() {
+    /// Asked again and again, and never rounded to "free". (How a lookup that
+    /// fails becomes "unknown" is `aLookupWithNoAnswerIsUnknown`.)
+    @Test func aCameraThatStaysUnreadableStaysUnknown() {
         let script = Script(.unknown)
         #expect(script.settle() == .unknown)
         #expect(script.asked == CameraUse.tries)
@@ -78,32 +79,40 @@ struct CameraUseTests {
         #expect(!use.setsFormat(picked: false))
     }
 
+    /// The rule only: that a pick is then applied is `PreviewStartTests`'.
     @Test(arguments: [CameraUse.free, .inUse, .unknown])
-    func aResolutionJustPickedIsAlwaysSet(use: CameraUse) {
+    func aResolutionJustPickedMayBeSetWhoeverIsUsingTheCamera(use: CameraUse) {
         #expect(use.setsFormat(picked: true))
         #expect(use.keptFormat(picked: true) == nil)
     }
 
-    @Test(arguments: [CameraUse.free, .inUse, .unknown])
-    func aLockedCameraMayAlwaysStart(use: CameraUse) {
-        #expect(use.refusal(locked: true) == nil)
+    /// Where "can't read" once became "free": the lookup itself.
+    @Test func aLookupWithNoAnswerIsUnknown() {
+        #expect(CameraUse(find: { nil as Int? }, isRunning: { _ in false }) == .unknown)
+        #expect(CameraUse(find: { 7 }, isRunning: { _ in nil }) == .unknown)
     }
 
-    /// Without the lock the session would reset the camera's format, which
-    /// is only nobody else's business when the camera is known to be free.
-    @Test func withoutTheLockOnlyAFreeCameraStarts() {
-        #expect(CameraUse.free.refusal(locked: false) == nil)
-        #expect(CameraUse.inUse.refusal(locked: false) != nil)
-        #expect(CameraUse.unknown.refusal(locked: false) != nil)
+    @Test func aLookupThatAnswersIsBelieved() {
+        #expect(CameraUse(find: { 7 }, isRunning: { _ in true }) == .inUse)
+        #expect(CameraUse(find: { 7 }, isRunning: { _ in false }) == .free)
+    }
+
+    @Test(arguments: [
+        (CameraUse.free, CameraUse.free, CameraUse.free),
+        (.free, .inUse, .inUse), (.free, .unknown, .unknown),
+        (.inUse, .free, .inUse), (.inUse, .unknown, .inUse),
+        (.unknown, .free, .unknown), (.unknown, .inUse, .inUse),
+    ])
+    func onlyACameraFreeBothTimesIsFree(first: CameraUse, later: CameraUse, settled: CameraUse) {
+        #expect(first.followed(by: later) == settled)
     }
 
     /// Only a camera known to be in use is said to be.
-    @Test func theRefusalSaysOnlyWhatIsKnown() throws {
-        let busy = try #require(CameraUse.inUse.refusal(locked: false))
-        let unsure = try #require(CameraUse.unknown.refusal(locked: false))
-        #expect(busy.contains("busy in another app"))
-        #expect(!unsure.contains("busy"))
-        #expect(unsure.contains("tell whether another app is using it"))
+    @Test func theRefusalSaysOnlyWhatIsKnown() {
+        #expect(CameraUse.inUse.refusal.contains("busy in another app"))
+        #expect(!CameraUse.unknown.refusal.contains("busy"))
+        #expect(CameraUse.unknown.refusal.contains("tell whether another app is using it"))
+        #expect(!CameraUse.free.refusal.contains("another app"))
     }
 
     @Test func aFormatLeftAloneSaysWhy() {

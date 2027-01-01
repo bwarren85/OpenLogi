@@ -14,7 +14,8 @@ import Synchronization
 /// device to its preset's format when it starts unless this process holds
 /// the device's configuration lock, so the lock is held for as long as the
 /// preview runs: with a chosen mode when the camera was free, and with the
-/// format untouched when it wasn't, or when there was no telling.
+/// format untouched when it wasn't, or when there was no telling. Without the
+/// lock no preview starts (see `PreviewStart`).
 @MainActor
 @Observable
 final class CameraPreview {
@@ -290,58 +291,69 @@ final class CameraPreview {
         } catch {
             return Outcome(failure: .failed(error.localizedDescription))
         }
-        var outcome = Outcome(modes: PreviewFormats.offered(by: device))
         // Asked before this session starts, so any use is another app's.
         // (`isInUseByAnotherApplication` stays false while FaceTime streams.)
-        // CoreMediaIO may not list a camera that has only just come back, so
-        // it's asked a few times, here on the session's queue.
-        let isCurrent = { self.latest.withLock { $0 } == generation }
-        let use = CameraUse.settled(probe: { CameraActivity.use(uniqueID: uniqueID) },
-                                    pause: { Thread.sleep(forTimeInterval: $0) }, isCurrent: isCurrent)
-        // Stopped or restarted while it waited: the result would be dropped.
-        guard isCurrent() else { return Outcome(failure: .idle) }
-        outcome.sharesCamera = use == .inUse
-        // Another app's format only changes when a resolution was just
-        // picked, and a camera nobody can answer for is treated as another
-        // app's.
-        let setsFormat = use.setsFormat(picked: picked)
-        outcome.keptFormat = use.keptFormat(picked: picked)
-        // Before the session is touched: started without the lock it would
-        // reset the camera's format, whoever is using it.
-        let locked = (try? device.lockForConfiguration()) != nil
-        if let refusal = use.refusal(locked: locked) {
-            // What's known of the camera stays on show: its resolutions, and
-            // whether it's shared. No format was kept by a preview that
-            // isn't running.
-            outcome.keptFormat = nil
-            outcome.failure = .failed(refusal)
-            return outcome
+        let modes = PreviewFormats.offered(by: device)
+        let camera = SessionCamera(device: device, input: input, session: session, frames: frames,
+                                   mode: PreviewFormats.resolve(preferred, among: modes))
+        let start = PreviewStart.run(picked: picked, on: camera,
+                                     pause: { Thread.sleep(forTimeInterval: $0) },
+                                     isCurrent: { self.latest.withLock { $0 } == generation })
+        // Whatever became of it, the resolutions stay on show.
+        var outcome = Outcome(modes: modes, sharesCamera: start.sharesCamera, keptFormat: start.keptFormat)
+        switch start.ending {
+        case .running:
+            // Held until the preview stops; see the type's documentation.
+            lockedDevice = device
+            outcome.active = PreviewFormats.active(on: device)
+        case .refused(let why): outcome.failure = .failed(why)
+        case .notAdded: outcome.failure = .failed("The camera couldn't be added to the preview.")
+        case .notStarted: outcome.failure = .failed("The camera didn't start. Another app may be using it.")
+        // Never shown: a later start or stop has the say.
+        case .superseded: outcome.failure = .idle
         }
+        return outcome
+    }
+}
 
+/// The real camera and session behind `PreviewStart`, used on the session's
+/// queue.
+private struct SessionCamera: PreviewHardware {
+    let device: AVCaptureDevice
+    let input: AVCaptureDeviceInput
+    let session: AVCaptureSession
+    let frames: AVCaptureVideoDataOutput
+    /// The format to choose, if it comes to that.
+    let mode: PreviewMode?
+
+    func use() -> CameraUse { CameraActivity.use(uniqueID: device.uniqueID) }
+
+    func lock() -> Bool { (try? device.lockForConfiguration()) != nil }
+
+    func unlock() { device.unlockForConfiguration() }
+
+    func open() -> Bool {
         session.beginConfiguration()
         guard session.canAddInput(input) else {
             session.commitConfiguration()
-            if locked { device.unlockForConfiguration() }
-            return Outcome(failure: .failed("The camera couldn't be added to the preview."))
+            return false
         }
         session.addInput(input)
         if !session.outputs.contains(frames), session.canAddOutput(frames) { session.addOutput(frames) }
         frames.connection(with: .video)?.isEnabled = false
-        if locked, setsFormat,
-           let mode = PreviewFormats.resolve(preferred, among: outcome.modes) {
-            PreviewFormats.apply(mode, to: device)
-        }
+        return true
+    }
+
+    func setFormat() {
+        if let mode { PreviewFormats.apply(mode, to: device) }
+    }
+
+    func close() { session.commitConfiguration() }
+
+    func run() -> Bool {
         session.commitConfiguration()
         session.startRunning()
-        guard session.isRunning else {
-            if locked { device.unlockForConfiguration() }
-            return Outcome(failure: .failed("The camera didn't start. Another app may be using it."))
-        }
-        // Held until the preview stops; see the type's documentation.
-        if locked { lockedDevice = device }
-
-        outcome.active = PreviewFormats.active(on: device)
-        return outcome
+        return session.isRunning
     }
 }
 
