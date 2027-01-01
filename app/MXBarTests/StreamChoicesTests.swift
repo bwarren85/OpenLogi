@@ -53,6 +53,19 @@ struct StreamChoicesTests {
         }
     }
 
+    /// The camera has modes, and none that's offered.
+    @Test func modesThatAreNotOfferedAreNotAChoice() {
+        let odd = Self.mode(640, 480, 30)
+        let failed = StreamChoices(modes: [odd], active: nil)
+        #expect(failed.sizes.isEmpty)
+        #expect(!failed.canPickSize && !failed.canPickRate)
+        #expect(!failed.note(hasFailed: true, sharesCamera: false, keptFormat: nil).contains("Picking"))
+        // Streaming at it, for another app, it's on the menu.
+        let shared = StreamChoices(modes: [odd], active: odd)
+        #expect(shared.sizes == [FrameSize(width: 640, height: 480)])
+        #expect(shared.canPickSize && shared.canPickRate)
+    }
+
     /// The camera couldn't be opened at all, so the menu is empty.
     @Test func withNothingToPickTheNoteDoesNotSayToPick() {
         let note = StreamChoices(modes: [], active: nil).note(hasFailed: true, sharesCamera: false, keptFormat: nil)

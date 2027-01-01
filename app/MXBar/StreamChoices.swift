@@ -30,7 +30,8 @@ struct StreamChoices {
     }
 
     /// A size can be picked without a preview running, which starts one.
-    var canPickSize: Bool { !isStarting && !modes.isEmpty }
+    /// Not when the camera's own modes are all ones that aren't offered.
+    var canPickSize: Bool { !isStarting && !sizes.isEmpty }
     var canPickRate: Bool { !isStarting && !modes.isEmpty && !rates.isEmpty }
 
     /// The mode for a picked size: at the current rate if the size has it,
