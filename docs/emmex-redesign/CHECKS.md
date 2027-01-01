@@ -1,0 +1,52 @@
+# Emmex · source map and review checklist
+
+[Design](README.md) · [Build sequence](HANDOVER.md)
+
+Baseline `31a51d00`. The fork's native UI lives in [app/MXBar](../../app/MXBar), its unit tests in [app/MXBarTests](../../app/MXBarTests) and the Rust adapter in [crates/mxbar-bridge/src](../../crates/mxbar-bridge/src). The upstream GPUI desktop is a separate product. Keep the native SwiftUI app, AppKit windows, Personal Team signing, macOS 27 target and existing identifiers.
+
+## Read before moving views
+
+| Path from an event to its owner | Constraint for the redesign |
+| --- | --- |
+| [MXBarApp](../../app/MXBar/MXBarApp.swift) → [AgentModel](../../app/MXBar/AgentModel.swift) → [MainWindow](../../app/MXBar/MainWindow.swift) | Cold launch opens the first shown device, currently Master. The camera page stays mounted after first visit but relinquishes capture and accessibility focus while hidden. Keep its identity. |
+| [DeviceID](../../app/MXBar/DeviceID.swift) and [PanelMouse](../../app/MXBar/PanelMouse.swift) | Two visible tabs today. Anywhere 3S remains supported over Bluetooth and can appear in the battery line. Source tabs from `shown`, battery candidates from the existing broader collection. Never add a fourth device. |
+| [StatusItem](../../app/MXBar/StatusItem.swift) → [MenuPanel](../../app/MXBar/MenuPanel.swift) → [PanelPlacement](../../app/MXBar/PanelPlacement.swift) | AppKit handles first placement, fade, focus, dismissal, interruption and the right-click menu. Do not convert it to MenuBarExtra. Keep `panelClosed()` and stop preview participation at fade start. |
+| [CameraPreviewView](../../app/MXBar/CameraPreviewView.swift) → [CameraPreview](../../app/MXBar/CameraPreview.swift) ← [FloatingPreview](../../app/MXBar/FloatingPreview.swift) | Views use a shared, reference-counted capture session. Preserve balanced attach/detach, per-run layer renewal, the owner-taken blurred loading image, shared grid and mirroring. A second viewer must not restart capture. |
+| [CameraLive](../../app/MXBar/CameraLive.swift) and [CameraActivity](../../app/MXBar/CameraActivity.swift) | CoreMediaIO can see another app streaming when no Emmex view is open. `sharesCamera` is sampled at preview start. A view disappearing does not itself mean the camera stopped. |
+| [CameraPanelView](../../app/MXBar/CameraPanelView.swift) → [CameraModel](../../app/MXBar/CameraModel.swift) → [camera service](../../crates/mxbar-bridge/src/camera/service.rs) | UVC work is serial and off the main actor. Preserve live drag vs final commit, reapplication on reconnect and built-in vs saved profile semantics. Format selection lives separately in the AVFoundation preview. While shared, only an explicit format choice can change it. No HDR or Show Mode UI. |
+| [KeyLightModel](../../app/MXBar/KeyLightModel.swift) → [KeyLightAutomation](../../app/MXBar/KeyLightAutomation.swift) → [KeyLightDriver](../../app/MXBar/KeyLightDriver.swift) | Swift-only, one-way USB dongle. UserDefaults stores light and curve data. Keep ordered and throttled delivery, manual-off rules, the 4 s stop grace and the longer 15 s launch grace. No polling for light state. |
+| [LightingCard](../../app/MXBar/LightingCard.swift) → [LightCurve](../../app/MXBar/LightCurve.swift), [SunSchedule](../../app/MXBar/SunSchedule.swift), [LightCurveHistory](../../app/MXBar/LightCurveHistory.swift) | One curve drives both levels, anchored to sunrise or sunset. Preserve 2–12 points, keyboard edits, drag coalescing and undo. The city search discloses Apple Maps. Keep the fixed-time alternative. |
+| [ButtonsModel](../../app/MXBar/ButtonsModel.swift) → [bindings](../../crates/mxbar-bridge/src/bindings.rs) | Build from returned capabilities. The bridge currently defines seven Master and four Anywhere control entries. Historical prose mentioning other buttons is insufficient to expose actions. Preserve Mission Control for the haptic default. No Actions Ring. Use cached art or fallback. |
+| [AppScrollModel](../../app/MXBar/AppScrollModel.swift) → [PointerModel](../../app/MXBar/PointerModel.swift) | Frontmost app applies Master scrolling after settling. The saved normal settings support recovery after crash, sleep and KVM return. Editing an app is a separate selection. Never apply a profile merely because its menu item was selected for editing. |
+| [Bridge](../../crates/mxbar-bridge/src/lib.rs) → [config](../../crates/mxbar-bridge/src/config.rs) → unchanged OpenLogi agent | UniFFI joins Swift to the static Rust library. `connect_as(ClientKind::Gui)` and `Observer` own IPC. The agent handles HID++ and input. Config uses core types and reload verdicts. Keep Swift away from TOML, agent menu item off and overlay absent. |
+
+## Verification on the Mac
+
+1. Compare the checkout with this baseline. Check local instructions, the [toolchain script](../../scripts/check-toolchain.sh) and Xcode project. Use full Xcode. Run [scripts/test-app.sh](../../scripts/test-app.sh) from the repo root before and after each phase. It builds missing bridge outputs, runs the MXBarTests scheme without opening the app and records `target/test-app.log`. Record the actual count and failures. Historical counts are not a target.
+2. While iterating use the Test navigator for relevant suites. Use [TestStore](../../app/MXBarTests/TestStore.swift) for isolated settings. Check project target membership and its synchronized-group exceptions if tests need a new app source. Build the MXBar Debug scheme in Xcode. If previews fail, inspect the running Debug app. The test target alone cannot prove a working panel.
+3. For controlled mouse states run [scripts/run-mock-agent.sh](../../scripts/run-mock-agent.sh) in a visible Terminal and select **MXBar (mock agent)** in Xcode. Use `devices` and `help` before changing a fixture. The mock supplies mouse inventory. Use [panel previews](../../app/MXBar/MenuPanelPreviews.swift) or injected doubles for video and light states. The mock socket does not isolate physical AVFoundation or USB access. Close the test app and stop the mock when finished.
+4. Check the signed app on the owner's hardware before calling a phase verified. Distinguish Debug and installed copies. Keep vendor software from competing for the receiver. Keep private pictures, identifiers and live configuration out of the public repo.
+
+### Acceptance matrix
+
+| Test | Expected result | Evidence |
+| --- | --- | --- |
+| Leave Brio selected, quit, relaunch normally | Master opens. A fresh launch with no other camera client starts neither capture nor light. | DeviceIDOpeningTests and signed launch |
+| Open panel twice. Close rapidly during startup. Open Pop Out and close the panel. | First panel anchored correctly. No waiting for a final frame. Last viewer releases capture. Pop Out can keep it running. No new persistent frame collection. | PanelPlacementTests and timed hardware observation |
+| Denied access, first scan, no Brio, agent offline, missing dongle | Distinct recovery paths. Light can work without Brio. Saved curve remains editable without dongle. First actionable panel warning opens the full banner. | PermissionNoticeTests, WindowNoticeTests and injected layouts |
+| Two batteries, none, 15%, 14%, 14% charging, asleep | Low text only below 15% when not charging. Sleeping devices omitted from panel. More remains accessible. | PanelMouseTests, MenuBarIconTests and mock |
+| Change only brightness by 5 points or temperature by 200 K, hold for 10 s, Keep then Undo | No movement under pointer. Independent modes. One applicable offer, correct receipt, old curve restored and manual setting retained. Check below-threshold changes too. | KeepOfferTests, KeyLightModelTests and hardware |
+| Switch light off during a call. Edit temperature while off, then brightness. End call and restart. | Temperature alone leaves it dark. Brightness wakes it. Manual levels reset on going dark. No duplicate commands from navigation. | KeyLightAutomationTests and real GL25B |
+| Start another camera client first. Open, resize and hide inspectors. Cycle KVM and reconnect. | Other app's format preserved without explicit choice. Profile reapplied. No cropped or undersized first frame. No panel scroll zooms the camera. | StageLayoutTests, ScrollZoomTests and Brio |
+| Select and drag a curve point, switch sections, undo, redo, reset and cancel | Point selection stable, one undo per drag, unchanged schedule on cancel. VoiceOver and keyboard remain viable. | LightCurveHistoryTests, ChartTagPlacementTests and manual |
+| Rapidly change editing scope and remove one override. Test a scrolling-only app. | No stale assignments editable. All Apps unchanged. Hold and gesture inheritance intact. Frontmost switching and recovery still work. | Add focused scope tests, AppScrollModelTests, mock and real Master |
+| Sleep mouse vs disconnect receiver. Simulate missing art. | Disabled hardware-only controls while asleep. Away page remains selected on disconnect. Accessible list works without artwork. | DevicePageKindTests, PanelRetryTests and manual |
+| Pop Out, drag, resize, snap, close and try screen sharing | Shortcut and first-click controls work. Verify capture behaviour with the actual sharing client before making privacy claims. | CornerSnapTests and an actual call |
+
+For each phase exercise **1500 × 895, 920 and 919 pt wide, 720 × 540**, panels shown and hidden. Check light and dark appearances, non-blue accent, Increase Contrast, Reduce Motion, Reduce Transparency, keyboard only and VoiceOver. Confirm 4.5∶1 for ordinary text, visible focus and non-colour state labels. Try the longest shortcut, two batteries, an error and a Keep line together. Inspect a bright moving picture under narrow panels. Check Settings, floating preview and permission actions for regressions.
+
+**Review record** — report commit, host and build, commands and results, compared screenshots using synthetic data, observed hardware cases, skipped checks with reasons, and one decision for the owner. Keep phase approvals separate.
+
+## Evidence for this proposal
+
+This is a source review and an offline HTML study on Linux. Headless Chromium exercised simulated light edits, Keep and Undo, startup, sharing, loss of camera and dongle, Pop Out, inspector changes and app-specific mapping. The PNGs are captures of that study. The native Mac build, real performance, accessibility, sharing privacy and hardware checks above remain for implementation.
