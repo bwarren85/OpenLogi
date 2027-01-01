@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// How the camera's picture is lit: the key light's curve through the day, on
-/// the camera's page, and its levels now. The curve is a saved setting, so it
-/// works without the dongle.
-struct LightingCard: View {
+/// How the camera's picture is lit, as the Light section of the camera's
+/// inspector: the key light's curve through the day, and its levels now. The
+/// curve is a saved setting, so it works without the dongle.
+struct LightSection: View {
     @Environment(KeyLightModel.self) private var light
     /// The point being edited.
     @Binding var selection: Int?
 
     var body: some View {
-        SettingsCard(title: "Lighting") {
+        SettingsGroup(title: "Lighting") {
             if !light.isDonglePresent {
                 Text("The key light's dongle isn't plugged in. Changes here are kept for when it is.")
                     .font(.callout)

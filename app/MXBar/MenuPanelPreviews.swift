@@ -228,7 +228,8 @@ private struct PreviewLighting: View {
     @State private var selection: Int?
 
     var body: some View {
-        LightingCard(selection: $selection)
+        LightSection(selection: $selection)
+            .glassPanel()
             .frame(width: 380)
             .padding()
             .curveEditing(light, selection: $selection)

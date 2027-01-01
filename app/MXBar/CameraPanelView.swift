@@ -1,21 +1,23 @@
 import SwiftUI
 
-/// The MX Brio's page: its picture on the stage, and its settings in the
-/// panels. Without the camera, only the light's settings are left.
+/// The MX Brio's page: its picture on the stage, and its settings in one
+/// inspector. Without the camera, only the light's section is left.
 struct CameraPanelView: View {
     @Environment(CameraModel.self) private var cameraModel: CameraModel?
     @Environment(AgentModel.self) private var model
     @Environment(LoginItems.self) private var loginItems
     @Environment(KeyLightModel.self) private var light
-    /// The point of the light's curve being edited. Kept here, above the
-    /// panels, so hiding them leaves it selected.
+    /// Kept here, above the inspector, so hiding it forgets neither.
+    @State private var choice = InspectorChoice()
+    /// The point of the light's curve being edited.
     @State private var curvePoint: Int?
 
     /// `nil` while the Brio isn't connected.
     private var camera: CameraModel? { model.page(of: .brio) == .camera ? cameraModel : nil }
 
     var body: some View {
-        StageScaffold(deviceNotices: notices, dismiss: { _ in camera?.dismissProblem() }) {
+        let section = choice.effective(hasCamera: camera != nil)
+        StageScaffold(deviceNotices: notices, dismiss: { _ in camera?.dismissProblem() }, section: section) {
             PictureGlow()
         } stage: {
             // Until the first scan finishes, it may well be connected.
@@ -24,8 +26,10 @@ struct CameraPanelView: View {
             if let camera {
                 CameraBottomBar(panel: camera.panel)
             }
+        } panelHeader: {
+            CameraSectionPicker(section: Binding { section } set: { choice.choose($0) }, hasCamera: camera != nil)
         } panels: {
-            controls
+            CameraSections(section: section, panel: camera?.panel, curvePoint: $curvePoint)
         }
         .curveEditing(light, selection: $curvePoint)
     }
@@ -34,19 +38,43 @@ struct CameraPanelView: View {
         WindowNotice.list(model: model, loginItems: loginItems,
                           refusedChanges: [camera?.problem].compactMap(\.self))
     }
+}
 
-    /// Framing first, for the minute before a call, then the light on the
-    /// picture, and its exposure, colour and focus.
-    @ViewBuilder private var controls: some View {
-        if let camera {
-            FramingCard(panel: camera.panel)
+// MARK: Inspector
+
+/// Frame, Light or Image. Without the camera it stays in place, on Light and
+/// out of use, so the inspector keeps its shape as the camera comes and goes.
+struct CameraSectionPicker: View {
+    @Binding var section: InspectorSection
+    let hasCamera: Bool
+
+    var body: some View {
+        Picker("Section", selection: $section) {
+            ForEach(InspectorSection.allCases) { section in
+                Text(section.title).tag(section)
+            }
         }
-        // Outside, so it doesn't wait for the camera.
-        LightingCard(selection: $curvePoint)
-        if let panel = camera?.panel {
-            ExposureCard(panel: panel)
-            ColourCard(panel: panel)
-            FocusCard(panel: panel)
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(!hasCamera)
+        .help(hasCamera ? "" : "Frame and Image come back with the camera")
+    }
+}
+
+/// One section of the inspector: groups of rows, for a surface that is
+/// already glass. Frame and Image are only asked for with a camera.
+struct CameraSections: View {
+    let section: InspectorSection
+    /// `nil` until the camera's settings are read.
+    let panel: CameraPanel?
+    @Binding var curvePoint: Int?
+
+    var body: some View {
+        switch section {
+        case .frame: FrameSection(panel: panel)
+        // It doesn't wait for the camera.
+        case .light: LightSection(selection: $curvePoint)
+        case .image: ImageSection(panel: panel)
         }
     }
 }
@@ -328,13 +356,13 @@ extension Fov {
 
 /// How the picture is framed, once the camera's settings are read, and the
 /// size it streams at, which doesn't wait for them.
-private struct FramingCard: View {
+private struct FrameSection: View {
     @Environment(CameraModel.self) private var camera
     @Environment(CameraPreview.self) private var preview
     let panel: CameraPanel?
 
     var body: some View {
-        SettingsCard(title: "Framing", note: panel.map(note)) {
+        SettingsGroup(title: "Framing", note: panel.map(note)) {
             if let panel {
                 SettingRow(title: "Field of view") {
                     FovPicker(camera: camera, panel: panel)
@@ -349,14 +377,11 @@ private struct FramingCard: View {
                     .disabled(!panel.isZoomed)
                 Button("Reset Framing", action: camera.resetFraming)
                     .controlSize(.small)
-            } else if camera.isWorking {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Reading the camera…")
-                }
             } else {
-                Text("The camera's settings couldn't be read.")
+                CameraReadState()
             }
+        }
+        SettingsGroup(title: "Format") {
             StreamRows(slowLink: panel?.slowLink)
         }
     }
@@ -492,42 +517,50 @@ struct FovPicker: View {
     }
 }
 
-private struct ExposureCard: View {
-    let panel: CameraPanel
+/// The picture's exposure, colour and focus, once the camera's settings are
+/// read.
+private struct ImageSection: View {
+    let panel: CameraPanel?
 
     var body: some View {
-        SettingsCard(title: "Exposure") {
-            ControlRow(panel: panel, control: .exposure, auto: .exposure)
-            // Auto exposure sets gain too: the camera ignores a manual
-            // gain while it's on.
-            ControlRow(panel: panel, control: .gain, setBy: .exposure)
-            ControlRow(panel: panel, control: .lowLightCompensation)
-            ControlRow(panel: panel, control: .powerLineFrequency)
+        if let panel {
+            SettingsGroup(title: "Exposure") {
+                ControlRow(panel: panel, control: .exposure, auto: .exposure)
+                // Auto exposure sets gain too: the camera ignores a manual
+                // gain while it's on.
+                ControlRow(panel: panel, control: .gain, setBy: .exposure)
+                ControlRow(panel: panel, control: .lowLightCompensation)
+                ControlRow(panel: panel, control: .powerLineFrequency)
+            }
+            SettingsGroup(title: "Colour") {
+                ControlRow(panel: panel, control: .whiteBalance, auto: .whiteBalance)
+                ControlRow(panel: panel, control: .tint)
+                ControlRow(panel: panel, control: .brightness)
+                ControlRow(panel: panel, control: .contrast)
+                ControlRow(panel: panel, control: .saturation)
+                ControlRow(panel: panel, control: .sharpness)
+            }
+            SettingsGroup(title: "Focus") {
+                ControlRow(panel: panel, control: .focus, auto: .focus)
+            }
+        } else {
+            CameraReadState()
         }
     }
 }
 
-private struct ColourCard: View {
-    let panel: CameraPanel
+/// In place of the settings the camera hasn't reported.
+private struct CameraReadState: View {
+    @Environment(CameraModel.self) private var camera
 
     var body: some View {
-        SettingsCard(title: "Colour") {
-            ControlRow(panel: panel, control: .whiteBalance, auto: .whiteBalance)
-            ControlRow(panel: panel, control: .tint)
-            ControlRow(panel: panel, control: .brightness)
-            ControlRow(panel: panel, control: .contrast)
-            ControlRow(panel: panel, control: .saturation)
-            ControlRow(panel: panel, control: .sharpness)
-        }
-    }
-}
-
-private struct FocusCard: View {
-    let panel: CameraPanel
-
-    var body: some View {
-        SettingsCard(title: "Focus") {
-            ControlRow(panel: panel, control: .focus, auto: .focus)
+        if camera.isWorking {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the camera…")
+            }
+        } else {
+            Text("The camera's settings couldn't be read.")
         }
     }
 }
