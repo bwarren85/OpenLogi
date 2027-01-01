@@ -20,16 +20,19 @@ struct MousePanelView: View {
             if isAway {
                 AwayMouse(id: id)
             } else {
-                stage
+                MouseStage(appScroll: appScroll)
             }
         } bottomBar: {
         } panels: {
             if !isAway {
-                settings
+                MouseSettings(appScroll: appScroll)
             }
         }
         .onChange(of: isAway, initial: true) { if !isAway { buttons.refresh() } }
     }
+
+    /// Apps' own scrolling, on the mouse that has it.
+    private var appScroll: AppScrollModel? { id == .master ? model.appScroll : nil }
 
     /// While the mouse is away nothing can be read or set, so a failed read
     /// isn't news.
@@ -47,12 +50,19 @@ struct MousePanelView: View {
         }
     }
 
-    /// The buttons on the mouse, under whose they are.
-    private var stage: some View {
+}
+
+/// The buttons on the mouse, under whose they are.
+struct MouseStage: View {
+    @Environment(ButtonsModel.self) private var buttons
+    /// Apps' own scrolling, on the mouse that has it.
+    let appScroll: AppScrollModel?
+
+    var body: some View {
         VStack(spacing: 12) {
             // Above the map and always there, so the profile can be changed
             // while one is being read, or couldn't be.
-            ButtonsHeading(appScroll: id == .master ? model.appScroll : nil)
+            ButtonsHeading(appScroll: appScroll)
                 .clearOfPanels()
             Group {
                 if let panel = buttons.shownPanel {
@@ -86,11 +96,18 @@ struct MousePanelView: View {
             "Click a button on the mouse, or its label, to change what it does."
         }
     }
+}
 
-    /// The settings, in one inspector: the open app's own first, then the
-    /// ones every app shares, under a heading that says so.
-    @ViewBuilder private var settings: some View {
-        if id == .master, let app = buttons.app, let appScroll = model.appScroll {
+/// A mouse's settings, in one inspector: the open app's own first, then the
+/// ones every app shares, under a heading that says so.
+struct MouseSettings: View {
+    @Environment(PointerModel.self) private var pointer
+    @Environment(ButtonsModel.self) private var buttons
+    /// Apps' own scrolling, on the mouse that has it.
+    let appScroll: AppScrollModel?
+
+    var body: some View {
+        if let app = buttons.app, let appScroll {
             AppScrollGroup(app: app, model: appScroll)
                 .id(app)
         }

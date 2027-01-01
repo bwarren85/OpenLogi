@@ -20,14 +20,15 @@ final class PointerModel {
     /// A read or write is in progress.
     private(set) var isWorking = false
 
-    @ObservationIgnored private let bridge: Bridge
+    /// `nil` for a stand-in, whose calls go nowhere.
+    @ObservationIgnored private let bridge: Bridge?
     @ObservationIgnored private let queue: DispatchQueue
     @ObservationIgnored private var calls = 0
     /// What the last refresh was for, so a repeated mice update with nothing
     /// new doesn't re-read the mouse.
     @ObservationIgnored private var lastSeen: (online: Bool, revision: UInt64)?
 
-    init(bridge: Bridge, mouse: MouseId) {
+    init(bridge: Bridge?, mouse: MouseId) {
         self.bridge = bridge
         self.mouse = mouse
         queue = DispatchQueue(label: "mxbar.pointer.\(mouse)", qos: .userInitiated)
@@ -105,9 +106,9 @@ final class PointerModel {
     private func run(
         isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> PointerPanel
     ) {
+        guard let bridge else { return }
         calls += 1
         isWorking = true
-        let bridge = bridge
         let mouse = mouse
         queue.async {
             let result = Result { try call(bridge, mouse) }
@@ -157,7 +158,7 @@ extension PointerModel: ScrollDriver {
     }
 
     func restoreScrollNow(_ normal: NormalScroll) -> Bool {
-        let bridge = bridge
+        guard let bridge else { return false }
         let mouse = mouse
         let done = DispatchSemaphore(value: 0)
         let restored = Mutex(false)
@@ -175,13 +176,26 @@ extension PointerModel: ScrollDriver {
     private func background<T: Sendable>(
         _ call: @escaping @Sendable (Bridge, MouseId) throws -> T
     ) async throws -> T {
-        let bridge = bridge
+        guard let bridge else { throw PointerError.NotConnected }
         let mouse = mouse
         return try await withCheckedThrowingContinuation { continuation in
             queue.async { continuation.resume(with: Result { try call(bridge, mouse) }) }
         }
     }
 }
+
+#if DEBUG
+extension PointerModel {
+    /// A mouse that reports `panel` and takes no changes, for looking at its
+    /// views without one.
+    static func standIn(panel: PointerPanel?, isWorking: Bool = false) -> PointerModel {
+        let pointer = PointerModel(bridge: nil, mouse: .master)
+        pointer.panel = panel
+        pointer.isWorking = isWorking
+        return pointer
+    }
+}
+#endif
 
 extension PointerError {
     /// What to tell the user. (The generated `errorDescription` prints the

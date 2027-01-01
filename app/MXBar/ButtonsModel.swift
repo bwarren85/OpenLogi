@@ -33,15 +33,20 @@ final class ButtonsModel {
     /// the config once it overrides something, so these live here until then.
     private(set) var addedApps: [String] = []
 
-    @ObservationIgnored private let bridge: Bridge
+    /// `nil` for a stand-in, whose calls go nowhere.
+    @ObservationIgnored private let bridge: Bridge?
     @ObservationIgnored private let queue: DispatchQueue
     @ObservationIgnored private var calls = 0
     @ObservationIgnored private var loadingArt = false
+    #if DEBUG
+    /// A stand-in's profiles, in place of the agent's.
+    @ObservationIgnored private var standInPanels: [BindingsPanel] = []
+    #endif
     /// A read was asked for, so `seen` may retry it.
     @ObservationIgnored private var wanted = false
     @ObservationIgnored private var retry = PanelRetry()
 
-    init(bridge: Bridge, mouse: MouseId) {
+    init(bridge: Bridge?, mouse: MouseId) {
         self.bridge = bridge
         self.mouse = mouse
         queue = DispatchQueue(label: "mxbar.buttons.\(mouse)", qos: .userInitiated)
@@ -64,6 +69,7 @@ final class ButtonsModel {
 
     func refresh() {
         wanted = true
+        guard let bridge else { return showStandIn() }
         if catalog.isEmpty { catalog = bridge.actionCatalog() }
         loadArt()
         let app = app
@@ -125,13 +131,12 @@ final class ButtonsModel {
 
     /// The action a recorded shortcut runs, if the agent can send it.
     func shortcut(_ keys: String) -> ActionChoice? {
-        bridge.shortcutAction(keys: keys)
+        bridge?.shortcutAction(keys: keys)
     }
 
     private func loadArt() {
-        guard art == nil, !loadingArt else { return }
+        guard let bridge, art == nil, !loadingArt else { return }
         loadingArt = true
-        let bridge = bridge
         let mouse = mouse
         let cache = DeviceImages.cache.path
         queue.async {
@@ -155,9 +160,9 @@ final class ButtonsModel {
     private func run(
         isWrite: Bool = true, _ call: @escaping @Sendable (Bridge, MouseId) throws -> BindingsPanel
     ) {
+        guard let bridge else { return }
         calls += 1
         isWorking = true
-        let bridge = bridge
         let mouse = mouse
         queue.async {
             let result = Result { try call(bridge, mouse) }
@@ -183,6 +188,36 @@ final class ButtonsModel {
             problemState.failed(message, isWrite: isWrite)
             if isWrite, calls == 0 { refresh() }
         }
+    }
+}
+
+#if DEBUG
+extension ButtonsModel {
+    /// A mouse whose profiles are `panels` and which takes no changes, for
+    /// looking at its views without one. `art` is its render, `nil` for one
+    /// that couldn't be fetched; `isWorking` leaves it reading for good.
+    static func standIn(panels: [BindingsPanel], app: String? = nil, art: (MouseArt, NSImage)?,
+                        catalog: [ActionChoice] = [], isWorking: Bool = false) -> ButtonsModel {
+        let buttons = ButtonsModel(bridge: nil, mouse: .master)
+        buttons.standInPanels = panels
+        buttons.app = app
+        buttons.catalog = catalog
+        buttons.art = art?.0
+        buttons.artImage = art?.1
+        buttons.artUnavailable = art == nil
+        buttons.isWorking = isWorking
+        buttons.showStandIn()
+        return buttons
+    }
+}
+#endif
+
+private extension ButtonsModel {
+    /// The stand-in's profile for the app shown, as a read would bring it.
+    func showStandIn() {
+        #if DEBUG
+        panel = standInPanels.first { $0.app == app }
+        #endif
     }
 }
 
