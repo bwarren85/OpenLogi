@@ -7,6 +7,8 @@ struct LightSection: View {
     @Environment(KeyLightModel.self) private var light
     /// The point being edited.
     @Binding var selection: Int?
+    /// Something here was changed by hand, or a point picked.
+    var edited: () -> Void = {}
 
     var body: some View {
         SettingsGroup(title: "Key light") {
@@ -26,6 +28,9 @@ struct LightSection: View {
         // The chart's "now" moves with the clock.
         TimelineView(.everyMinute) { _ in
             ThroughTheDay(light: light, date: light.currentDate, selection: $selection)
+        }
+        .onChange(of: light.touch(selectedPoint: selection)) { before, now in
+            if now.isEdit(since: before) { edited() }
         }
     }
 }

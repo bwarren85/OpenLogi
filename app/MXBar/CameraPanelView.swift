@@ -29,7 +29,9 @@ struct CameraPanelView: View {
         } panelHeader: {
             CameraSectionPicker(section: Binding { section } set: { choice.choose($0) }, hasCamera: camera != nil)
         } panels: {
-            CameraSections(section: section, panel: camera?.panel, curvePoint: $curvePoint)
+            CameraSections(section: section, panel: camera?.panel, curvePoint: $curvePoint) {
+                choice.lightEdited(hasCamera: camera != nil)
+            }
         }
         .curveEditing(light, selection: $curvePoint)
     }
@@ -69,12 +71,14 @@ struct CameraSections: View {
     /// `nil` until the camera's settings are read.
     let panel: CameraPanel?
     @Binding var curvePoint: Int?
+    /// The light was changed by hand in its section.
+    var lightEdited: () -> Void = {}
 
     var body: some View {
         switch section {
         case .frame: FrameSection(panel: panel)
         // It doesn't wait for the camera.
-        case .light: LightSection(selection: $curvePoint)
+        case .light: LightSection(selection: $curvePoint, edited: lightEdited)
         case .image: ImageSection(panel: panel)
         }
     }
