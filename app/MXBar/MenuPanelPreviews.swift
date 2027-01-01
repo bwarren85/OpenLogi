@@ -148,7 +148,8 @@ enum PanelExample: String, CaseIterable {
 /// A window of states side by side, to look at them without the camera or
 /// the light: a Debug build opens it when `MXBAR_GALLERY` names the states,
 /// by the letters their names start with ("B,C"), or "all". A to J and M are
-/// the menu bar panel's, K to P the camera inspector's. `MXBAR_GALLERY_SKIP`
+/// the menu bar panel's, K to P the camera inspector's, Q and R a mouse's
+/// page and its settings. `MXBAR_GALLERY_SKIP`
 /// leaves out that many from the start, for the ones a screen has no room for.
 @MainActor
 enum PanelGallery {
@@ -169,8 +170,10 @@ enum PanelGallery {
         ) { _ in
             MainActor.assumeIsolated {
                 let names = PanelExample.allCases.map(\.rawValue) + InspectorExample.allCases.map(\.rawValue)
+                    + MouseExample.allCases.map(\.rawValue)
                 open(names.filter(isAsked).dropFirst(skipped).compactMap { name in
                     if let panel = PanelExample(rawValue: name) { return Item(id: name, view: AnyView(panel.view)) }
+                    if let mouse = MouseExample(rawValue: name) { return Item(id: name, view: AnyView(mouse.view)) }
                     return InspectorExample(rawValue: name).map { Item(id: name, view: AnyView($0.view)) }
                 })
             }
