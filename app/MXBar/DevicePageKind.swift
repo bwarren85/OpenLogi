@@ -1,5 +1,7 @@
+import CoreGraphics
+
 /// What a device's page in the main window shows.
-enum DevicePageKind: Equatable {
+enum DevicePageKind: Equatable, CaseIterable {
     case mouse
     /// The mouse's page while MXBar can't find it.
     case mouseAway
@@ -25,4 +27,11 @@ enum DevicePageKind: Equatable {
     /// A mouse's button map needs the whole stage: its labels stand either
     /// side of the mouse. The camera's picture is only dimmed under them.
     var tucksPanelsWhenNarrow: Bool { self == .mouse }
+
+    /// The window width below which the page is narrow: its settings float
+    /// over its stage, or, on a page that tucks them away, start out of
+    /// sight. A mouse's page is narrow sooner than the camera's.
+    var narrowWidth: CGFloat {
+        tucksPanelsWhenNarrow ? StageLayout.mouseNarrowWidth : StageLayout.narrowWidth
+    }
 }

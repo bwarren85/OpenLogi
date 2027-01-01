@@ -12,6 +12,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
     /// In a narrow window the settings start tucked away, and the toggle
     /// opens them for the moment.
     private let tucksPanelsWhenNarrow: Bool
+    /// Below this window width the page is narrow.
+    private let narrowWidth: CGFloat
     /// Which section `panels` is, under `panelHeader`. Always the same one
     /// on a page with no header.
     private let section: AnyHashable
@@ -42,6 +44,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
     /// `hasPanels` there is no inspector, whatever the toggle says.
     init(hasPanels: Bool = true,
          tucksPanelsWhenNarrow: Bool = false,
+         narrowWidth: CGFloat = StageLayout.narrowWidth,
          deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
          section: some Hashable,
@@ -52,6 +55,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
          @ViewBuilder panels: () -> Panels) {
         self.hasPanels = hasPanels
         self.tucksPanelsWhenNarrow = tucksPanelsWhenNarrow
+        self.narrowWidth = narrowWidth
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
         self.section = AnyHashable(section)
@@ -64,10 +68,10 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
 
     var body: some View {
         GeometryReader { window in
-            let isNarrow = StageLayout.isNarrow(window.size.width)
+            let isNarrow = window.size.width < narrowWidth
             let choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow?.isOpen ?? false)
             let isShown = hasPanels && choice.shows(isNarrow: isNarrow, tucksWhenNarrow: tucksPanelsWhenNarrow)
-            let layout = StageLayout(windowWidth: window.size.width, panelsShown: isShown)
+            let layout = StageLayout(windowWidth: window.size.width, panelsShown: isShown, narrowWidth: narrowWidth)
             stageArea(layout.panels)
                 .padding(.trailing, layout.panels == .beside ? Self.panelsWidth : 0)
                 .overlay(alignment: .trailing) {
@@ -82,7 +86,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
                 .stillLightBehindPanels()
                 // Outside the light, so it fades as the column slides.
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isShown)
-                .onChange(of: isNarrow, initial: true) { narrow?.widthChanged(isNarrow: isNarrow) }
+                .onChange(of: window.size.width, initial: true) { narrow?.widthChanged(window.size.width) }
         }
     }
 
@@ -122,13 +126,14 @@ extension StageScaffold where PanelHeader == EmptyView {
     /// The settings as one inspector with nothing above its groups.
     init(hasPanels: Bool = true,
          tucksPanelsWhenNarrow: Bool = false,
+         narrowWidth: CGFloat = StageLayout.narrowWidth,
          deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
          @ViewBuilder backdrop: () -> Backdrop,
          @ViewBuilder stage: () -> Stage,
          @ViewBuilder bottomBar: () -> BottomBar,
          @ViewBuilder panels: () -> Panels) {
-        self.init(hasPanels: hasPanels, tucksPanelsWhenNarrow: tucksPanelsWhenNarrow,
+        self.init(hasPanels: hasPanels, tucksPanelsWhenNarrow: tucksPanelsWhenNarrow, narrowWidth: narrowWidth,
                   deviceNotices: deviceNotices, dismiss: dismiss, section: 0,
                   backdrop: backdrop, stage: stage, bottomBar: bottomBar,
                   panelHeader: { EmptyView() }, panels: panels)
@@ -172,13 +177,13 @@ struct PanelsToggle: View {
 
     var body: some View {
         let narrow = model.narrowPanels
-        let isShown = choice.shows(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+        let isShown = choice.shows(isNarrow: narrow.isNarrow(for: page), tucksWhenNarrow: page.tucksPanelsWhenNarrow)
         let title = isShown ? "Hide Settings Panels" : "Show Settings Panels"
         Button(title, systemImage: "sidebar.trailing") {
             // Read as it's chosen: what the menu last drew may be out of date.
             guard page.hasPanels else { return }
             var choice = choice
-            choice.toggle(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+            choice.toggle(isNarrow: narrow.isNarrow(for: page), tucksWhenNarrow: page.tucksPanelsWhenNarrow)
             panelsHidden = choice.isHidden
             narrow.isOpen = choice.isOpenWhileNarrow
         }

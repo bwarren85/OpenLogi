@@ -11,6 +11,35 @@ struct StageLayoutTests {
         #expect(StageLayout(windowWidth: 919, panelsShown: true).panels == .over)
     }
 
+    /// A mouse's stage holds the mouse and its labels, so its page is narrow
+    /// sooner: between the two widths the camera's settings are beside its
+    /// picture and a mouse's are over its map.
+    @Test func aMousesPageIsNarrowSooner() {
+        let mouse = DevicePageKind.mouse.narrowWidth, camera = DevicePageKind.camera.narrowWidth
+        #expect(mouse == 1060)
+        #expect(camera == 920)
+        #expect(StageLayout(windowWidth: 1000, panelsShown: true, narrowWidth: camera).panels == .beside)
+        #expect(StageLayout(windowWidth: 1000, panelsShown: true, narrowWidth: mouse).panels == .over)
+        #expect(StageLayout(windowWidth: 1059, panelsShown: true, narrowWidth: mouse).panels == .over)
+        #expect(StageLayout(windowWidth: 1060, panelsShown: true, narrowWidth: mouse).panels == .beside)
+    }
+
+    /// Why 1060: with the settings beside it, the least that gives the mouse
+    /// its full size in a window 700 pt tall. The settings take 376 pt, the
+    /// margins 48, the two columns of labels 372.
+    @Test func atItsNarrowWidthTheMouseIsFullSizeBesideItsSettings() {
+        let aspect = 636.0 / 1024.0
+        func mouse(window: CGFloat, height: CGFloat) -> CGSize {
+            StageLayout.fitted(aspect: aspect, in: CGSize(width: window - 376 - 48 - 372, height: height))
+        }
+        // 424 pt: the map's height in a window 700 pt tall, less the room its labels keep clear.
+        let full = mouse(window: 2000, height: 424)
+        #expect(mouse(window: StageLayout.mouseNarrowWidth, height: 424) == full)
+        #expect(mouse(window: StageLayout.mouseNarrowWidth - 20, height: 424).width < full.width)
+        // And at the camera's width it would be under half of that.
+        #expect(mouse(window: StageLayout.narrowWidth, height: 424).width < full.width / 2)
+    }
+
     @Test func hiddenPanelsAreHiddenAtAnyWidth() {
         #expect(StageLayout(windowWidth: 1280, panelsShown: false).panels == .hidden)
         #expect(StageLayout(windowWidth: 600, panelsShown: false).panels == .hidden)
@@ -96,11 +125,41 @@ struct PanelsChoiceTests {
 
     @MainActor @Test func aChangeOfWidthPutsThemAwayAgain() {
         let window = NarrowPanels()
-        window.widthChanged(isNarrow: true)
+        window.widthChanged(800)
         window.isOpen = true
-        window.widthChanged(isNarrow: false)
+        window.widthChanged(1200)
         #expect(!window.isOpen)
-        window.widthChanged(isNarrow: true)
+        window.widthChanged(800)
+        #expect(!window.isOpen)
+    }
+
+    /// One window, two measures: the camera's page stays alive behind a
+    /// mouse's, and both report the same width.
+    @MainActor @Test func eachPageAsksByItsOwnMeasure() {
+        let window = NarrowPanels()
+        window.widthChanged(1200)
+        #expect(!window.isNarrow(for: .mouse))
+        #expect(!window.isNarrow(for: .camera))
+        window.widthChanged(1000)
+        #expect(window.isNarrow(for: .mouse))
+        #expect(!window.isNarrow(for: .camera))
+        #expect(!window.isNarrow(for: .cameraAway))
+        window.widthChanged(900)
+        #expect(window.isNarrow(for: .mouse))
+        #expect(window.isNarrow(for: .camera))
+    }
+
+    /// Settings opened over a mouse's map stay open while the window is
+    /// dragged past the camera's width, which means nothing to a mouse's page.
+    @MainActor @Test func onlyTheTuckingPagesWidthPutsThemAway() {
+        let window = NarrowPanels()
+        window.widthChanged(1000)
+        window.isOpen = true
+        window.widthChanged(900)
+        #expect(window.isOpen)
+        window.widthChanged(1000)
+        #expect(window.isOpen)
+        window.widthChanged(1060)
         #expect(!window.isOpen)
     }
 
@@ -108,20 +167,22 @@ struct PanelsChoiceTests {
     /// and opened again: each starts tucked away.
     @MainActor @Test func anotherPagePutsThemAwayAgain() {
         let window = NarrowPanels()
-        window.widthChanged(isNarrow: true)
+        window.widthChanged(800)
         window.isOpen = true
         window.pageChanged()
         #expect(!window.isOpen)
-        #expect(window.isNarrow)
+        #expect(window.isNarrow(for: .mouse))
     }
 
-    /// Every page of the window reports its width; the same news twice
-    /// doesn't close what was just opened.
+    /// Every page of the window reports its width, and a resize reports
+    /// every point of it; news that crosses nothing doesn't close what was
+    /// just opened.
     @MainActor @Test func theSameWidthAgainLeavesThemOpen() {
         let window = NarrowPanels()
-        window.widthChanged(isNarrow: true)
+        window.widthChanged(800)
         window.isOpen = true
-        window.widthChanged(isNarrow: true)
+        window.widthChanged(800)
+        window.widthChanged(760)
         #expect(window.isOpen)
     }
 

@@ -28,20 +28,34 @@ struct PanelsChoice: Equatable {
 }
 
 /// What the main window's pages and the toggle share about its settings that
-/// isn't saved: whether it's narrow, and whether they've been opened over a
-/// narrow page for the moment.
+/// isn't saved: which pages it's narrow for, and whether they've been opened
+/// over a narrow page for the moment.
+///
+/// The window's width has this one owner. Every page of the window reports
+/// it, the camera's from behind a mouse's, and each asks whether it's narrow
+/// by its own measure (`DevicePageKind.narrowWidth`), so no two of them can
+/// disagree about the same window.
 @MainActor
 @Observable
 final class NarrowPanels {
-    private(set) var isNarrow = false
+    /// The pages' narrow widths the window is narrower than. It changes only
+    /// as the window crosses one, not with every point of a resize.
+    private var narrowerThan: Set<CGFloat> = []
     var isOpen = false
 
-    /// The window is wide again, or narrow again: either way the next narrow
-    /// page starts with its settings tucked away.
-    func widthChanged(isNarrow: Bool) {
-        guard isNarrow != self.isNarrow else { return }
-        self.isNarrow = isNarrow
-        isOpen = false
+    func isNarrow(for page: DevicePageKind) -> Bool {
+        narrowerThan.contains(page.narrowWidth)
+    }
+
+    /// A page that tucks its settings away has become narrow, or wide again:
+    /// either way it starts with them tucked away.
+    func widthChanged(_ width: CGFloat) {
+        let pages = DevicePageKind.allCases
+        let now = Set(pages.map(\.narrowWidth).filter { width < $0 })
+        guard now != narrowerThan else { return }
+        let tucking = pages.filter(\.tucksPanelsWhenNarrow).map(\.narrowWidth)
+        if tucking.contains(where: { now.contains($0) != narrowerThan.contains($0) }) { isOpen = false }
+        narrowerThan = now
     }
 
     /// Another page is on show, or the window has just opened or closed: a
@@ -58,15 +72,20 @@ struct StageLayout: Equatable {
 
     /// Below this window width the panels float over the stage.
     static let narrowWidth: CGFloat = 920
+    /// The same for a mouse's page, which is narrow sooner: its stage holds
+    /// the mouse and a column of labels either side. With the settings
+    /// beside it, 1060 pt is the least that leaves the mouse its full size
+    /// in a window 700 pt tall (264 pt across); at 920 it has 124 pt, and is
+    /// smaller than its own labels.
+    static let mouseNarrowWidth: CGFloat = 1060
 
     let panels: Panels
 
-    static func isNarrow(_ windowWidth: CGFloat) -> Bool { windowWidth < narrowWidth }
-
-    init(windowWidth: CGFloat, panelsShown: Bool) {
+    /// `narrowWidth` is the page's own: `DevicePageKind.narrowWidth`.
+    init(windowWidth: CGFloat, panelsShown: Bool, narrowWidth: CGFloat = StageLayout.narrowWidth) {
         panels = if !panelsShown {
             .hidden
-        } else if Self.isNarrow(windowWidth) {
+        } else if windowWidth < narrowWidth {
             .over
         } else {
             .beside

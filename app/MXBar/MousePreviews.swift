@@ -23,6 +23,9 @@ enum MouseExample: String, CaseIterable {
     case mapCrowded = "Q Map, four gesture buttons, smallest window"
     case mapCrowdedRoomy = "Q Map, four gesture buttons, room for them"
     case mapNoRenderCovered = "Q Map, no render, smallest window, settings over it"
+    case mapAt920 = "Q Map, 920 wide"
+    case mapAt1000 = "Q Map, 1000 wide"
+    case mapAt1060 = "Q Map, 1060 wide"
     case editor = "Q Editor, All Apps"
     case editorOwn = "Q Editor, Safari's own press"
     case editorInherited = "Q Editor, Safari, a button with swipes"
@@ -58,6 +61,9 @@ enum MouseExample: String, CaseIterable {
         case .mapNoRenderCovered:
             MousePageStandIn(buttons: .standIn(panels: MouseStandIn.panels, art: nil), size: MouseStandIn.smallest,
                              opensSettings: true)
+        case .mapAt920: MousePageStandIn(buttons: MouseStandIn.master, size: CGSize(width: 920, height: 700))
+        case .mapAt1000: MousePageStandIn(buttons: MouseStandIn.master, size: CGSize(width: 1000, height: 700))
+        case .mapAt1060: MousePageStandIn(buttons: MouseStandIn.master, size: CGSize(width: 1060, height: 700))
         case .editor: EditorStandIn(control: .back, buttons: MouseStandIn.buttons())
         case .editorOwn: EditorStandIn(control: .back, buttons: inSafari)
         case .editorInherited: EditorStandIn(control: .gestureButton, buttons: inSafari)
@@ -88,7 +94,8 @@ private struct MousePageStandIn: View {
     @State private var narrow = NarrowPanels()
 
     var body: some View {
-        StageScaffold(tucksPanelsWhenNarrow: true, deviceNotices: [], dismiss: { _ in }) {
+        StageScaffold(tucksPanelsWhenNarrow: true, narrowWidth: DevicePageKind.mouse.narrowWidth,
+                      deviceNotices: [], dismiss: { _ in }) {
         } stage: {
             MouseStage(appScroll: appScroll)
         } bottomBar: {
@@ -164,6 +171,11 @@ private enum MouseStandIn {
     static let narrow = CGSize(width: 760, height: 540)
     /// The smallest the main window goes.
     static let smallest = CGSize(width: 720, height: 540)
+
+    /// All Apps' buttons, where the MX Master 4's render has them.
+    static var master: ButtonsModel {
+        .standIn(panels: panels, art: masterArt, catalog: catalog)
+    }
 
     /// Every button down the left of the picture given a press and four
     /// swipes, with the buttons where the MX Master 4's render has them: the
