@@ -143,6 +143,19 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+        SettingsGroup(title: title, note: note) { content }
+            .glassPanel(padding: 14)
+    }
+}
+
+/// A titled group of rows with hairlines between them, for a surface that is
+/// already glass: a `SettingsCard` without its own.
+struct SettingsGroup<Content: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.headline)
@@ -157,7 +170,6 @@ struct SettingsCard<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel(padding: 14)
     }
 }
 
