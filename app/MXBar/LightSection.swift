@@ -138,9 +138,8 @@ private struct CurveEditing: ViewModifier {
             .onChange(of: undoManager, initial: true) { _, manager in
                 if let manager { light.curveHistory.use(manager) }
             }
-            // A deleted point's number can be given to another later.
             .onChange(of: light.schedule.curve) { _, curve in
-                if let selection, curve.point(selection) == nil { self.selection = nil }
+                if curve.selection(keeping: selection) != selection { selection = nil }
             }
     }
 }

@@ -188,3 +188,23 @@ struct KeyLightModelTouchTests {
         #expect(light.touch(selectedPoint: nil).isEdit(since: before))
     }
 }
+
+/// A selected point never outlives its point.
+struct CurveSelectionTests {
+    @Test func aPointStillOnTheCurveStaysSelected() throws {
+        let curve = LightCurve()
+        let point = try #require(curve.points.first)
+        #expect(curve.selection(keeping: point.id) == point.id)
+    }
+
+    @Test func aDeletedPointIsNoLongerSelected() throws {
+        var curve = LightCurve()
+        let point = try #require(curve.points.first)
+        curve.remove(point.id)
+        #expect(curve.selection(keeping: point.id) == nil)
+    }
+
+    @Test func noSelectionStaysNone() {
+        #expect(LightCurve().selection(keeping: nil) == nil)
+    }
+}

@@ -65,6 +65,15 @@ struct LightTouch: Equatable {
     }
 }
 
+extension LightCurve {
+    /// `selected` while its point is still on the curve. A deleted point's
+    /// number can be given to another later, so a selection mustn't outlive
+    /// its point.
+    func selection(keeping selected: Int?) -> Int? {
+        selected.flatMap { point($0) == nil ? nil : $0 }
+    }
+}
+
 extension KeyLightModel {
     func touch(selectedPoint: Int?) -> LightTouch {
         var kelvin: Int?
