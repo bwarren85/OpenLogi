@@ -118,3 +118,69 @@ Rows a mouse doesn't have stay absent; a sleeping mouse still dims what only the
 ## Checkpoint
 
 Installed build, then stop. This is the last phase, so the checkpoint is also where the whole redesign waits for your approval before any merge into `master`.
+
+## Results
+
+Built 1 Jan 2027 on `feat/emmex-redesign`, in 26 commits after the plan. Nothing under `crates/` changed.
+
+### Checks
+
+- `scripts/test-app.sh`: 324 tests before, **384 in 48 suites** after, all passing. The new ones cover the rules that can be wrong without anyone seeing: which app's buttons show, what a callout and the editor say, where dots can be clicked, what a closed group says, and when the settings tuck away.
+- Debug build through Xcode's build tool after every step; the last one succeeded.
+- `check_glass.py --target 27.0` on each changed view file: no errors or warnings. One note in `DesignKit.swift` about a text field style, older than this phase. The linter itself crashes on `PanelColumn.swift`, as it did in Phase 12.
+- **The real page**, in the Debug copy against the mock agent, with the real MX Master 4 render: 1500 × 895 in dark and light, with the settings shown and hidden; 920 wide (settings beside the map); 919 and 720 × 540 (settings tucked away). Every dot sits on its button at each size.
+- **The Debug states window** (`MXBAR_GALLERY=Q,R`) for what needs a click or a device to reach: an app with buttons of its own, an app with none, a long app name, reading, a failed read, no render, narrow, narrow with the settings over the map (and with a long name), the four editors, and the settings with everything open, with the mouse asleep, for a mouse with no panel, being read, and in light.
+
+### Review
+
+The simplifier removed repetition in eight files with no change in behaviour (one text for an action, one label for a speed, one scaffold initialiser).
+
+An independent read of the whole phase found every settings row still there with the same call behind it, no write from opening an editor, a disclosure or the Editing menu, and nothing changed under `crates/`. It found these, all fixed, each in its own commit:
+
+- **The editor described an app's override the wrong way round.** It said a button's hold and swipes "follow All Apps" after an app sets its own press. The agent does the opposite: an app's own press replaces the whole button in that app. `master` already said "Holds and gestures follow All Apps"; this phase had turned it into a list. Now the list is empty once an app has its own press, and a button with a hold, swipes or hold-to-scroll says what a press chosen there costs: "A press chosen here replaces the whole button in Safari: its hold won't work there." Read from the agent's code and documents, not tried on a mouse.
+- A dot in view could open an editor whose label was under the settings. A dot is now out of reach with its label, and an open editor closes when the settings come over the map.
+- Settings opened "for the moment" in a narrow window stayed open through a change of tab, the mouse going away, and the window closing. Each now puts them away.
+- After choosing an app, a failed read of its buttons was no longer retried on its own. It is again.
+- Closing an editor with a click elsewhere pulled keyboard focus back to the label. Focus now returns only for an editor opened from the keyboard.
+- A long app name could push the Editing menu under the settings in the narrowest window. The word "Editing" and then the heading give way first.
+- Smaller: "Turn that off in the Scrolling panel" named a panel that no longer exists; the scrolling note had gained a rule above it; the no-render grid could sit under the settings.
+
+The accessibility read (from the code, not with VoiceOver running) led to: the hint line, "Editing" and the editor's explanations at full strength, since secondary fell short in the light appearance; DPI presets that say "1600 DPI" and can be removed without a right-click (VoiceOver's actions menu); spinners that say "Saving"; editor rows that no longer read their name twice; the editor's title as a heading; callouts read down one column and then the other; a callout's whole text in its help; and room for the focus ring on a disclosure's title.
+
+### Differences from the plan
+
+- **The wheel's summary says "Clicks", "Smart" or "Spins"**, the names the wheel's own control uses, not "Ratchet" and "Free spin".
+- **The editor no longer promises that holds and swipes follow All Apps** (see Review). The plan had it the old way.
+- **"Safari only" also shows on a thumb wheel** the app changes either way of.
+- **The hint line and "Editing" are at full strength**, not secondary.
+- **Settings opened over a narrow map close on more than a resize** (see Review).
+- `MouseStage` and `MouseSettings` are views of their own, so the Debug states can show them without an agent.
+
+### For the owner to judge
+
+- One glass inspector on the mouse page, with Scrolling and Wheel & Panel closed until opened (decisions 1 and 3).
+- At exactly 920 pt wide the settings sit beside the map and the map is small. Tucking them away could start wider.
+- "Safari only" in the accent colour under an action. With a graphite accent it is grey.
+- A press chosen for an app costing that button's hold and swipes there. It's the agent's rule; the page now says so, but it may be a surprise on the gesture button.
+- Tab visits the callouts down the left column, then the right. The dots aren't stops.
+- Escape doesn't close settings opened over a narrow map; the toggle does.
+
+### At the desk
+
+None of this could be checked without the mouse in hand.
+
+- [ ] Click each dot on the mouse and each label: the same editor opens, anchored to the label, and the line, dot and label light together under the pointer.
+- [ ] Change a button in All Apps and see it on the mouse; Reset to Default.
+- [ ] Editing › Safari (or any app with buttons of its own): "Safari only" on the right buttons; change one, then Same as All Apps.
+- [ ] On a button with a hold or swipes, give an app its own press: the editor says what that costs, and on the mouse the hold or swipes stop in that app and work elsewhere. Same as All Apps brings them back.
+- [ ] Choose another app in Editing: a spinner, then that app's buttons, never the last app's. An app with scrolling only; Add App…; Remove, with its confirmation.
+- [ ] Choosing an app to edit changes nothing on the mouse; scrolling still follows the app in front.
+- [ ] The settings: each disclosure opens, stays open next launch, and its closed summary matches (scroll speed, the wheel's mode). Tracking speed, typing a DPI, a preset, adding and removing one.
+- [ ] Narrow the window past 920 pt: the settings tuck away. ⌃⌘I opens them over the map, and labels under them can't be clicked. Change tab and come back, or close and reopen the window: tucked away again. Widen: your saved choice is as it was.
+- [ ] Keyboard: Tab through the labels, Return opens an editor, Escape closes it and focus is back on the label. With the pointer: close an editor by clicking elsewhere and the old label isn't left lit.
+- [ ] VoiceOver: each label read once ("Back: Browser Back, Safari only"), the editor's title, a DPI preset's Remove action, a closed disclosure's summary.
+- [ ] The mouse asleep: the rows only the hardware can change are dimmed; the rest work.
+- [ ] KVM away and back: the away page (dimmed render, one line), then the map again without a stale app's buttons.
+- [ ] Light appearance, Increase Contrast and Reduce Transparency on the real page.
+
+The Phase 11 and Phase 12 desk checks (at the ends of `phase-11.md` and `phase-12.md`) are still open too.
