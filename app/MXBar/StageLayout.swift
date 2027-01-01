@@ -43,6 +43,13 @@ final class NarrowPanels {
         self.isNarrow = isNarrow
         isOpen = false
     }
+
+    /// Another page is on show, or the window has just opened or closed: a
+    /// narrow page always starts with its settings tucked away, however the
+    /// last one was left.
+    func pageChanged() {
+        isOpen = false
+    }
 }
 
 /// Where the main window's panels go, and how large its picture can be.

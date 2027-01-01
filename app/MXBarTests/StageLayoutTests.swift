@@ -104,6 +104,17 @@ struct PanelsChoiceTests {
         #expect(!window.isOpen)
     }
 
+    /// Another tab, a mouse that went away and came back, a window closed
+    /// and opened again: each starts tucked away.
+    @MainActor @Test func anotherPagePutsThemAwayAgain() {
+        let window = NarrowPanels()
+        window.widthChanged(isNarrow: true)
+        window.isOpen = true
+        window.pageChanged()
+        #expect(!window.isOpen)
+        #expect(window.isNarrow)
+    }
+
     /// Every page of the window reports its width; the same news twice
     /// doesn't close what was just opened.
     @MainActor @Test func theSameWidthAgainLeavesThemOpen() {
