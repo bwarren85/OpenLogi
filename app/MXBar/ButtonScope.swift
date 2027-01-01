@@ -9,6 +9,8 @@ struct ControlSummary: Equatable {
         let symbol: String?
         let text: String
         let spoken: String
+        /// A gesture button's press, among its swipes.
+        var isPress = false
 
         static func plain(_ text: String) -> Self { Self(symbol: nil, text: text, spoken: text) }
         static func up(_ text: String) -> Self { Self(symbol: "arrow.up", text: text, spoken: "Turn up: \(text)") }
@@ -24,7 +26,8 @@ struct ControlSummary: Equatable {
             case .left: "arrow.left"
             case .right: "arrow.right"
             }
-            return Self(symbol: symbol, text: text, spoken: "\(direction.label): \(text)")
+            return Self(symbol: symbol, text: text, spoken: "\(direction.label): \(text)",
+                        isPress: direction == .click)
         }
     }
 
@@ -56,6 +59,23 @@ struct ControlSummary: Equatable {
         case .wheelHold(let click): [.plain(click.label), .plain("Hold to scroll sideways")]
         case .thumbWheel(let up, let down): [.up(up.label), .down(down.label)]
         }
+    }
+
+    /// A shorter label, for a column of callouts too tall for the map: the
+    /// first action, and how many more there are. Only a gesture button's
+    /// label is long enough to need one. Everything is still in the
+    /// callout's help, for VoiceOver and in the editor.
+    struct Compact: Equatable {
+        let lead: Part
+        let more: String
+    }
+
+    var compact: Compact? {
+        guard hasDirections, parts.count > 2, let lead = parts.first else { return nil }
+        let rest = parts.count - 1
+        // After the press they're all swipes; without one the first is too.
+        let what = lead.isPress ? "swipes" : "more"
+        return Compact(lead: lead, more: "and \(rest) \(what)")
     }
 
     /// A part for each direction, in the order they're listed.

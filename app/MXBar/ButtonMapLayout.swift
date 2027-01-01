@@ -2,8 +2,30 @@ import CoreGraphics
 
 /// Where the button map's parts go: the render in the middle and the
 /// callouts in a column either side, each beside its button's height, pushed
-/// apart so none overlap.
+/// apart so none overlap. A column too tall for the map uses its callouts'
+/// shorter forms.
 struct ButtonMapLayout {
+    /// How tall a control's callout is, in full and, if it has one, in its
+    /// shorter form.
+    struct Label: Equatable {
+        let full: CGFloat
+        var compact: CGFloat?
+    }
+
+    /// The heights of the callout that says `summary`: a line per direction
+    /// for gestures and the thumb wheel, a second line for long text, and
+    /// one more for the app's note.
+    static func label(for summary: ControlSummary) -> Label {
+        let note: CGFloat = summary.isAppsOwn ? 15 : 0
+        if summary.hasDirections {
+            return Label(full: 30 + 17 * CGFloat(summary.parts.count) + note,
+                         compact: summary.compact == nil ? nil : 62 + note)
+        }
+        // Text longer than about a line of the tag takes a second one.
+        let wraps = summary.parts.map(\.text).joined(separator: ", ").count > 22
+        return Label(full: (wraps ? 62 : 50) + note)
+    }
+
     /// The line from a callout to its button: level out of the callout for
     /// `bend` points, then straight to the button.
     struct Leader: Equatable {
@@ -18,8 +40,10 @@ struct ButtonMapLayout {
     private(set) var callouts: [MouseControl: CGRect] = [:]
     /// Each button's place on the render.
     private(set) var points: [MouseControl: CGPoint] = [:]
+    /// The controls whose callouts are in their shorter form.
+    private(set) var compact: Set<MouseControl> = []
 
-    private let heights: [MouseControl: CGFloat]
+    private let labels: [MouseControl: Label]
 
     private static let gap: CGFloat = 16
     /// How much of the stage's height the mouse may take.
@@ -30,12 +54,12 @@ struct ButtonMapLayout {
     /// dot drawn is 4.
     private static let targetRadii: ClosedRange<CGFloat> = 6...18
 
-    /// `heights` holds every control shown and its callout's height.
+    /// `labels` holds every control shown and its callout's heights.
     init(size: CGSize, aspect: Double, markers: [MouseControl: ControlMarker],
-         heights: [MouseControl: CGFloat], calloutWidth: CGFloat) {
-        self.heights = heights
+         labels: [MouseControl: Label], calloutWidth: CGFloat) {
+        self.labels = labels
         self.size = size
-        let controls = Array(heights.keys)
+        let controls = Array(labels.keys)
         let maxWidth = max(size.width - 2 * (calloutWidth + Self.gap), 120)
         // Short of the stage's height, to stand clear of the heading above
         // and the line of help below.
@@ -57,20 +81,39 @@ struct ButtonMapLayout {
 
     private mutating func place(_ controls: [MouseControl], x: CGFloat, width: CGFloat) {
         let sorted = controls.sorted { (points[$0]?.y ?? 0) < (points[$1]?.y ?? 0) }
-        let sizes = sorted.map { heights[$0] ?? 46 }
+        let gaps = Self.spacing * CGFloat(max(0, sorted.count - 1))
+        var sizes = sorted.map { labels[$0]?.full ?? 46 }
+        if sizes.reduce(0, +) + gaps > size.height {
+            // Too tall for the map: the long ones in their shorter form.
+            for (index, control) in sorted.enumerated() {
+                guard let short = labels[control]?.compact else { continue }
+                sizes[index] = short
+                compact.insert(control)
+            }
+        }
         var ys = zip(sorted, sizes).map { (points[$0]?.y ?? 0) - $1 / 2 }
         // Push down past the one above, then back up to fit the bottom.
-        for index in ys.indices.dropFirst() {
-            ys[index] = max(ys[index], ys[index - 1] + sizes[index - 1] + Self.spacing)
-        }
+        pushDown(&ys, sizes)
         if let last = ys.indices.last, ys[last] + sizes[last] > size.height {
             ys[last] = size.height - sizes[last]
             for index in ys.indices.dropLast().reversed() {
                 ys[index] = min(ys[index], ys[index + 1] - sizes[index] - Self.spacing)
             }
         }
+        // And down again from the top: a column that still can't fit runs
+        // off the bottom, and its callouts never land on each other.
+        if let first = ys.first, first < 0 {
+            ys[0] = 0
+            pushDown(&ys, sizes)
+        }
         for (index, control) in sorted.enumerated() {
-            callouts[control] = CGRect(x: x, y: max(0, ys[index]), width: width, height: sizes[index])
+            callouts[control] = CGRect(x: x, y: ys[index], width: width, height: sizes[index])
+        }
+    }
+
+    private func pushDown(_ ys: inout [CGFloat], _ sizes: [CGFloat]) {
+        for index in ys.indices.dropFirst() {
+            ys[index] = max(ys[index], ys[index - 1] + sizes[index - 1] + Self.spacing)
         }
     }
 

@@ -15,7 +15,8 @@ struct ButtonMapLayoutTests {
 
     private func layout(_ size: CGSize = CGSize(width: 1000, height: 700), height: CGFloat = 50) -> ButtonMapLayout {
         ButtonMapLayout(size: size, aspect: 0.7, markers: Self.markers,
-                        heights: Self.markers.mapValues { _ in height }, calloutWidth: 170)
+                        labels: Self.markers.mapValues { _ in ButtonMapLayout.Label(full: height) },
+                        calloutWidth: 170)
     }
 
     @Test func theRenderKeepsItsShapeInTheMiddle() {
@@ -84,7 +85,7 @@ struct ButtonMapLayoutTests {
     @Test func aDotOnItsOwnIsAsEasyToClickAsItGets() {
         let marker = ControlMarker(control: .middle, x: 0.5, y: 0.5)
         let layout = ButtonMapLayout(size: CGSize(width: 1000, height: 700), aspect: 0.7, markers: [.middle: marker],
-                                     heights: [.middle: 50], calloutWidth: 170)
+                                     labels: [.middle: .init(full: 50)], calloutWidth: 170)
         #expect(layout.targetRadius(for: .middle) == 18)
     }
 
@@ -145,5 +146,155 @@ struct ButtonMapLayoutTests {
 
     @Test func aControlWithoutAMarkerHasNoLine() {
         #expect(layout().leader(for: .hapticPanel) == nil)
+    }
+}
+
+/// The MX Master 4 as its render marks it: four buttons down the left of the
+/// picture and three down the right, with whatever their labels have to say.
+struct ButtonMapCrowdingTests {
+    /// From the render's own metadata (636 × 1024).
+    private static let aspect = 636.0 / 1024.0
+    private static let markers: [MouseControl: ControlMarker] = [
+        .middle: ControlMarker(control: .middle, x: 0.755, y: 0.19),
+        .modeShift: ControlMarker(control: .modeShift, x: 0.805, y: 0.395),
+        .thumbWheel: ControlMarker(control: .thumbWheel, x: 0.565, y: 0.564),
+        .forward: ControlMarker(control: .forward, x: 0.425, y: 0.47),
+        .back: ControlMarker(control: .back, x: 0.473, y: 0.60),
+        .gestureButton: ControlMarker(control: .gestureButton, x: 0.386, y: 0.361),
+        .hapticPanel: ControlMarker(control: .hapticPanel, x: 0.304, y: 0.489),
+    ]
+    private static let left: [MouseControl] = [.gestureButton, .forward, .hapticPanel, .back]
+    private static let right: [MouseControl] = [.middle, .modeShift]
+    /// A press and four swipes, and its shorter form.
+    private static let gesture = ButtonMapLayout.Label(full: 115, compact: 62)
+
+    /// The map at the window's smallest (720 × 540 gives it 382 pt; 360 is
+    /// the least it's ever given), at 700 tall, and at the window's usual size.
+    static let sizes = [CGSize(width: 672, height: 360), CGSize(width: 672, height: 382),
+                        CGSize(width: 880, height: 542), CGSize(width: 1076, height: 737)]
+
+    /// `gestures` hold a press and four swipes; every other button's label is
+    /// `plain` tall, and the thumb wheel's is two lines and `wheel` tall.
+    private func layout(_ size: CGSize, gestures: Set<MouseControl>, plain: CGFloat = 50,
+                        wheel: CGFloat = 64) -> ButtonMapLayout {
+        var labels = Self.markers.mapValues { _ in ButtonMapLayout.Label(full: plain) }
+        for control in gestures { labels[control] = Self.gesture }
+        labels[.thumbWheel] = .init(full: wheel)
+        return ButtonMapLayout(size: size, aspect: Self.aspect, markers: Self.markers, labels: labels,
+                               calloutWidth: 170)
+    }
+
+    /// Every choice of which of the six buttons have gestures.
+    private static var everyMix: [Set<MouseControl>] {
+        let controls = left + right
+        return (0..<(1 << controls.count)).map { bits in
+            Set(controls.indices.filter { bits & (1 << $0) != 0 }.map { controls[$0] })
+        }
+    }
+
+    /// The defect: three or four gesture labels down the left of a short
+    /// window were stacked on each other at the top.
+    @Test(arguments: sizes, [50, 62, 65, 77] as [CGFloat])
+    func labelsNeverOverlapOrLeaveTheMap(size: CGSize, plain: CGFloat) {
+        for gestures in Self.everyMix {
+            // 79: the thumb wheel's two lines and the app's note.
+            let layout = layout(size, gestures: gestures, plain: plain, wheel: plain > 62 ? 79 : 64)
+            let frames = Array(layout.callouts.values)
+            #expect(frames.count == Self.markers.count)
+            var isSound = true
+            for (index, frame) in frames.enumerated() {
+                if frame.minY < -0.001 || frame.maxY > size.height + 0.001 { isSound = false }
+                for other in frames[(index + 1)...] where frame.insetBy(dx: 0, dy: 0.5).intersects(other) {
+                    isSound = false
+                }
+            }
+            #expect(isSound, "\(gestures.count) gesture buttons at \(size.height) pt: \(layout.callouts)")
+        }
+    }
+
+    @Test func aColumnThatFitsKeepsItsLabelsWhole() {
+        // The usual window, every button a gesture.
+        let roomy = layout(Self.sizes[3], gestures: Set(Self.left + Self.right))
+        #expect(roomy.compact.isEmpty)
+        #expect(roomy.callouts[.gestureButton]?.height == 115)
+        // The smallest, as the mouse arrives: one gesture button.
+        let usual = layout(Self.sizes[0], gestures: [.gestureButton])
+        #expect(usual.compact.isEmpty)
+        // And with two.
+        #expect(layout(Self.sizes[0], gestures: [.gestureButton, .hapticPanel]).compact.isEmpty)
+    }
+
+    @Test func aColumnTooTallForTheMapUsesTheShorterLabels() {
+        let gestures: Set<MouseControl> = [.gestureButton, .forward, .hapticPanel]
+        let crowded = layout(Self.sizes[0], gestures: gestures)
+        #expect(crowded.compact == gestures)
+        #expect(crowded.callouts[.gestureButton]?.height == 62)
+        // A label with no shorter form is left as it is.
+        #expect(crowded.callouts[.back]?.height == 50)
+    }
+
+    @Test func onlyTheCrowdedColumnIsShortened() {
+        let crowded = layout(Self.sizes[0], gestures: Set(Self.left + [.middle]))
+        #expect(crowded.compact == Set(Self.left))
+        #expect(crowded.callouts[.middle]?.height == 115)
+    }
+
+    /// Nothing the map is ever given, but the rule shouldn't depend on it: a
+    /// column with no room runs off the bottom, and still doesn't stack.
+    @Test func aColumnThatCantFitRunsOffTheBottomWithoutStacking() {
+        let layout = layout(CGSize(width: 672, height: 200), gestures: Set(Self.left))
+        let frames = Self.left.compactMap { layout.callouts[$0] }.sorted { $0.minY < $1.minY }
+        #expect(frames.first?.minY == 0)
+        for (above, below) in zip(frames, frames.dropFirst()) {
+            #expect(below.minY >= above.maxY)
+        }
+    }
+}
+
+/// How tall a callout is for what it says.
+struct ButtonMapLabelTests {
+    private static let swipes: [DirectionAction] = [
+        (Direction.click, "Mission Control"), (.up, "Launchpad"), (.down, "App Exposé"),
+        (.left, "Previous Desktop"), (.right, "Next Desktop"),
+    ].map { DirectionAction(direction: $0.0, action: ButtonFixture.action($0.1)) }
+
+    private func label(_ binding: ControlBinding, _ control: MouseControl = .gestureButton, own: String? = nil,
+                       inApp: Bool = false) -> ButtonMapLayout.Label {
+        ButtonMapLayout.label(for: ControlSummary(ButtonFixture.control(control, binding, own: own), inApp: inApp))
+    }
+
+    @Test func aPressAndFourSwipesHasAShorterForm() {
+        #expect(label(.gesture(directions: Self.swipes)) == .init(full: 115, compact: 62))
+    }
+
+    @Test func aShortLabelHasNone() {
+        #expect(label(.single(action: ButtonFixture.action("Back")), .back) == .init(full: 50))
+        #expect(label(.gesture(directions: Array(Self.swipes.prefix(2)))).compact == nil)
+        let wheel = ControlBinding.thumbWheel(up: ButtonFixture.action("Scroll Left"),
+                                              down: ButtonFixture.action("Scroll Right"))
+        #expect(label(wheel, .thumbWheel) == .init(full: 64))
+    }
+
+    @Test func longTextTakesASecondLineAndAnAppsNoteAThird() {
+        let long = ControlBinding.single(action: ButtonFixture.action("Keyboard Shortcut: Shift Command 4"))
+        #expect(label(long, .back).full == 62)
+        #expect(label(.single(action: ButtonFixture.action("Back")), .back, own: "Forward", inApp: true).full == 65)
+    }
+
+    @Test func theShorterFormLeadsWithThePressAndCountsTheSwipes() throws {
+        let summary = ControlSummary(ButtonFixture.control(.gestureButton, .gesture(directions: Self.swipes)),
+                                     inApp: false)
+        let compact = try #require(summary.compact)
+        #expect(compact.lead.text == "Mission Control")
+        #expect(compact.more == "and 4 swipes")
+        // Nothing is lost to VoiceOver or the help tag.
+        #expect(summary.spoken.contains("Swipe right: Next Desktop"))
+    }
+
+    @Test func swipesWithNoPressAreCountedAsMore() throws {
+        let binding = ControlBinding.gesture(directions: Array(Self.swipes.dropFirst()))
+        let compact = try #require(ControlSummary(ButtonFixture.control(.gestureButton, binding), inApp: false).compact)
+        #expect(compact.lead.text == "Launchpad")
+        #expect(compact.more == "and 3 more")
     }
 }

@@ -48,8 +48,8 @@ struct ButtonMap: View {
         let shown = panel.controls.filter { markers[$0.control] != nil }
         return GeometryReader { proxy in
             let layout = ButtonMapLayout(size: proxy.size, aspect: art.aspect, markers: markers,
-                                         heights: Dictionary(uniqueKeysWithValues: shown.map {
-                                             ($0.control, calloutHeight($0))
+                                         labels: Dictionary(uniqueKeysWithValues: shown.map {
+                                             ($0.control, ButtonMapLayout.label(for: summary($0)))
                                          }),
                                          calloutWidth: Self.calloutWidth)
             ZStack(alignment: .topLeading) {
@@ -68,7 +68,7 @@ struct ButtonMap: View {
                     if let frame = layout.callouts[control], let state = shown.first(where: { $0.control == control }) {
                         let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
                         let isCovered = layout.isCalloutCovered(state.control, by: covered)
-                        callout(state, alignment: alignment)
+                        callout(state, alignment: alignment, isCompact: layout.compact.contains(control))
                             .frame(width: frame.width, alignment: Alignment(horizontal: alignment, vertical: .center))
                             .position(x: frame.midX, y: frame.midY)
                             // Under panels floating over the map it can't be
@@ -117,7 +117,8 @@ struct ButtonMap: View {
         }
     }
 
-    private func callout(_ state: ControlState, alignment: HorizontalAlignment) -> some View {
+    private func callout(_ state: ControlState, alignment: HorizontalAlignment,
+                         isCompact: Bool = false) -> some View {
         let summary = summary(state)
         // The app shown, when it sets this action itself.
         let owner = summary.isAppsOwn ? buttons.app.map(AppInfo.name) : nil
@@ -128,7 +129,7 @@ struct ButtonMap: View {
                     .foregroundStyle(.secondary)
                 // At full strength whoever set it: what the app leaves alone
                 // is still what the button does there.
-                summaryView(summary, alignment: alignment)
+                summaryView(summary, alignment: alignment, isCompact: isCompact)
                 if let owner {
                     Text("\(EditingName.short(owner)) only")
                         .font(.caption2)
@@ -190,23 +191,22 @@ struct ButtonMap: View {
         control == hovered || control == focused || control == editing
     }
 
-    /// A callout's height: a line per direction for gestures and the thumb
-    /// wheel, and one more for the app note.
-    private func calloutHeight(_ state: ControlState) -> CGFloat {
-        let summary = summary(state)
-        // Text longer than about a line of the tag takes a second one.
-        let wraps = summary.parts.map(\.text).joined(separator: ", ").count > 22
-        let body: CGFloat = summary.hasDirections ? 30 + 17 * CGFloat(summary.parts.count) : wraps ? 62 : 50
-        return body + (summary.isAppsOwn ? 15 : 0)
-    }
-
     /// What the button does, in the profile shown, shown with arrows.
     /// Directions go one to a line with their arrow in front, so a wrap
     /// never strands an arrow beside the wrong action; anything else is one
-    /// run of text.
+    /// run of text. In a column too tall for the map a gesture button shows
+    /// its press and says how many swipes it has besides.
     @ViewBuilder
-    private func summaryView(_ summary: ControlSummary, alignment: HorizontalAlignment) -> some View {
-        if summary.hasDirections {
+    private func summaryView(_ summary: ControlSummary, alignment: HorizontalAlignment,
+                             isCompact: Bool) -> some View {
+        if isCompact, let compact = summary.compact {
+            VStack(alignment: alignment, spacing: 1) {
+                compact.lead.label.lineLimit(1)
+                Text(compact.more)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else if summary.hasDirections {
             VStack(alignment: alignment, spacing: 1) {
                 // Each part's spoken text names its direction, so it's unique.
                 ForEach(summary.parts, id: \.spoken) { part in
