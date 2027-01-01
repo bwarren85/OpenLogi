@@ -293,15 +293,11 @@ private struct FramingGestures: ViewModifier {
 
     /// One scroll-wheel event over the preview: wheel away from you zooms in.
     private func zoom(byScrolling event: NSEvent) {
-        guard let camera, let zoom = info(.zoom) else { return }
-        let connection = camera.connection
-        let base = scroll.zoom ?? zoom.current
+        guard let camera else { return }
         // Undo natural scrolling so the wheel's direction always means the same.
         let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let rate = event.hasPreciseScrollingDeltas ? 0.004 : 0.06
-        let next = clamp(Double(base) * exp(delta * rate), zoom)
-        camera.drag(.zoom, to: next, on: connection)
-        scroll.zoomed(to: next) { camera.commit(.zoom, $0, on: connection) }
+        scroll.zoom(camera, by: exp(delta * rate))
     }
 
     private func reset() {

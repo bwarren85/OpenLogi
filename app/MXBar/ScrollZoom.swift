@@ -16,6 +16,8 @@ final class ScrollZoom {
     var isOverPicture: Bool { pointer.map(clearPart.contains) ?? false }
     /// The zoom last sent while scrolling, until it's saved.
     private(set) var zoom: Int32?
+    /// The camera's `zoomChange` that `zoom` was.
+    private var change: Int?
     private var monitor: Any?
     private var commit: Task<Void, Never>?
     /// Saves `zoom`, while that's still to be done.
@@ -43,6 +45,24 @@ final class ScrollZoom {
         pointer = nil
         if !saving { save = nil }
         finish()
+    }
+
+    /// The wheel zoomed `camera` by `factor`: live now, and saved once the
+    /// wheel rests. Anything that sets the zoom in the meantime (a pinch, the
+    /// slider, a reset, a profile) has the last word: this zoom is then never
+    /// saved, and the next turn of the wheel starts from the camera's own.
+    func zoom(_ camera: CameraModel, by factor: Double) {
+        guard let info = camera.panel?.adjustable(.zoom) else { return }
+        let waiting = change == camera.zoomChange ? zoom : nil
+        let next = Int32(min(Double(info.max), max(Double(info.min), (Double(waiting ?? info.current) * factor).rounded())))
+        let connection = camera.connection
+        camera.drag(.zoom, to: next, on: connection)
+        let change = camera.zoomChange
+        self.change = change
+        zoomed(to: next) {
+            guard change == camera.zoomChange else { return }
+            camera.commit(.zoom, $0, on: connection)
+        }
     }
 
     /// The wheel zoomed to `zoom`, for `save` to save once it rests.

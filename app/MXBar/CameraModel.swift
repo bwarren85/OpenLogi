@@ -27,6 +27,8 @@ final class CameraModel {
     @ObservationIgnored private let live = Mutex(CameraSettingsState().ticket)
     /// Called with each panel the camera reports.
     @ObservationIgnored var onPanel: ((CameraPanel) -> Void)?
+    /// Counts what has set the zoom, or is about to: see `ScrollZoom`.
+    @ObservationIgnored private(set) var zoomChange = 0
 
     /// Calls made without a bridge, which go nowhere.
     private(set) var ignoredCalls = 0
@@ -72,6 +74,7 @@ final class CameraModel {
     /// the one it began on, has ended.
     func drag(_ control: Control, to value: Int32, on connection: CameraSettingsState.Ticket) {
         guard connection == self.connection else { return }
+        if control == .zoom { zoomChange += 1 }
         if gliding[control] == nil {
             let current = panel?.controls.first { $0.control == control }?.current ?? value
             gliding[control] = Double(current)
@@ -89,6 +92,7 @@ final class CameraModel {
 
     /// A discrete control changed: set and save.
     func commit(_ control: Control, _ value: Int32) {
+        if control == .zoom { zoomChange += 1 }
         targets[control] = nil
         gliding[control] = nil
         if targets.isEmpty { stopGlide() }
@@ -111,7 +115,11 @@ final class CameraModel {
         run { try $0.setFov(fov: fov) }
     }
 
+    /// A profile sets everything, so what was on its way to the camera by
+    /// hand stops where it is.
     func applyProfile(_ id: String) {
+        stopGlide()
+        zoomChange += 1
         run { try $0.applyProfile(id: id) }
     }
 
