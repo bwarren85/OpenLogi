@@ -255,7 +255,7 @@ Also from the phase's own audit and the brief's other sections:
 | A lit button stayed lit when the settings came over the map or the map changed size | Cleared | `20370089` |
 | With no render, seven cards didn't fit the smallest window and nothing scrolled | The list scrolls when it doesn't fit | `c97126db` |
 | The mouse had 124 pt beside its settings at 920 pt | A mouse's page tucks its settings away below 1060 pt; the camera's stays at 920 | `4b166bf7` |
-| A curve drag still held when its view went away was never saved | Saved as if let go, with one undo step | `c0e89928`, `bf6e357d` |
+| A curve drag still held when its view went away was never saved | Saved as if let go, with one undo step (*corrected below, 1*) | `c0e89928`, `bf6e357d` |
 | A framing drag still held when the window closed was never saved | Saved, as changing tab already did | `a33f2954` |
 | The refusal message for an app's hold said holds "stay in All Apps" | Reworded | `f37d3a69` |
 | The redesign documents said an app's holds and gestures follow All Apps | Dated corrections in `HANDOVER.md` and `CHECKS.md`; the study's line corrected | `89b61f36` |
@@ -276,9 +276,9 @@ Also from the phase's own audit and the brief's other sections:
 - `CameraSettingsStateTests` (14): a reply from a connection that has ended changes nothing, whichever order it and the new read arrive in; the new read failing leaves no panel from before; the same camera reported again is not news; a new id with no gap is a new connection.
 - `ButtonsStateTests` (18): Safari, Mail, Safari shows nothing until Safari's new read answers; a late answer to a change never shows; a failed new read leaves nothing to edit and so Try Again; a late failed read says nothing; a failed change still shows after a switch; removing the open app; the mouse going and coming back mid-read; the busy count.
 - `ButtonMapCrowdingTests` and `ButtonMapLabelTests` (11): with the real MX Master 4 markers, every mix of gesture buttons at four map sizes and four label heights never overlaps or leaves the map; a column that fits keeps its labels whole; only the crowded column shortens; click targets never meet at any size the window allows.
-- `ButtonScopeTests` and `ButtonsHintTests` (+6): the thumb wheel as a pair, before and after; a half-set wheel shows All Apps' action; an override identical to All Apps is still the app's own and the hint claims no difference.
-- `StageLayoutTests` (+5): each page's own narrow width; only crossing the tucking page's width puts its settings away.
-- `LightCurveHistoryTests` (+4): a drag whose view goes away is saved as one step; finishing twice, or letting go afterwards, adds none.
+- `ButtonScopeTests` and `ButtonsHintTests` (+6; *corrected below, 2*): the thumb wheel as a pair, before and after; a half-set wheel shows All Apps' action; an override identical to All Apps is still the app's own and the hint claims no difference.
+- `StageLayoutTests` (+5; *corrected below, 2*): each page's own narrow width; only crossing the tucking page's width puts its settings away.
+- `LightCurveHistoryTests` (+4): a drag whose view goes away is saved as one step; finishing twice, or letting go afterwards, adds none (*corrected below, 1*).
 - `HoldToScrollLinkTests` (5): which change asks for a read, and that a read never does.
 
 ### What was looked at
@@ -327,7 +327,7 @@ It found sound: no automatic path sets the format unless the camera reads as fre
 
 ### A side effect to know about
 
-The Debug copy's bridge looks for the real MX Brio whether or not the mock agent is running, and on first sight of it writes the dev profile's saved camera settings to it, with HDR off (`camera::reapply`). In the last Debug launch of this phase the camera's page showed the Brio connected, so that write happened at least once; earlier launches may have done the same. No preview started in the Debug copy (it has no Camera access, and the page said so), and the installed app's saved settings weren't touched.
+The Debug copy's bridge looks for the real MX Brio whether or not the mock agent is running, and on first sight of it writes the dev profile's saved camera settings to it, with HDR off (`camera::reapply`). In the last Debug launch of this phase the camera's page showed the Brio connected, so that write happened at least once; earlier launches may have done the same (*corrected below, 3*). No preview started in the Debug copy (it has no Camera access, and the page said so), and the installed app's saved settings weren't touched.
 
 The Debug copy also runs its own key light model. If the Brio was streaming to another app while a Debug copy was open and the dongle was plugged in, it would have sent the light its own levels. I can't tell whether that happened.
 
@@ -335,7 +335,7 @@ If the picture's framing or image settings look different, choosing the profile 
 
 ### Recommendation
 
-Ready to merge once the three camera checks at the top of the desk list pass. The code, the tests and the build are in order, and every finding is fixed and covered; but the most serious fix (the camera's format while another app is using it, across a KVM switch) has only been tested with a stand-in for CoreMediaIO, never on the Brio. Nothing else needs to hold the merge.
+Ready to merge once the three camera checks at the top of the desk list pass. The code, the tests and the build are in order, and every finding is fixed and covered (*corrected below, 4*); but the most serious fix (the camera's format while another app is using it, across a KVM switch) has only been tested with a stand-in for CoreMediaIO, never on the Brio. Nothing else needs to hold the merge.
 
 ### At the desk
 
@@ -360,3 +360,12 @@ MX Master 4:
 - [ ] VoiceOver on a shortened label: it reads the press and every swipe.
 
 The Phase 11, 12 and 13 desk checks (at the ends of their plans) are still open too. In Phase 13's list, "past 920 pt" is now 1060 pt.
+
+## Corrections, 2 Jan 2027 (Phase 14.1)
+
+A second review checked these Results. They're left as written, with these corrections. The fixes, and the desk checklist that replaces this one for the merge, are in `docs/plans/phase-14-1.md`.
+
+1. **One undo step was not always true.** With a point held on the chart, Escape saved the drag there and then; moving on began a second one, so one drag could make two steps and Undo went back to the middle of it. `lettingGoAfterTheDragWasFinishedForItAddsNoStep` let go without moving on, so it couldn't see this. Fixed in 14.1.
+2. **The counts.** Net of the tests replaced, `ButtonScopeTests.swift` gained 5 and `StageLayoutTests.swift` 4, not 6 and 5. The total is right: 384 before, 458 after.
+3. **The Debug copy's write.** The page showing the Brio connected shows that putting the saved settings back was *attempted*. Nothing recorded whether the camera accepted them.
+4. **"Every finding is fixed and covered" was too strong.** The camera could still become busy between being read as free and having its format set, and a start without the lock had the same gap; the hold-to-scroll link missed a change made during the first read; the refused preview left an empty frame-rate menu and a note about a preview that wasn't showing; and a framing drag could be saved to a camera that had replaced the one it began on. Several tests didn't prove what their names said. All are dealt with in 14.1.

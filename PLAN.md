@@ -208,6 +208,18 @@ An independent review of Phases 11 to 13 from source, with no Xcode and no hardw
 
 **Done when:** the owner has run the desk checklist at the end of `docs/plans/phase-14.md` on the real MX Master 4, MX Brio, KVM and key light, and approves the branch for merging. Built 2 Jan 2027; tests and a Debug build pass; nothing that needs the hardware has been reported as passed.
 
+## Phase 14.1: final corrective pass (added 2 Jan 2027)
+
+A second independent review, of Phase 14, raised five more findings. All five held. Plan, verdicts, commits, results and the one desk checklist that matters for the merge are in `docs/plans/phase-14-1.md`.
+
+- Who has the camera is asked again with its lock held, right before the format is chosen, and no preview starts without the lock.
+- A framing gesture, a slider and a call still waiting belong to the camera connection they were made on, and do nothing to the next.
+- A drag of the curve is one step to undo even when Escape is pressed during it.
+- A button changed while the hold-to-scroll settings are first being read is followed by another read (latent, as in Phase 14).
+- After a refused preview the Format controls offer only what can be picked, and claim nothing about a resolution.
+
+**Done when:** the merge checks at the end of `docs/plans/phase-14-1.md` pass on the real MX Brio and KVM, and the owner approves the branch for merging.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -323,3 +335,10 @@ Phase 14 (2 Jan 2027), which replaces the entries it contradicts:
 - A drag of a curve point, one of its sliders, or the camera's framing that is still held when its view goes away or is hidden (Escape, ⌃⌘I, ⌘W, another device's tab) is saved as if let go, with one undo step for the curve.
 - A camera the agent reports under a new id is a new connection, even with no report of it gone in between.
 - The redesign's documents claimed an app's holds and gestures follow All Apps. They carry dated corrections; the phase plans and their Results are left as written.
+
+Phase 14.1 (2 Jan 2027), which replaces the entries it contradicts:
+
+- Without the camera's configuration lock no preview starts, whoever has the camera and even for a resolution just picked. (Phase 14 let one start on a camera known to be free; but an unlocked session resets the format, and the camera can be taken while it starts.)
+- The camera counts as free only if it was free both before the start and right before the format is chosen.
+- What's made for one camera connection is never sent to the next by Emmex: a drag, a pinch, a waiting zoom, a slider, a queued call. Changes to the saved profiles alone still go through. A call already inside the bridge can't be called back, and the bridge sends it to whichever Brio is there; closing that would need the bridge to be told which connection a call is for. Not done.
+- Escape during a drag of a point on the chart closes the point's sliders and leaves the drag alone: it's saved when it's let go, as its one step. Escape during a drag of one of the point's own sliders saves it. Phase 14's "one undo step" was not true of the first.
