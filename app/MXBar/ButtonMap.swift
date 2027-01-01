@@ -61,7 +61,7 @@ struct ButtonMap: View {
                 ForEach(shown, id: \.control) { state in
                     if let frame = layout.callouts[state.control] {
                         let alignment: HorizontalAlignment = frame.midX < proxy.size.width / 2 ? .trailing : .leading
-                        let isCovered = layout.isCovered(state.control, by: covered)
+                        let isCovered = layout.isCalloutCovered(state.control, by: covered)
                         callout(state, alignment: alignment)
                             .frame(width: frame.width, alignment: Alignment(horizontal: alignment, vertical: .center))
                             .position(x: frame.midX, y: frame.midY)
@@ -74,7 +74,7 @@ struct ButtonMap: View {
                 // Over the callouts' lines and under nothing, so a click on
                 // the button itself is a click on its callout.
                 ForEach(shown, id: \.control) { state in
-                    if let point = layout.points[state.control], !layout.isCovered(state.control, by: covered) {
+                    if let point = layout.points[state.control], !layout.isDotCovered(state.control, by: covered) {
                         dotTarget(state.control, radius: layout.targetRadius(for: state.control))
                             .position(point)
                     }

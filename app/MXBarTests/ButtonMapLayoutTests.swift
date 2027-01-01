@@ -96,15 +96,27 @@ struct ButtonMapLayoutTests {
 
     @Test func nothingIsCoveredWhileThePanelsAreBesideTheStage() {
         let layout = layout()
-        #expect(layout.points.keys.allSatisfy { !layout.isCovered($0, by: 0) })
+        #expect(layout.points.keys.allSatisfy {
+            !layout.isCalloutCovered($0, by: 0) && !layout.isDotCovered($0, by: 0)
+        })
     }
 
-    @Test func panelsOverTheStageCoverTheButtonsUnderThem() {
+    @Test func panelsOverTheStageCoverTheLabelsUnderThem() {
         let layout = layout(CGSize(width: 760, height: 500))
         // The trailing callouts end at the stage's edge.
-        #expect(layout.isCovered(.middle, by: 376))
-        #expect(layout.isCovered(.thumbWheel, by: 376))
-        #expect(!layout.isCovered(.back, by: 376))
+        #expect(layout.isCalloutCovered(.middle, by: 376))
+        #expect(layout.isCalloutCovered(.thumbWheel, by: 376))
+        #expect(!layout.isCalloutCovered(.back, by: 376))
+    }
+
+    /// A label in view still opens its editor when only its dot is under
+    /// the panels.
+    @Test func aLabelInViewIsNotCoveredWithItsDot() throws {
+        let layout = layout(CGSize(width: 760, height: 500))
+        let dot = try #require(layout.points[.back])
+        let covered = layout.size.width - dot.x + 1
+        #expect(layout.isDotCovered(.back, by: covered))
+        #expect(!layout.isCalloutCovered(.back, by: covered))
     }
 
     @Test func aControlWithoutAMarkerHasNoLine() {

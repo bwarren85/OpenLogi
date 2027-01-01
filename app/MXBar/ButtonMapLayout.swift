@@ -84,12 +84,16 @@ struct ButtonMapLayout {
         return min(max(nearest / 2 - 1, Self.targetRadii.lowerBound), Self.targetRadii.upperBound)
     }
 
-    /// Whether a control's callout or its dot is under panels floating over
-    /// the stage's trailing `covered` points, where neither can be reached.
-    func isCovered(_ control: MouseControl, by covered: CGFloat) -> Bool {
-        guard covered > 0 else { return false }
-        let edge = size.width - covered
-        return (callouts[control]?.maxX ?? 0) > edge || (points[control]?.x ?? 0) > edge
+    /// Whether a control's callout is under panels floating over the stage's
+    /// trailing `covered` points, where it can't be seen or reached. One
+    /// that's in view stays a button whatever has become of its dot.
+    func isCalloutCovered(_ control: MouseControl, by covered: CGFloat) -> Bool {
+        covered > 0 && (callouts[control]?.maxX ?? 0) > size.width - covered
+    }
+
+    /// Whether a control's dot on the mouse is under those panels.
+    func isDotCovered(_ control: MouseControl, by covered: CGFloat) -> Bool {
+        covered > 0 && (points[control]?.x ?? 0) > size.width - covered
     }
 
     func leader(for control: MouseControl) -> Leader? {
