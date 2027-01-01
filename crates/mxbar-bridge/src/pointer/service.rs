@@ -1,7 +1,7 @@
 //! The pointer calls Swift makes. Each one blocks until the agent answers, so
 //! Swift calls them off the main thread.
 
-use openlogi_core::config::{Config, ConfigError, ScrollResolution, SmartShift};
+use openlogi_core::config::{Config, ConfigError, ConfigKey, ScrollResolution, SmartShift};
 use openlogi_core::hid::{Dpi, PointerSpeed, ReportRate, WriteError};
 use openlogi_ipc::AgentClient;
 use tarpc::client::RpcError;
@@ -138,7 +138,7 @@ impl Bridge {
             |client, target| async move {
                 answer(client.set_dpi(context::current(), target.route, dpi).await)
             },
-            move |config, key, ()| config.set_dpi(key, dpi),
+            move |config, key, ()| config.edit_device(key, |device| device.dpi = Some(dpi)),
         )
     }
 
@@ -153,7 +153,7 @@ impl Bridge {
     ) -> Result<PointerPanel, PointerError> {
         let presets: Vec<Dpi> = presets.into_iter().map(Dpi::from).collect();
         self.write_config(mouse, false, move |config, key| {
-            config.set_dpi_presets(key, presets.clone());
+            config.edit_device(key, |device| device.dpi_presets.clone_from(&presets));
         })
     }
 
@@ -176,7 +176,9 @@ impl Bridge {
                         .await,
                 )
             },
-            |config, key, kept| config.set_pointer_speed(key, *kept),
+            |config, key, kept| {
+                config.edit_device(key, |device| device.pointer_speed = Some(*kept));
+            },
         )
     }
 
@@ -199,7 +201,9 @@ impl Bridge {
                         .await,
                 )
             },
-            |config, key, info| config.set_report_rate(key, info.current),
+            |config, key, info| {
+                config.edit_device(key, |device| device.report_rate = Some(info.current));
+            },
         )
     }
 
@@ -226,7 +230,11 @@ impl Bridge {
                         .await,
                 )
             },
-            move |config, key, ()| config.set_smartshift(key, SmartShift::from(status)),
+            move |config, key, ()| {
+                config.edit_device(key, |device| {
+                    device.smartshift = Some(SmartShift::from(status));
+                });
+            },
         )
     }
 
@@ -248,7 +256,9 @@ impl Bridge {
                         .await,
                 )
             },
-            |config, key, info| config.set_force_sensing(key, info.current),
+            |config, key, info| {
+                config.edit_device(key, |device| device.force_sensing = Some(info.current));
+            },
         )
     }
 
@@ -262,7 +272,7 @@ impl Bridge {
         inverted: bool,
     ) -> Result<PointerPanel, PointerError> {
         self.write_config(mouse, true, move |config, key| {
-            config.set_invert_scroll(key, inverted);
+            config.edit_device(key, |device| device.invert_scroll = inverted);
         })
     }
 
@@ -276,7 +286,9 @@ impl Bridge {
         high: bool,
     ) -> Result<PointerPanel, PointerError> {
         self.write_config(mouse, true, move |config, key| {
-            config.set_scroll_resolution(key, Some(scroll_resolution(high)));
+            config.edit_device(key, |device| {
+                device.scroll_resolution = Some(scroll_resolution(high));
+            });
         })
     }
 
@@ -290,7 +302,7 @@ impl Bridge {
         smooth: bool,
     ) -> Result<PointerPanel, PointerError> {
         self.write_config(mouse, true, move |config, key| {
-            config.set_smooth_wheel(key, smooth);
+            config.edit_device(key, |device| device.smooth_wheel = smooth);
         })
     }
 
@@ -338,7 +350,7 @@ impl Bridge {
         on: bool,
     ) -> Result<PointerPanel, PointerError> {
         self.write_config(mouse, true, move |config, key| {
-            config.set_wheel_hold(key, button.button_id(), on);
+            config.edit_device(key, |device| device.set_wheel_hold(button.button_id(), on));
         })
     }
 }
@@ -363,7 +375,7 @@ impl Bridge {
         &self,
         mouse: MouseId,
         write: impl FnOnce(AgentClient, Target) -> F,
-        save: impl Fn(&mut Config, &str, &T),
+        save: impl Fn(&mut Config, &ConfigKey, &T),
     ) -> Result<PointerPanel, PointerError>
     where
         F: Future<Output = Result<T, PointerError>>,
@@ -387,7 +399,7 @@ impl Bridge {
         &self,
         mouse: MouseId,
         applies: bool,
-        change: impl Fn(&mut Config, &str),
+        change: impl Fn(&mut Config, &ConfigKey),
     ) -> Result<PointerPanel, PointerError> {
         let target = self.pointer_target(mouse, &config::read()?)?;
         let Some(key) = target.key else {

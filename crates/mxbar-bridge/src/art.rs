@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use openlogi_assets::http::safe_component_path;
+use openlogi_assets::manifest::DepotResource;
 use openlogi_assets::{
     AssetRegistry, BUTTONS_RENDER_FILES, DepotManifest, FRONT_RENDER_FILES, Metadata,
 };
@@ -17,12 +18,6 @@ use crate::bindings::MouseControl;
 use crate::devices::{self, MouseId};
 use crate::{Bridge, lock};
 
-/// The image key whose markers place the remappable buttons.
-const BUTTONS_IMAGE: &str = "device_buttons_image";
-/// A mouse's top-down render.
-const MOUSE_IMAGE: &str = "device_image";
-/// A camera's front-on render.
-const CAMERA_IMAGE: &str = "device_camera_image";
 const METADATA_FILE: &str = "core_metadata.json";
 const MANIFEST_FILE: &str = "manifest.json";
 
@@ -96,34 +91,37 @@ impl Depot {
         safe_component_path(root, self.name, "asset depot").map_err(ArtError::from)
     }
 
-    /// The file holding the `key` image in this colour.
-    fn image(self, manifest: &DepotManifest, key: &str) -> Option<String> {
+    /// The file holding the `resource` image in this colour.
+    fn image(self, manifest: &DepotManifest, resource: DepotResource) -> Option<String> {
         manifest
-            .resource_for_variant(self.model, self.ext, key)
+            .resource_for_variant(self.model, self.ext, resource)
             .map(str::to_owned)
     }
 }
 
-/// A render to fetch: the manifest key naming it, and the files to fall back
-/// to when the manifest doesn't.
+/// A render to fetch: the manifest resource naming it, and the files to fall
+/// back to when the manifest doesn't.
 #[derive(Debug, Clone, Copy)]
 struct Render {
-    key: &'static str,
+    key: DepotResource,
     fallback: &'static [&'static str],
 }
 
+/// The render whose markers place the remappable buttons.
 const BUTTONS_RENDER: Render = Render {
-    key: BUTTONS_IMAGE,
+    key: DepotResource::Buttons,
     fallback: &BUTTONS_RENDER_FILES,
 };
 
+/// A mouse's top-down render.
 const MOUSE_RENDER: Render = Render {
-    key: MOUSE_IMAGE,
+    key: DepotResource::Front,
     fallback: &FRONT_RENDER_FILES,
 };
 
+/// A camera's front-on render.
 const CAMERA_RENDER: Render = Render {
-    key: CAMERA_IMAGE,
+    key: DepotResource::Camera,
     fallback: &[],
 };
 
@@ -202,7 +200,7 @@ fn cached(root: &Path, depot: Depot) -> Result<MouseArt, ArtError> {
     let entry = metadata
         .images
         .iter()
-        .find(|image| image.key == BUTTONS_IMAGE)
+        .find(|image| image.key == BUTTONS_RENDER.key.as_str())
         .ok_or_else(|| ArtError::from("the metadata has no button positions"))?;
     let markers = entry
         .assignments
@@ -215,9 +213,12 @@ fn cached(root: &Path, depot: Depot) -> Result<MouseArt, ArtError> {
             })
         })
         .collect();
+    let canvas = entry
+        .origin
+        .ok_or_else(|| ArtError::from("the metadata has no canvas size"))?;
     Ok(MouseArt {
         image_path: image_path.to_string_lossy().into_owned(),
-        aspect: f64::from(entry.origin.width) / f64::from(entry.origin.height),
+        aspect: f64::from(canvas.width) / f64::from(canvas.height),
         markers,
     })
 }

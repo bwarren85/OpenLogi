@@ -1,5 +1,7 @@
+use std::sync::LazyLock;
+
 use openlogi_core::binding::ButtonId;
-use openlogi_core::config::Config;
+use openlogi_core::config::{Config, ConfigKey};
 use openlogi_core::device::Capabilities;
 use openlogi_core::hid::smartshift::{
     SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus, SmartShiftThreshold, TunableTorque,
@@ -8,7 +10,7 @@ use openlogi_core::hid::{DeviceRoute, Dpi, DpiCapabilities, DpiInfo, ForceSensin
 
 use super::*;
 
-const KEY: &str = "unit:01020304";
+static KEY: LazyLock<ConfigKey> = LazyLock::new(|| ConfigKey::legacy_model("unit:01020304"));
 
 fn target(capabilities: Capabilities, online: bool) -> Target {
     Target {
@@ -16,7 +18,7 @@ fn target(capabilities: Capabilities, online: bool) -> Target {
             receiver_uid: "abc".into(),
             slot: 1,
         },
-        key: Some(KEY.into()),
+        key: Some(KEY.clone()),
         capabilities,
         online,
         identified: true,
@@ -42,8 +44,10 @@ fn threshold(raw: u8) -> SmartShiftAutoDisengage {
 #[test]
 fn the_panel_shows_what_the_mouse_read_and_the_saved_presets() {
     let mut config = Config::default();
-    config.set_dpi_presets(KEY, vec![Dpi::from(800), Dpi::from(1600)]);
-    config.set_invert_scroll(KEY, true);
+    config.edit_device(&KEY, |device| {
+        device.dpi_presets = vec![Dpi::from(800), Dpi::from(1600)];
+        device.invert_scroll = true;
+    });
     let reads = DeviceReads {
         dpi: Some(DpiInfo {
             current: Dpi::from(1000),
@@ -100,7 +104,7 @@ fn a_force_the_mouse_wont_let_software_change_is_left_out() {
 #[test]
 fn an_asleep_mouse_still_shows_its_config_held_settings() {
     let mut config = Config::default();
-    config.set_smooth_wheel(KEY, true);
+    config.edit_device(&KEY, |device| device.smooth_wheel = true);
     let panel = panel(
         &target(Capabilities::default(), false),
         &DeviceReads::default(),
@@ -114,7 +118,7 @@ fn an_asleep_mouse_still_shows_its_config_held_settings() {
 #[test]
 fn wheel_hold_is_offered_only_to_a_mouse_without_a_thumb_wheel() {
     let mut config = Config::default();
-    config.set_wheel_hold(KEY, ButtonId::Back, true);
+    config.edit_device(&KEY, |device| device.set_wheel_hold(ButtonId::Back, true));
     let anywhere = Capabilities {
         virtual_thumbwheel: true,
         ..Capabilities::default()
@@ -217,7 +221,7 @@ fn the_thumb_wheel_slider_ends_at_the_mouses_own_speed() {
 #[test]
 fn only_a_mouse_with_a_thumb_wheel_reports_its_speed() {
     let mut config = Config::default();
-    crate::thumb_wheel::set_speed(&mut config, KEY, thumb_wheel_speed(75.0));
+    crate::thumb_wheel::set_speed(&mut config, &KEY, thumb_wheel_speed(75.0));
     let with = panel(
         &target(
             Capabilities {

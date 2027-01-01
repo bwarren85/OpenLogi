@@ -7,7 +7,7 @@
 use std::num::NonZeroU32;
 
 use openlogi_camera::{Camera, CameraState, ControlError};
-use openlogi_core::config::{CameraStreamMode, Config, ConfigError};
+use openlogi_core::config::{CameraStreamMode, Config, ConfigError, ConfigKey};
 
 use super::hardware::{self, WriteError};
 use super::{
@@ -150,8 +150,10 @@ impl Bridge {
             Plan::builtin(profile, &state)
         } else {
             let saved = config::read()?
-                .camera_profiles(&camera.config_key())
-                .remove(&id)
+                .device(&config_key(&camera))
+                .camera_profiles
+                .get(&id)
+                .cloned()
                 .ok_or_else(|| CameraError::UnknownProfile { name: id.clone() })?;
             Plan::saved(&saved, &state)
         };
@@ -170,10 +172,12 @@ impl Bridge {
         let state = hardware::read_state(&camera)?;
         let fov = hardware::read_fov();
         let current = snapshot(&state, fov);
-        let key = camera.config_key();
+        let key = config_key(&camera);
         let config = self.saver.edit(|config| {
-            config.save_camera_profile(&key, &name, current.clone());
-            config.set_camera_active_profile(&key, Some(name.clone()));
+            config.edit_device(&key, |device| {
+                device.camera_profiles.insert(name.clone(), current.clone());
+                device.camera_profile = Some(name.clone());
+            });
         })?;
         Ok(panel(&camera, &config, &state, fov))
     }
@@ -185,21 +189,24 @@ impl Bridge {
     pub fn rename_profile(&self, from: &str, to: &str) -> Result<CameraPanel, CameraError> {
         let to = profile_name(to)?;
         let camera = self.connected_brio()?;
-        let key = camera.config_key();
-        let profiles = config::read()?.camera_profiles(&key);
+        let key = config_key(&camera);
+        let current = config::read()?;
+        let profiles = &current.device(&key).camera_profiles;
         if let Some(refusal) = rename_refusal(profiles.keys(), from, &to) {
             return Err(refusal);
         }
         let config = self.saver.edit(|config| {
-            let Some(saved) = config.camera_profiles(&key).remove(from) else {
-                return;
-            };
-            let was_active = config.camera_active_profile(&key).as_deref() == Some(from);
-            config.delete_camera_profile(&key, from);
-            config.save_camera_profile(&key, &to, saved);
-            if was_active {
-                config.set_camera_active_profile(&key, Some(to.clone()));
-            }
+            config.edit_device(&key, |device| {
+                let Some(saved) = device.camera_profiles.get(from).cloned() else {
+                    return;
+                };
+                let was_active = device.camera_profile.as_deref() == Some(from);
+                device.delete_camera_profile(from);
+                device.camera_profiles.insert(to.clone(), saved);
+                if was_active {
+                    device.camera_profile = Some(to.clone());
+                }
+            });
         })?;
         panel_after_config(&camera, &config)
     }
@@ -210,12 +217,10 @@ impl Bridge {
     /// See [`CameraError`].
     pub fn delete_profile(&self, name: &str) -> Result<CameraPanel, CameraError> {
         let camera = self.connected_brio()?;
-        let key = camera.config_key();
+        let key = config_key(&camera);
         let config = self.saver.edit(|config| {
-            if config.camera_active_profile(&key).as_deref() == Some(name) {
-                config.set_camera_active_profile(&key, None);
-            }
-            config.delete_camera_profile(&key, name);
+            // Also clears the active profile when it's this one.
+            config.edit_device(&key, |device| device.delete_camera_profile(name));
         })?;
         panel_after_config(&camera, &config)
     }
@@ -232,9 +237,10 @@ impl Bridge {
             height: NonZeroU32::new(mode.height).ok_or(CameraError::InvalidPreviewMode)?,
             fps: NonZeroU32::new(mode.fps).ok_or(CameraError::InvalidPreviewMode)?,
         };
-        let key = camera.config_key();
-        self.saver
-            .edit(|config| config.set_camera_stream_mode(&key, mode))?;
+        let key = config_key(&camera);
+        self.saver.edit(|config| {
+            config.edit_device(&key, |device| device.camera_stream_mode = Some(mode));
+        })?;
         Ok(())
     }
 }
@@ -267,21 +273,23 @@ impl Bridge {
         let state = hardware::read_state(camera)?;
         let fov = hardware::read_fov();
         let current = snapshot(&state, fov);
-        let key = camera.config_key();
+        let key = config_key(camera);
         let failed = written.is_err();
         let config = self.saver.edit(|config| {
-            config.set_camera_controls(&key, current.clone());
-            match selection {
-                Selection::Applied(_) if failed => config.set_camera_active_profile(&key, None),
-                Selection::Applied(id) => config.set_camera_active_profile(&key, Some(id.clone())),
-                Selection::Edited => match config.camera_active_profile(&key) {
-                    Some(active) if config.camera_profiles(&key).contains_key(&active) => {
-                        config.save_camera_profile(&key, &active, current.clone());
-                    }
-                    Some(_) => config.set_camera_active_profile(&key, None),
-                    None => {}
-                },
-            }
+            config.edit_device(&key, |device| {
+                device.camera_controls = Some(current.clone());
+                match selection {
+                    Selection::Applied(_) if failed => device.camera_profile = None,
+                    Selection::Applied(id) => device.camera_profile = Some(id.clone()),
+                    Selection::Edited => match device.camera_profile.clone() {
+                        Some(active) if device.camera_profiles.contains_key(&active) => {
+                            device.camera_profiles.insert(active, current.clone());
+                        }
+                        Some(_) => device.camera_profile = None,
+                        None => {}
+                    },
+                }
+            });
         })?;
         written?;
         Ok(panel(camera, &config, &state, fov))
@@ -306,14 +314,21 @@ pub(crate) fn reapply(camera: &Camera) -> bool {
         return false;
     };
     let plan = config
-        .camera_controls(&camera.config_key())
-        .map_or_else(Plan::default, |saved| Plan::saved(&saved, &state))
+        .device(&config_key(camera))
+        .camera_controls
+        .as_ref()
+        .map_or_else(Plan::default, |saved| Plan::saved(saved, &state))
         .with_hdr_off(&state);
     hardware::apply(camera, &plan).is_ok()
 }
 
+/// The config entry `camera`'s settings are saved under.
+fn config_key(camera: &Camera) -> ConfigKey {
+    ConfigKey::legacy_model(camera.config_key())
+}
+
 fn panel(camera: &Camera, config: &Config, state: &CameraState, fov: Option<Fov>) -> CameraPanel {
-    let key = camera.config_key();
+    let saved = config.device(&config_key(camera));
     let (controls, autos) = panel_rows(state);
     let profiles = BUILTINS
         .iter()
@@ -322,9 +337,10 @@ fn panel(camera: &Camera, config: &Config, state: &CameraState, fov: Option<Fov>
             builtin: true,
         })
         .chain(
-            config
-                .camera_profiles(&key)
-                .into_keys()
+            saved
+                .camera_profiles
+                .keys()
+                .cloned()
                 .map(|id| Profile { id, builtin: false }),
         )
         .collect();
@@ -333,8 +349,8 @@ fn panel(camera: &Camera, config: &Config, state: &CameraState, fov: Option<Fov>
         autos,
         fov,
         profiles,
-        active_profile: config.camera_active_profile(&key),
-        preview_mode: config.camera_stream_mode(&key).map(|mode| PreviewMode {
+        active_profile: saved.camera_profile.clone(),
+        preview_mode: saved.camera_stream_mode.map(|mode| PreviewMode {
             width: mode.width.get(),
             height: mode.height.get(),
             fps: mode.fps.get(),

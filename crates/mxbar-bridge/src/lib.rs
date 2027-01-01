@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use openlogi_camera::Camera;
-use openlogi_core::config::Config;
+use openlogi_core::config::{Config, ConfigKey};
 use openlogi_core::device::DeviceInventory;
 use openlogi_ipc::client::{ConnectError, Observer, ProtocolSkew, connect_as};
 use openlogi_ipc::{AgentClient, ClientKind};
@@ -294,7 +294,7 @@ async fn report_mice(
 
 /// Each mouse that takes defaults, with the key `config` saves its settings
 /// under.
-fn defaultable_mice(inventory: &[DeviceInventory], config: &Config) -> Vec<(MouseId, String)> {
+fn defaultable_mice(inventory: &[DeviceInventory], config: &Config) -> Vec<(MouseId, ConfigKey)> {
     [MouseId::Master, MouseId::Anywhere]
         .into_iter()
         .filter_map(|mouse| {
@@ -349,7 +349,7 @@ async fn watch_brio(listener: Arc<dyn BridgeListener>, slot: Arc<Mutex<Option<Ca
             // Swift already has this Brio, so a write now is the retry of a
             // failed one, and the panel Swift read is out of date.
             let announced = last.as_ref() == Some(&brio);
-            if watch.scanned(found.as_ref().map(|c| c.unique_id.as_str()))
+            if watch.scanned(found.as_ref().map(|c| c.unique_id.as_ref()))
                 && let Some(found) = found
             {
                 let applied = tokio::task::spawn_blocking(move || camera::reapply(&found))
@@ -408,14 +408,14 @@ mod tests {
         DeviceModelInfo {
             entity_count: 1,
             serial_number: serial.map(str::to_owned),
-            unit_id,
+            unit_id: unit_id.into(),
             transports: DeviceTransports::default(),
             model_ids: [0xb042, 0, 0],
             extended_model_id: 0,
         }
     }
 
-    fn defaultable(inventory: &[DeviceInventory]) -> Vec<(MouseId, String)> {
+    fn defaultable(inventory: &[DeviceInventory]) -> Vec<(MouseId, ConfigKey)> {
         defaultable_mice(inventory, &Config::default())
     }
 
@@ -423,11 +423,11 @@ mod tests {
     fn an_awake_identified_mouse_gets_defaults_under_its_own_key() {
         assert_eq!(
             defaultable(&master(true, Some(model(None, [1, 2, 3, 4])))),
-            [(MouseId::Master, "unit:01020304".to_owned())]
+            [(MouseId::Master, ConfigKey::legacy_model("unit:01020304"))]
         );
         assert_eq!(
             defaultable(&master(true, Some(model(Some("ABC123"), [0; 4])))),
-            [(MouseId::Master, "serial:abc123".to_owned())]
+            [(MouseId::Master, ConfigKey::legacy_model("serial:abc123"))]
         );
     }
 
@@ -487,7 +487,7 @@ mod tests {
     /// The panel of a mouse whose defaults were saved.
     fn panel_with_defaults_stored() -> BindingsPanel {
         let mut config = Config::default();
-        let key = "unit:01020304".to_owned();
+        let key = ConfigKey::legacy_model("unit:01020304");
         bindings::fill_missing_defaults(&mut config, &[(MouseId::Master, key.clone())]);
         bindings::panel(&config, &key, MouseId::Master, None)
     }

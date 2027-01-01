@@ -2,7 +2,8 @@
 //! and waits for the agent to reload it, so Swift calls them off the main
 //! thread.
 
-use openlogi_core::config::{Config, ConfigError};
+use openlogi_core::app::AppProfileKey;
+use openlogi_core::config::{Config, ConfigError, ConfigKey};
 
 use super::{
     ActionChoice, BindingSlot, BindingsPanel, EditRefused, MouseControl, action_for, catalog,
@@ -164,7 +165,9 @@ impl Bridge {
         app: &str,
     ) -> Result<BindingsPanel, BindingError> {
         self.edit_bindings(mouse, None, |config, key, _| {
-            config.remove_app_profile(key, app);
+            config.edit_device(key, |device| {
+                device.per_app_bindings.remove(&AppProfileKey::new(app));
+            });
             Ok(())
         })
     }
@@ -176,7 +179,7 @@ impl Bridge {
         &self,
         mouse: MouseId,
         config: &Config,
-    ) -> Result<(pointer::Target, String), BindingError> {
+    ) -> Result<(pointer::Target, ConfigKey), BindingError> {
         let inventory = lock(&self.inventory);
         let target = pointer::target(&inventory, mouse, config).ok_or(BindingError::NotFound)?;
         let key = target.key.clone().ok_or(BindingError::NoIdentity)?;
@@ -189,7 +192,7 @@ impl Bridge {
         &self,
         mouse: MouseId,
         app: Option<String>,
-        change: impl Fn(&mut Config, &str, Option<&str>) -> Result<(), EditRefused>,
+        change: impl Fn(&mut Config, &ConfigKey, Option<&str>) -> Result<(), EditRefused>,
     ) -> Result<BindingsPanel, BindingError> {
         let mut current = config::read()?;
         let (target, key) = self.binding_target(mouse, &current)?;

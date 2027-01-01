@@ -12,7 +12,9 @@
 //! normal ones and the app's, and writes those that differ. Repeating it, or
 //! going straight from one app to another, is safe.
 
-use openlogi_core::config::{Config, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, VerticalScrollSensitivity};
+use openlogi_core::config::{
+    Config, ConfigKey, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, VerticalScrollSensitivity,
+};
 use openlogi_core::hid::smartshift::{
     SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus, SmartShiftThreshold, TunableTorque,
 };
@@ -123,11 +125,11 @@ fn config_settings(
 
 fn holds(
     config: &Config,
-    key: &str,
+    key: &ConfigKey,
     (sensitivity, smooth): (Option<VerticalScrollSensitivity>, Option<bool>),
 ) -> bool {
     sensitivity.is_none_or(|it| config.app_settings.vertical_scroll_sensitivity == it)
-        && smooth.is_none_or(|it| config.smooth_wheel(key) == it)
+        && smooth.is_none_or(|it| config.device(key).smooth_wheel == it)
 }
 
 #[uniffi::export]
@@ -156,7 +158,7 @@ impl Bridge {
         };
         Ok(NormalScroll {
             sensitivity: Some(config.app_settings.vertical_scroll_sensitivity.into_inner()),
-            smooth: Some(config.smooth_wheel(target.key.as_deref().unwrap_or_default())),
+            smooth: Some(target.saved(&config).smooth_wheel),
             wheel,
         })
     }
@@ -186,7 +188,7 @@ impl Bridge {
                     config.app_settings.vertical_scroll_sensitivity = sensitivity;
                 }
                 if let Some(smooth) = smooth {
-                    config.set_smooth_wheel(&key, smooth);
+                    config.edit_device(&key, |device| device.smooth_wheel = smooth);
                 }
             })?;
         }
@@ -217,7 +219,9 @@ impl Bridge {
 mod tests {
     use super::*;
 
-    const KEY: &str = "unit:01020304";
+    fn key() -> ConfigKey {
+        ConfigKey::legacy_model("unit:01020304")
+    }
 
     fn wheel() -> WheelState {
         WheelState {
@@ -322,11 +326,11 @@ mod tests {
     fn a_config_that_already_holds_the_settings_is_not_written() {
         let mut config = Config::default();
         let wanted = config_settings(&AppScroll::default(), normal());
-        assert!(!holds(&config, KEY, wanted), "smoothing differs");
-        config.set_smooth_wheel(KEY, true);
-        assert!(holds(&config, KEY, wanted));
+        assert!(!holds(&config, &key(), wanted), "smoothing differs");
+        config.edit_device(&key(), |device| device.smooth_wheel = true);
+        assert!(holds(&config, &key(), wanted));
         assert!(
-            holds(&Config::default(), KEY, (None, None)),
+            holds(&Config::default(), &key(), (None, None)),
             "settings already put back are left alone"
         );
     }

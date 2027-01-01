@@ -18,12 +18,13 @@ mod tests;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
+use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{
-    Action, Binding, ButtonId, GestureDirection, KeyCombo, LongPressBinding, WheelHoldBinding,
-    default_binding_for,
+    Action, Binding, ButtonId, DragHoldBinding, GestureDirection, KeyCombo, LongPressBinding,
+    WheelHoldBinding, default_binding_for,
 };
 use openlogi_core::bindings::button_bindings_for;
-use openlogi_core::config::Config;
+use openlogi_core::config::{Config, ConfigKey};
 
 pub use service::BindingError;
 
@@ -313,8 +314,8 @@ pub(crate) fn default_for(button: ButtonId) -> Binding {
 /// The buttons on `mouse` that `key` has never stored a binding for and
 /// whose MXBar default differs from upstream's, so the agent would run
 /// upstream's until MXBar writes its own.
-pub(crate) fn missing_defaults(config: &Config, key: &str, mouse: MouseId) -> Vec<ButtonId> {
-    let stored = config.stored_bindings(key);
+pub(crate) fn missing_defaults(config: &Config, key: &ConfigKey, mouse: MouseId) -> Vec<ButtonId> {
+    let stored = &config.device(key).bindings;
     let on_mouse: Vec<ButtonId> = MouseControl::all_on(mouse)
         .iter()
         .flat_map(|control| control.buttons())
@@ -331,7 +332,7 @@ pub(crate) fn missing_defaults(config: &Config, key: &str, mouse: MouseId) -> Ve
 pub(crate) fn defaults_to_save(
     config: &mut Config,
     target: &Target,
-    key: &str,
+    key: &ConfigKey,
     mouse: MouseId,
 ) -> Vec<ButtonId> {
     let missing = missing_defaults(config, key, mouse);
@@ -344,23 +345,25 @@ pub(crate) fn defaults_to_save(
 
 /// Store MXBar's default for `button` if nothing is, before an edit that
 /// would otherwise build on upstream's.
-fn seed_default(config: &mut Config, key: &str, button: ButtonId) {
-    if OWN_DEFAULTS.contains(&button) && !config.stored_bindings(key).contains_key(&button) {
+fn seed_default(config: &mut Config, key: &ConfigKey, button: ButtonId) {
+    if OWN_DEFAULTS.contains(&button) && !config.device(key).bindings.contains_key(&button) {
         write_defaults(config, key, &[button]);
     }
 }
 
 /// Write MXBar's default for each of `buttons`.
-pub(crate) fn write_defaults(config: &mut Config, key: &str, buttons: &[ButtonId]) {
-    for &button in buttons {
-        config.set_binding(key, button, default_for(button));
-    }
+pub(crate) fn write_defaults(config: &mut Config, key: &ConfigKey, buttons: &[ButtonId]) {
+    config.edit_device(key, |device| {
+        for &button in buttons {
+            device.bindings.insert(button, default_for(button));
+        }
+    });
 }
 
 /// Write MXBar's defaults for every control of `targets` that has none
 /// stored; `targets` pairs a mouse with its config key. Returns whether
 /// anything changed.
-pub(crate) fn fill_missing_defaults(config: &mut Config, targets: &[(MouseId, String)]) -> bool {
+pub(crate) fn fill_missing_defaults(config: &mut Config, targets: &[(MouseId, ConfigKey)]) -> bool {
     let mut changed = false;
     for (mouse, key) in targets {
         let missing = missing_defaults(config, key, *mouse);
@@ -373,15 +376,16 @@ pub(crate) fn fill_missing_defaults(config: &mut Config, targets: &[(MouseId, St
 /// The mapping screen's view of `mouse`, for all apps or for `app`.
 pub(crate) fn panel(
     config: &Config,
-    key: &str,
+    key: &ConfigKey,
     mouse: MouseId,
     app: Option<String>,
 ) -> BindingsPanel {
     let global = button_bindings_for(config, Some(key), None, None);
-    let stored = config.stored_bindings(key);
+    let device = config.device(key);
+    let stored = &device.bindings;
     let overrides = app
         .as_deref()
-        .and_then(|app| config.per_app_overrides(key, app));
+        .and_then(|app| device.per_app_overrides(&AppProfileKey::new(app)));
     // The thumb wheel as it scrolls, which isn't always as it's stored.
     let wheel = thumb_wheel::read(config, key);
     let controls = MouseControl::all_on(mouse)
@@ -402,7 +406,7 @@ pub(crate) fn panel(
                 app_override_down: None,
                 can_hold: control.can_hold(),
                 can_gesture: control.can_gesture(),
-                is_default: is_default(control, &stored),
+                is_default: is_default(control, stored),
                 thumb_wheel_reversed: None,
             }
         })
@@ -411,7 +415,11 @@ pub(crate) fn panel(
         mouse,
         app,
         controls,
-        apps: config.app_profiles(key).map(str::to_owned).collect(),
+        apps: device
+            .per_app_bindings
+            .keys()
+            .map(|app| app.as_str().to_owned())
+            .collect(),
     }
 }
 
@@ -468,6 +476,11 @@ fn project(binding: &Binding) -> ControlBinding {
         Binding::WheelHold(hold) => ControlBinding::WheelHold {
             click: choice(hold.click()),
         },
+        // Emmex has no screen for drag holds and never writes one. One made
+        // elsewhere shows as its click, and an edit to the click keeps the drag.
+        Binding::DragHold(hold) => ControlBinding::Single {
+            action: choice(hold.click()),
+        },
     }
 }
 
@@ -483,7 +496,7 @@ pub(crate) enum EditRefused {
 /// Set one action of `control`, in all apps or in `app`'s profile.
 pub(crate) fn set_action(
     config: &mut Config,
-    key: &str,
+    key: &ConfigKey,
     app: Option<&str>,
     control: MouseControl,
     slot: BindingSlot,
@@ -505,11 +518,14 @@ pub(crate) fn set_action(
         if matches!(slot, BindingSlot::Hold | BindingSlot::Direction { .. }) {
             return Err(EditRefused::OnlyTapInApps);
         }
-        config.set_per_app_binding(key, app, button, Some(action));
+        config.edit_device(key, |device| {
+            device.set_per_app_binding(&AppProfileKey::new(app), button, Some(action));
+        });
         return Ok(());
     }
     let current = config
-        .stored_bindings(key)
+        .device(key)
+        .bindings
         .get(&button)
         .cloned()
         .unwrap_or_else(|| default_for(button));
@@ -521,6 +537,7 @@ pub(crate) fn set_action(
             Binding::WheelHold(_) => {
                 Binding::WheelHold(WheelHoldBinding::horizontal_scroll(action))
             }
+            Binding::DragHold(hold) => Binding::DragHold(DragHoldBinding::new(action, hold.drag())),
             Binding::Gesture(mut map) => {
                 map.insert(GestureDirection::Click, action);
                 Binding::Gesture(map)
@@ -543,11 +560,13 @@ pub(crate) fn set_action(
                 return Err(EditRefused::NoSuchSlot);
             }
             seed_default(config, key, button);
-            config.set_gesture_direction(key, button, direction.into(), action);
+            config.edit_device(key, |device| {
+                device.set_gesture_direction(button, direction.into(), action);
+            });
             return Ok(());
         }
     };
-    config.set_binding(key, button, binding);
+    config.edit_device(key, |device| device.bindings.insert(button, binding));
     Ok(())
 }
 
@@ -555,7 +574,7 @@ pub(crate) fn set_action(
 /// swipes so turning it back on restores them (upstream's own stash).
 pub(crate) fn set_gesture_mode(
     config: &mut Config,
-    key: &str,
+    key: &ConfigKey,
     control: MouseControl,
     on: bool,
 ) -> Result<(), EditRefused> {
@@ -563,21 +582,30 @@ pub(crate) fn set_gesture_mode(
         return Err(EditRefused::NoSuchSlot);
     }
     seed_default(config, key, control.button());
-    config.set_gesture_mode(key, control.button(), on);
+    config.edit_device(key, |device| device.set_gesture_mode(control.button(), on));
     Ok(())
 }
 
 /// Put `control` back to MXBar's default in all apps, or drop `app`'s
 /// override so the control follows all apps again.
-pub(crate) fn reset(config: &mut Config, key: &str, app: Option<&str>, control: MouseControl) {
+pub(crate) fn reset(
+    config: &mut Config,
+    key: &ConfigKey,
+    app: Option<&str>,
+    control: MouseControl,
+) {
     if control == MouseControl::ThumbWheel {
         thumb_wheel::reset(config, key, app);
         return;
     }
-    for button in control.buttons() {
-        match app {
-            Some(app) => config.set_per_app_binding(key, app, button, None),
-            None => config.set_binding(key, button, default_for(button)),
+    config.edit_device(key, |device| {
+        for button in control.buttons() {
+            match app {
+                Some(app) => device.set_per_app_binding(&AppProfileKey::new(app), button, None),
+                None => {
+                    device.bindings.insert(button, default_for(button));
+                }
+            }
         }
-    }
+    });
 }

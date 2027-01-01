@@ -17,8 +17,9 @@
 
 use std::collections::BTreeMap;
 
+use openlogi_core::app::AppProfileKey;
 use openlogi_core::binding::{Action, Binding, ButtonId, default_binding};
-use openlogi_core::config::{Config, ThumbwheelSensitivity};
+use openlogi_core::config::{Config, ConfigKey, ThumbwheelSensitivity};
 
 const UP: ButtonId = ButtonId::ThumbwheelScrollUp;
 const DOWN: ButtonId = ButtonId::ThumbwheelScrollDown;
@@ -144,12 +145,23 @@ fn speed_of(sensitivity: ThumbwheelSensitivity) -> f32 {
     }
 }
 
+/// The wheel's speed on `key`, as a fraction of native. A mouse with no key
+/// has the agent's speed for every mouse.
+pub(crate) fn speed(config: &Config, key: Option<&ConfigKey>) -> f32 {
+    speed_of(
+        key.map_or(config.app_settings.thumbwheel_sensitivity, |key| {
+            config.thumbwheel_sensitivity(key)
+        }),
+    )
+}
+
 /// The thumb wheel on `key` as it should show.
-pub(crate) fn read(config: &Config, key: &str) -> Wheel {
+pub(crate) fn read(config: &Config, key: &ConfigKey) -> Wheel {
     let stored = config.thumbwheel_sensitivity(key);
-    let bindings = config.stored_bindings(key);
+    let device = config.device(key);
     let global = |button: ButtonId| {
-        bindings
+        device
+            .bindings
             .get(&button)
             .map_or_else(|| default_binding(button), Binding::click_action)
     };
@@ -166,11 +178,12 @@ pub(crate) fn read(config: &Config, key: &str) -> Wheel {
             pair
         }
     };
-    let apps = config
-        .app_profiles(key)
+    let apps = device
+        .per_app_bindings
+        .keys()
         .filter_map(|app| {
-            let overrides = config
-                .per_app_overrides(key, app)
+            let overrides = device
+                .per_app_overrides(app)
                 .filter(|overrides| overrides_wheel(overrides))?;
             let effective = Pair {
                 up: overrides
@@ -182,7 +195,7 @@ pub(crate) fn read(config: &Config, key: &str) -> Wheel {
                     .cloned()
                     .unwrap_or_else(|| all_apps_stored.down.clone()),
             };
-            Some((app.to_owned(), shown(effective)))
+            Some((app.as_str().to_owned(), shown(effective)))
         })
         .collect();
     Wheel {
@@ -193,13 +206,13 @@ pub(crate) fn read(config: &Config, key: &str) -> Wheel {
 }
 
 /// Store `wheel` so the agent does what it shows.
-pub(crate) fn write(config: &mut Config, key: &str, wheel: &Wheel) {
+pub(crate) fn write(config: &mut Config, key: &ConfigKey, wheel: &Wheel) {
     let speed = if wheel.needs_agent() {
         agent_sensitivity(wheel.speed)
     } else {
         ThumbwheelSensitivity::DEFAULT
     };
-    config.set_device_thumbwheel_sensitivity(key, Some(speed));
+    config.set_device_thumbwheel_sensitivity(key, speed);
     let agent_always = speed != ThumbwheelSensitivity::DEFAULT;
     // The default actions at 1× stay native; everything else is the agent's,
     // stored mirrored.
@@ -211,32 +224,32 @@ pub(crate) fn write(config: &mut Config, key: &str, wheel: &Wheel) {
         }
     };
     let all_apps = stored(&wheel.all_apps);
-    config.set_binding(key, UP, Binding::Single(all_apps.up));
-    config.set_binding(key, DOWN, Binding::Single(all_apps.down));
-    // Apps that had their own wheel and no longer do follow all apps again.
-    let dropped: Vec<String> = config
-        .app_profiles(key)
-        .filter(|app| !wheel.apps.contains_key(*app))
-        .filter(|app| {
-            config
-                .per_app_overrides(key, app)
-                .is_some_and(overrides_wheel)
-        })
-        .map(str::to_owned)
-        .collect();
-    for app in dropped {
-        config.set_per_app_binding(key, &app, UP, None);
-        config.set_per_app_binding(key, &app, DOWN, None);
-    }
-    for (app, pair) in &wheel.apps {
-        let pair = stored(pair);
-        config.set_per_app_binding(key, app, UP, Some(pair.up));
-        config.set_per_app_binding(key, app, DOWN, Some(pair.down));
-    }
+    config.edit_device(key, |device| {
+        device.bindings.insert(UP, Binding::Single(all_apps.up));
+        device.bindings.insert(DOWN, Binding::Single(all_apps.down));
+        // Apps that had their own wheel and no longer do follow all apps again.
+        let dropped: Vec<AppProfileKey> = device
+            .per_app_bindings
+            .keys()
+            .filter(|app| !wheel.apps.contains_key(app.as_str()))
+            .filter(|app| device.per_app_overrides(app).is_some_and(overrides_wheel))
+            .cloned()
+            .collect();
+        for app in &dropped {
+            device.set_per_app_binding(app, UP, None);
+            device.set_per_app_binding(app, DOWN, None);
+        }
+        for (app, pair) in &wheel.apps {
+            let app = AppProfileKey::new(app.as_str());
+            let pair = stored(pair);
+            device.set_per_app_binding(&app, UP, Some(pair.up));
+            device.set_per_app_binding(&app, DOWN, Some(pair.down));
+        }
+    });
 }
 
 /// Change the wheel with `change`, then store it.
-pub(crate) fn edit(config: &mut Config, key: &str, change: impl FnOnce(&mut Wheel)) {
+pub(crate) fn edit(config: &mut Config, key: &ConfigKey, change: impl FnOnce(&mut Wheel)) {
     let mut wheel = read(config, key);
     change(&mut wheel);
     write(config, key, &wheel);
@@ -245,7 +258,7 @@ pub(crate) fn edit(config: &mut Config, key: &str, change: impl FnOnce(&mut Whee
 /// Set what turning the wheel `up` (or down) does, in all apps or `app`.
 pub(crate) fn set_action(
     config: &mut Config,
-    key: &str,
+    key: &ConfigKey,
     app: Option<&str>,
     up: bool,
     action: Action,
@@ -262,7 +275,12 @@ pub(crate) fn set_action(
 }
 
 /// Make the wheel scroll the other way (or back), in all apps or `app`.
-pub(crate) fn set_reversed(config: &mut Config, key: &str, app: Option<&str>, reversed: bool) {
+pub(crate) fn set_reversed(
+    config: &mut Config,
+    key: &ConfigKey,
+    app: Option<&str>,
+    reversed: bool,
+) {
     edit(config, key, |wheel| {
         let pair = if reversed {
             Pair::reversed()
@@ -275,7 +293,7 @@ pub(crate) fn set_reversed(config: &mut Config, key: &str, app: Option<&str>, re
 
 /// Back to normal sideways scrolling, or for `app`, back to following all
 /// apps.
-pub(crate) fn reset(config: &mut Config, key: &str, app: Option<&str>) {
+pub(crate) fn reset(config: &mut Config, key: &ConfigKey, app: Option<&str>) {
     edit(config, key, |wheel| match app {
         Some(app) => {
             wheel.apps.remove(app);
@@ -285,7 +303,7 @@ pub(crate) fn reset(config: &mut Config, key: &str, app: Option<&str>) {
 }
 
 /// Set the speed the user chose, as a fraction of native.
-pub(crate) fn set_speed(config: &mut Config, key: &str, speed: f32) {
+pub(crate) fn set_speed(config: &mut Config, key: &ConfigKey, speed: f32) {
     edit(config, key, |wheel| wheel.speed = speed);
 }
 

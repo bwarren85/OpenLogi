@@ -235,7 +235,7 @@ pub fn brio_camera(cameras: &[Camera]) -> Option<&Camera> {
 pub fn brio(camera: &Camera) -> Brio {
     Brio {
         name: camera.name.clone(),
-        unique_id: camera.unique_id.clone(),
+        unique_id: camera.unique_id.to_string(),
     }
 }
 
@@ -389,7 +389,7 @@ mod tests {
         DeviceModelInfo {
             entity_count: 1,
             serial_number: None,
-            unit_id: [1, 2, 3, 4],
+            unit_id: [1, 2, 3, 4].into(),
             transports: DeviceTransports::default(),
             model_ids: [0xb037, 0, 0],
             extended_model_id: 0,
@@ -420,7 +420,7 @@ mod tests {
             let mut master = device(Some("MX Master 4"), Some(0xb042), online);
             master.model_info = info;
             let mut inventory = [entry(BOLT_RECEIVER, vec![master])];
-            inventory[0].receiver.unique_id = Some("receiver".to_owned());
+            inventory[0].receiver.unique_id = Some("receiver".to_owned().into());
             mice(&inventory).master.expect("MX Master 4").has_identity
         };
 

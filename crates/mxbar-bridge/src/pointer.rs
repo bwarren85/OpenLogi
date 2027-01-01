@@ -15,11 +15,13 @@
 mod service;
 
 use openlogi_core::binding::ButtonId;
+use std::borrow::Cow;
+
 use openlogi_core::config::{
-    Config, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT, SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution,
-    VerticalScrollSensitivity,
+    Config, ConfigKey, DeviceConfig, SMARTSHIFT_AUTO_DISENGAGE_DEFAULT,
+    SMARTSHIFT_MIN_AUTO_DISENGAGE, ScrollResolution, VerticalScrollSensitivity,
 };
-use openlogi_core::device::{Capabilities, DeviceInventory};
+use openlogi_core::device::{Capabilities, DeviceInventory, UnitId};
 use openlogi_core::device_order::{DeviceIdentity, DeviceStableId, PhysicalDeviceKey};
 use openlogi_core::hid::smartshift::{
     SmartShiftAutoDisengage, SmartShiftMode, SmartShiftStatus, SmartShiftThreshold, TunableTorque,
@@ -162,7 +164,7 @@ pub(crate) struct Target {
     pub(crate) route: DeviceRoute,
     /// The config entry its settings live under, or `None` when the mouse
     /// reported no identity worth saving under (nothing is then saved).
-    pub(crate) key: Option<String>,
+    pub(crate) key: Option<ConfigKey>,
     pub(crate) capabilities: Capabilities,
     pub(crate) online: bool,
     /// The mouse's own serial or unit id has been read, so it has a key of its
@@ -178,6 +180,15 @@ impl Target {
     pub(crate) fn takes_defaults(&self) -> bool {
         self.online && self.identified
     }
+
+    /// What `config` holds for this mouse: the defaults when it has no key
+    /// or nothing is saved under it.
+    pub(crate) fn saved<'a>(&self, config: &'a Config) -> Cow<'a, DeviceConfig> {
+        self.key.as_ref().map_or_else(
+            || Cow::Owned(DeviceConfig::default()),
+            |key| Cow::Borrowed(config.device(key)),
+        )
+    }
 }
 
 /// Find `mouse` and resolve its route and config key, the way the agent and
@@ -190,14 +201,17 @@ pub(crate) fn target(
     let found = devices::locate(inventory, mouse)?;
     let device = found.device;
     let route = DeviceRoute::for_slot(found.inventory, device.slot)?;
-    let (serial, unit_id) = device.model_info.as_ref().map_or((None, [0; 4]), |info| {
-        (info.serial_number.as_deref(), info.unit_id)
-    });
+    let (serial, unit_id) = device
+        .model_info
+        .as_ref()
+        .map_or((None, UnitId::UNKNOWN), |info| {
+            (info.serial_number.as_deref(), info.unit_id)
+        });
     let stable = DeviceStableId::from_parts(Some(&route), device.slot, serial, unit_id);
     let identity = DeviceIdentity::from_parts(serial, unit_id);
     let key = config
         .resolve_device_key(&stable, device.online.then_some(&identity))
-        .map(PhysicalDeviceKey::into_string);
+        .map(PhysicalDeviceKey::into_config_key);
     let capabilities = device
         .capabilities
         .unwrap_or_else(|| Capabilities::presumed_from_kind(device.kind));
@@ -206,20 +220,17 @@ pub(crate) fn target(
         key,
         capabilities,
         online: device.online,
-        identified: identity.config_key().is_some(),
+        identified: identity.physical_key().is_some(),
     })
 }
 
 /// Build the panel from the mouse's reads and the config.
 pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> PointerPanel {
-    let key = target.key.as_deref().unwrap_or_default();
+    let saved = target.saved(config);
     let caps = &target.capabilities;
     PointerPanel {
         online: target.online,
-        dpi: reads
-            .dpi
-            .as_ref()
-            .map(|info| dpi_setting(info, config, key)),
+        dpi: reads.dpi.as_ref().map(|info| dpi_setting(info, &saved)),
         pointer_speed: reads.pointer_speed.map(PointerSpeed::slider_position),
         report_rate: reads.report_rate.as_ref().map(|info| ReportRateSetting {
             current: info.current.into(),
@@ -236,17 +247,17 @@ pub(crate) fn panel(target: &Target, reads: &DeviceReads, config: &Config) -> Po
                 default: info.default,
             }),
         scroll: ScrollSetting {
-            inverted: config.invert_scroll(key),
+            inverted: saved.invert_scroll,
             high_resolution: reads.high_resolution,
-            smooth: config.smooth_wheel(key),
+            smooth: saved.smooth_wheel,
             speed: speed_position(config.app_settings.vertical_scroll_sensitivity.into_inner()),
         },
         thumb_wheel_speed: caps
             .thumbwheel
-            .then(|| thumb_wheel_position(thumb_wheel::read(config, key).speed)),
+            .then(|| thumb_wheel_position(thumb_wheel::speed(config, target.key.as_ref()))),
         wheel_hold: (caps.virtual_thumbwheel && !caps.thumbwheel).then(|| WheelHoldSetting {
-            back: config.is_wheel_hold(key, ButtonId::Back),
-            forward: config.is_wheel_hold(key, ButtonId::Forward),
+            back: saved.is_wheel_hold(ButtonId::Back),
+            forward: saved.is_wheel_hold(ButtonId::Forward),
         }),
     }
 }
@@ -323,18 +334,14 @@ pub fn speed_multiplier(position: f32) -> f32 {
     f32::from(scroll_sensitivity(position)) / f32::from(SPEED_NORMAL)
 }
 
-fn dpi_setting(info: &DpiInfo, config: &Config, key: &str) -> DpiSetting {
+fn dpi_setting(info: &DpiInfo, saved: &DeviceConfig) -> DpiSetting {
     let caps = &info.capabilities;
     DpiSetting {
         current: info.current.into(),
         min: caps.min().into(),
         max: caps.max().into(),
         step: caps.step_hint().into(),
-        presets: config
-            .dpi_presets(key)
-            .into_iter()
-            .map(Into::into)
-            .collect(),
+        presets: saved.dpi_presets.iter().copied().map(Into::into).collect(),
     }
 }
 

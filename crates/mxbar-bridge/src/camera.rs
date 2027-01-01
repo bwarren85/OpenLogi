@@ -359,7 +359,7 @@ fn panel_controls(state: &CameraState) -> impl Iterator<Item = (CameraControl, &
 /// `value` brought into the control's range, or `None` if the camera lists
 /// the values it accepts and this isn't one of them.
 fn fit(range: &ControlRange, value: i32) -> Option<i32> {
-    let value = value.clamp(range.min, range.min.max(range.max));
+    let value = value.clamp(range.min(), range.max());
     range.supports(value).then_some(value)
 }
 
@@ -369,8 +369,8 @@ fn fit(range: &ControlRange, value: i32) -> Option<i32> {
     reason = "the result lies between two i32 bounds, so it fits"
 )]
 fn fraction_of(range: &ControlRange, fraction: f64) -> i32 {
-    let span = f64::from(range.max) - f64::from(range.min);
-    (f64::from(range.min) + span * fraction).round() as i32
+    let span = f64::from(range.max()) - f64::from(range.min());
+    (f64::from(range.min()) + span * fraction).round() as i32
 }
 
 /// What to save for the camera in `state` with field of view `fov`: every
@@ -400,8 +400,8 @@ fn panel_rows(state: &CameraState) -> (Vec<ControlInfo>, Vec<AutoInfo>) {
         .filter_map(|(control, range)| {
             Some(ControlInfo {
                 control: Control::from_camera(*control)?,
-                min: range.min,
-                max: range.max,
+                min: range.min(),
+                max: range.max(),
                 default: range.default,
                 current: range.current,
                 choices: choices(range),
@@ -424,7 +424,7 @@ fn choices(range: &ControlRange) -> Vec<i32> {
     if range.value_mask.is_none() {
         return Vec::new();
     }
-    (range.min..=range.max)
+    (range.min()..=range.max())
         .filter(|value| range.supports(*value))
         .collect()
 }
@@ -432,18 +432,12 @@ fn choices(range: &ControlRange) -> Vec<i32> {
 #[cfg(test)]
 mod tests {
     use openlogi_camera::AutoState;
-    use openlogi_core::config::Config;
+    use openlogi_core::config::{Config, ConfigKey};
 
     use super::*;
 
     fn range(min: i32, max: i32, default: i32, current: i32) -> ControlRange {
-        ControlRange {
-            min,
-            max,
-            default,
-            current,
-            value_mask: None,
-        }
+        ControlRange::new(min..=max, default, current, None)
     }
 
     fn brio_state() -> CameraState {
@@ -455,10 +449,7 @@ mod tests {
                 (CameraControl::BacklightCompensation, range(0, 1, 0, 1)),
                 (
                     CameraControl::PowerLineFrequency,
-                    ControlRange {
-                        value_mask: Some(0b0110),
-                        ..range(0, 3, 2, 1)
-                    },
+                    ControlRange::new(0..=3, 2, 1, Some(0b0110)),
                 ),
             ],
             autos: vec![(
@@ -572,14 +563,16 @@ mod tests {
 
     #[test]
     fn the_field_of_view_key_survives_a_config_round_trip() {
-        let key = "camera:046d:0944";
+        let key = ConfigKey::legacy_model("camera:046d:0944");
         let mut config = Config::default();
-        config.set_camera_controls(key, snapshot(&brio_state(), Some(Fov::Medium)));
+        config.edit_device(&key, |device| {
+            device.camera_controls = Some(snapshot(&brio_state(), Some(Fov::Medium)));
+        });
 
         let text = toml::to_string(&config).expect("serializes");
         let loaded: Config = toml::from_str(&text).expect("loads");
 
-        let saved = loaded.camera_controls(key).expect("saved");
+        let saved = loaded.device(&key).camera_controls.as_ref().expect("saved");
         assert_eq!(saved.0.get(FOV_KEY), Some(&1));
         assert_eq!(saved.0.get("brightness"), Some(&128));
     }
