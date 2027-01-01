@@ -113,3 +113,12 @@ The other Phase 14 checks (the MX Master 4's) and those of Phases 11 to 13 are s
 ### Recommendation
 
 Ready for an independent re-review. Not ready to merge until checks 1 to 7 pass.
+
+## Corrections, 2 Jan 2027 (Phase 14.2)
+
+A third review checked these Results. They're left as written, with these corrections. What was done about them, and the one desk checklist, are in `docs/plans/phase-14-2.md`.
+
+1. **Saved profiles are not independent of the camera.** 14.1 let a waiting rename or deletion through a change of camera as "not the camera's", and a test required it. The bridge looks for the camera when the call runs and saves under that camera's serial number, so it could have been made to another camera's profile of the same name. Saving the preview's resolution had no check before its call either.
+2. **The last moment of A was longer than "one property read and the format call".** After the second answer, `setFormat` still went through every format the camera has, its size, its frame rates and its pixel format, and only then set the format and two frame durations, which are applied as the configuration closes.
+3. **The tests were not each shown to fail on their own.** With A to E put back together, 17 tests failed, at least one for each finding. That doesn't show that each of the new tests can fail, or which defect each one answers to.
+4. **Some tests proved less than their names.** `tryingAgainOnABusyCameraKeepsItsFormat` started two unrelated stand-ins and never touched what decides whether a start was picked. The lock checks would have passed a lock given back twice. Two tests of live values could pass because a timer hadn't run. `aProfileRenamedAsTheCameraChangesIsStillRenamed` required the fault in 1.

@@ -210,7 +210,7 @@ An independent review of Phases 11 to 13 from source, with no Xcode and no hardw
 
 ## Phase 14.1: final corrective pass (added 2 Jan 2027)
 
-A second independent review, of Phase 14, raised five more findings. All five held. Plan, verdicts, commits, results and the one desk checklist that matters for the merge are in `docs/plans/phase-14-1.md`.
+A second independent review, of Phase 14, raised five more findings. All five held. Plan, verdicts, commits, results and the desk checklist of the time are in `docs/plans/phase-14-1.md`.
 
 - Who has the camera is asked again with its lock held, right before the format is chosen, and no preview starts without the lock.
 - A framing gesture, a slider and a call still waiting belong to the camera connection they were made on, and do nothing to the next.
@@ -218,9 +218,18 @@ A second independent review, of Phase 14, raised five more findings. All five he
 - A button changed while the hold-to-scroll settings are first being read is followed by another read (latent, as in Phase 14).
 - After a refused preview the Format controls offer only what can be picked, and claim nothing about a resolution.
 
-**Done when:** the merge checks (section A of `docs/desk-checks.md`) pass on the real MX Brio and KVM, and the owner approves the branch for merging.
+**Done when:** as Phase 14.2, whose checklist replaces this phase's and every earlier one.
 
-Every desk check still open from Phases 11 to 14.1 is in `docs/desk-checks.md`, which replaces the lists at the ends of the phase plans.
+## Phase 14.2: final camera reliability (added 2 Jan 2027)
+
+A third independent review raised five more findings; all held. Plan, verdicts, commits, results and **the one checklist to follow at the desk** are in `docs/plans/phase-14-2.md`.
+
+- No change waiting for one camera is made to another, the saved profiles and resolution included.
+- A turn of the wheel that hasn't been saved yet gives way to whatever sets the zoom after it.
+- A resolution just picked isn't undone by settings read before it, and one that couldn't be saved gives way to what's saved.
+- Hold-to-scroll is read again after a failed catch-up (latent), and the resolution menu is off when it has nothing in it.
+
+**Done when:** the "before merging" checks in `docs/plans/phase-14-2.md` pass on the real MX Brio and KVM, and the owner approves the branch for merging.
 
 ## Optional / backlog
 
@@ -344,3 +353,9 @@ Phase 14.1 (2 Jan 2027), which replaces the entries it contradicts:
 - The camera counts as free only if it was free both before the start and right before the format is chosen.
 - What's made for one camera connection is never sent to the next by Emmex: a drag, a pinch, a waiting zoom, a slider, a queued call. Changes to the saved profiles alone still go through. A call already inside the bridge can't be called back, and the bridge sends it to whichever Brio is there; closing that would need the bridge to be told which connection a call is for. Not done.
 - Escape during a drag of a point on the chart closes the point's sliders and leaves the drag alone: it's saved when it's let go, as its one step. Escape during a drag of one of the point's own sliders saves it. Phase 14's "one undo step" was not true of the first.
+
+Phase 14.2 (2 Jan 2027), which replaces the entries it contradicts:
+
+- A change to the saved profiles or the preview's resolution that's still waiting when the camera changes is dropped, like every other call. (Phase 14.1 let the profiles' through as "not the camera's". They are: the bridge saves them under the serial number of whichever camera is there when the call runs.) Nothing is said: the profile is still listed when the camera returns, and the change can be made again.
+- What last set the zoom has the last word. A turn of the wheel waits 400 ms to be saved; a reset, a profile, a pinch or the slider in that time means it never is. Changing the field of view or moving the picture doesn't count.
+- The preview's resolution in memory is the latest pick while it's being saved, and what's saved otherwise. A pick that can't be saved shows the error, and the next start uses what's saved; the preview already running isn't changed.
