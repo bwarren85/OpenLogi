@@ -71,7 +71,7 @@ final class AgentModel {
             self.images = images
             self.bridge = bridge
             let preview = preview
-            camera.onPanel = { panel in preview.setPreferred(panel.previewMode) }
+            camera.onPreviewMode = { preview.setPreferred($0) }
             for (id, pointer) in pointers {
                 guard let buttons = buttons[id] else { continue }
                 HoldToScrollLink.connect(pointer, buttons)
@@ -135,9 +135,11 @@ final class AgentModel {
     }
     fileprivate func apply(_ brio: Brio?) {
         self.brio = .some(brio)
+        // First, as it puts back a resolution whose saving the change cut
+        // short, and a preview on show starts with the camera.
+        camera?.seen(brio?.uniqueId)
         preview.setCamera(brio?.uniqueId)
         cameraLive.watch(brio?.uniqueId)
-        camera?.seen(brio?.uniqueId)
     }
 
     fileprivate func cameraReapplied() { camera?.refresh() }

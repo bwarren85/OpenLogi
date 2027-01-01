@@ -128,6 +128,7 @@
 				PermissionNotice.swift,
 				PlaceSearch.swift,
 				PointerModel.swift,
+				PreviewPreference.swift,
 				PreviewStart.swift,
 				ProblemState.swift,
 				ReadableText.swift,

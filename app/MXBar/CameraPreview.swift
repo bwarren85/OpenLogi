@@ -72,10 +72,7 @@ final class CameraPreview {
 
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var uniqueID: String?
-    @ObservationIgnored private var preferred: PreviewMode?
-    /// The next start applies `preferred` even if another app is using the
-    /// camera, because it was just picked.
-    @ObservationIgnored private var picked = false
+    @ObservationIgnored private var request = PreviewRequest()
     /// Counts starts and stops, so only the latest start's result is taken.
     @ObservationIgnored private var generation = 0 {
         didSet { latest.withLock { $0 = generation } }
@@ -128,15 +125,14 @@ final class CameraPreview {
 
     /// The mode saved for the preview, used the next time it starts.
     func setPreferred(_ mode: PreviewMode?) {
-        preferred = mode
+        request.mode = mode
     }
 
     /// Switch to `mode` now. The preview restarts and sets it, which also
     /// changes the picture in any other app using the camera.
     func choose(_ mode: PreviewMode) {
-        guard mode != activeMode else { return }
-        preferred = mode
-        picked = true
+        guard mode != activeMode else { return setPreferred(mode) }
+        request.pick(mode, isShowing: viewers > 0)
         restartIfShowing()
     }
 
@@ -211,8 +207,7 @@ final class CameraPreview {
     private func start() {
         // A pick applies to this start only. If it can't run, a later
         // automatic one mustn't change another app's format.
-        let picked = picked
-        self.picked = false
+        let picked = request.takePick()
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: break
         case .notDetermined:
@@ -229,7 +224,7 @@ final class CameraPreview {
         status = .starting
         generation += 1
         let generation = generation
-        let preferred = preferred
+        let preferred = request.mode
         sessionQueue.async { [weak self] in
             guard let self else { return }
             let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked,

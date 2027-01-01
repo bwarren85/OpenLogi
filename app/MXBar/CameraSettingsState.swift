@@ -84,7 +84,13 @@ struct CameraSettingsState {
         }
     }
 
-    /// A call that only reports its failure failed.
+    /// A call that answers with nothing worked.
+    mutating func succeeded(_ ticket: Ticket) {
+        guard ticket == self.ticket else { return }
+        problem = nil
+    }
+
+    /// A call that answers with nothing failed.
     mutating func failed(_ ticket: Ticket, _ message: String) {
         guard ticket == self.ticket else { return }
         problem = message

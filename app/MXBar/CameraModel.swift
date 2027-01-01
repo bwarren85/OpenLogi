@@ -25,8 +25,10 @@ final class CameraModel {
     /// The same, for the queue: a call that waited there while the camera was
     /// replaced isn't made.
     @ObservationIgnored private let live = Mutex(CameraSettingsState().ticket)
-    /// Called with each panel the camera reports.
-    @ObservationIgnored var onPanel: ((CameraPanel) -> Void)?
+    /// Told what the preview should open at, when that's known to have
+    /// changed by anything but a pick made here.
+    @ObservationIgnored var onPreviewMode: ((PreviewMode?) -> Void)?
+    @ObservationIgnored private var preference = PreviewPreference()
     /// Counts what has set the zoom, or is about to: see `ScrollZoom`.
     @ObservationIgnored private(set) var zoomChange = 0
 
@@ -62,6 +64,7 @@ final class CameraModel {
             let now = state.ticket
             live.withLock { $0 = now }
             stopGlide()
+            if let mode = preference.connectionChanged() { onPreviewMode?(mode) }
         }
         if id != nil { refresh() }
     }
@@ -139,11 +142,26 @@ final class CameraModel {
     func setPreviewMode(_ mode: PreviewMode) {
         guard let bridge else { return ignore() }
         let ticket = state.ticket
+        let pick = preference.picked()
         queue.async {
             let result = self.isLive(ticket) ? Result { try bridge.setPreviewMode(mode: mode) } : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { if case .failure(let error) = result { self.state.failed(ticket, describe(error)) } }
+                MainActor.assumeIsolated { self.finish(mode, pick, ticket, result) }
             }
+        }
+    }
+
+    private func finish(_ mode: PreviewMode, _ pick: PreviewPreference.Moment,
+                        _ ticket: CameraSettingsState.Ticket, _ result: Result<Void, any Error>?) {
+        // For a camera that has gone, the change of camera dealt with it.
+        guard ticket == state.ticket, let result else { return }
+        switch result {
+        case .success:
+            preference.wasSaved(mode)
+            state.succeeded(ticket)
+        case .failure(let error):
+            state.failed(ticket, describe(error))
+            if let saved = preference.failed(pick) { onPreviewMode?(saved) }
         }
     }
 
@@ -232,24 +250,27 @@ final class CameraModel {
     private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
         let ticket = state.begin()
+        let asked = preference.now
         queue.async {
             let result = self.isLive(ticket) ? Result { try call(bridge) } : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(ticket, result) }
+                MainActor.assumeIsolated { self.finish(ticket, asked: asked, result) }
             }
         }
     }
 
     private func ignore() { ignoredCalls += 1 }
 
-    private func finish(_ ticket: CameraSettingsState.Ticket, _ result: Result<CameraPanel, any Error>?) {
+    private func finish(_ ticket: CameraSettingsState.Ticket, asked: PreviewPreference.Moment,
+                        _ result: Result<CameraPanel, any Error>?) {
         let reply: CameraSettingsState.Reply = switch result {
         case .success(let panel): .panel(panel)
         case .failure(let error): .failed(describe(error))
         case nil: .dropped
         }
         // Nothing to announce from a camera that has since left.
-        if let panel = state.finish(ticket, reply) { onPanel?(panel) }
+        guard let panel = state.finish(ticket, reply) else { return }
+        if let mode = preference.read(panel.previewMode, asked: asked) { onPreviewMode?(mode) }
     }
 }
 

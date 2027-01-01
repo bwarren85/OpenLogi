@@ -13,6 +13,7 @@ struct PreviewStartTests {
         private let opens: Bool, runs: Bool
         private(set) var steps: [Step] = []
         private(set) var pauses: [TimeInterval] = []
+        private(set) var locksTaken = 0, locksReturned = 0
         /// Called after each step, for what happens meanwhile.
         var after: (Step) -> Void = { _ in }
 
@@ -33,22 +34,28 @@ struct PreviewStartTests {
 
         func lock() -> Bool {
             did(.lock)
-            return locks.count > 1 ? locks.removeFirst() : locks[0]
+            let isTaken = locks.count > 1 ? locks.removeFirst() : locks[0]
+            if isTaken { locksTaken += 1 }
+            return isTaken
         }
 
-        func unlock() { did(.unlock) }
+        func unlock() { locksReturned += 1; did(.unlock) }
         func open() -> Bool { did(.open); return opens }
         func setFormat() { did(.setFormat) }
         func close() { did(.close) }
         func run() -> Bool { did(.run); return runs }
 
         func start(picked: Bool = false, isCurrent: () -> Bool = { true }) -> PreviewStart {
-            PreviewStart.run(picked: picked, on: self, pause: { self.pauses.append($0) }, isCurrent: isCurrent)
+            let start = PreviewStart.run(picked: picked, on: self, pause: { self.pauses.append($0) },
+                                         isCurrent: isCurrent)
+            // Whatever the ending: one lock kept while it runs, and otherwise
+            // as many given back as were taken, never one too many.
+            #expect(locksTaken <= 1)
+            #expect(locksTaken - locksReturned == (start.ending == .running ? 1 : 0))
+            return start
         }
 
         var setsFormat: Bool { steps.contains(.setFormat) }
-        /// Every lock taken was given back.
-        var hasLetGo: Bool { steps.contains(.unlock) }
     }
 
     @Test func aFreeCameraGetsTheSavedResolutionWithNoWait() {
@@ -56,8 +63,6 @@ struct PreviewStartTests {
         #expect(camera.start() == PreviewStart(ending: .running))
         #expect(camera.steps == [.use, .lock, .open, .use, .setFormat, .run])
         #expect(camera.pauses.isEmpty)
-        // Held while it runs.
-        #expect(!camera.hasLetGo)
     }
 
     /// The defect: Zoom starts after "free" and before the format is set,
@@ -97,8 +102,7 @@ struct PreviewStartTests {
         #expect(start == PreviewStart(ending: .refused(use.refusal), sharesCamera: use == .inUse))
         #expect(!camera.steps.contains(.open) && !camera.steps.contains(.run) && !camera.setsFormat)
         #expect(camera.steps.filter { $0 == .lock }.count == PreviewStart.lockTries)
-        // None to give back.
-        #expect(!camera.hasLetGo)
+        #expect(camera.locksTaken == 0)
     }
 
     /// The other app took the lock with it: the earlier "free" used to let an
@@ -131,12 +135,15 @@ struct PreviewStartTests {
         #expect(!camera.setsFormat)
     }
 
-    /// Try Again is a start like any other, and no permission to change
-    /// anything.
-    @Test func tryingAgainOnABusyCameraKeepsItsFormat() {
-        #expect(Camera(.inUse, locks: [false]).start().ending == .refused(CameraUse.inUse.refusal))
+    /// A pick that was refused, then Try Again, through the state that says
+    /// whether a start was picked. The refusal used up the permission.
+    @Test func tryingAgainAfterARefusedPickKeepsTheOtherAppsFormat() {
+        var request = PreviewRequest()
+        request.pick(PreviewMode(width: 3840, height: 2160, fps: 30), isShowing: true)
+        let refused = Camera(.inUse, locks: [false])
+        #expect(refused.start(picked: request.takePick()).ending == .refused(CameraUse.inUse.refusal))
         let again = Camera(.inUse)
-        #expect(again.start().keptFormat == .forOtherApp)
+        #expect(again.start(picked: request.takePick()).keptFormat == .forOtherApp)
         #expect(!again.setsFormat)
     }
 
@@ -151,7 +158,7 @@ struct PreviewStartTests {
             #expect(camera.start(picked: picked) { isCurrent }.ending == .superseded)
             #expect(!camera.setsFormat)
             #expect(!camera.steps.contains(.run))
-            #expect(camera.hasLetGo == camera.steps.contains(.lock))
+            #expect(camera.locksTaken == (step == .use ? 0 : 1))
             #expect(camera.steps.contains(.close) == camera.steps.contains(.open))
         }
     }
