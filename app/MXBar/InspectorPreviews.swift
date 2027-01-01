@@ -11,6 +11,8 @@ enum InspectorExample: String, CaseIterable {
     case lightPoint = "K Light, point selected"
     case lightNoDongle = "K Light, no dongle"
     case lightInLight = "K Light, light appearance"
+    case lightScrolled = "K Light, short window, scrolled to the end"
+    case lightScrolledInLight = "K Light, scrolled, light appearance"
     case frame = "L Frame"
     case frameReading = "L Frame, reading"
     case frameUnreadable = "L Frame, unreadable"
@@ -43,6 +45,11 @@ enum InspectorExample: String, CaseIterable {
             InspectorStandIn(section: .light, light: .preview(hasDongle: false))
         case .lightInLight:
             InspectorStandIn(section: .light, point: LightCurve().points[3].id, scheme: .light)
+        case .lightScrolled:
+            InspectorStandIn(section: .light, point: LightCurve().points[3].id, height: 420, startsAtEnd: true)
+        case .lightScrolledInLight:
+            InspectorStandIn(section: .light, point: LightCurve().points[3].id, scheme: .light, height: 420,
+                             startsAtEnd: true)
         case .frame:
             InspectorStandIn(section: .frame)
         case .frameReading:
@@ -90,6 +97,9 @@ private struct InspectorStandIn: View {
     var light: KeyLightModel?
     var point: Int?
     var scheme = ColorScheme.dark
+    var height: CGFloat = 720
+    /// Scrolled as far as it goes, to see rows pass under the picker.
+    var startsAtEnd = false
     /// Goes round the sections by itself, and says what reached the light
     /// and the camera: changing section should send neither anything.
     var cycles = false
@@ -122,7 +132,8 @@ private struct InspectorStandIn: View {
             }
         }
         // Its own width: the window is sized before the light is made.
-        .frame(width: Design.panelColumnWidth, height: 720)
+        .frame(width: Design.panelColumnWidth, height: height)
+        .defaultScrollAnchor(startsAtEnd ? .bottom : .top)
         .padding(.horizontal, 16)
         .background { StillLight() }
         .background(.windowBackground)
