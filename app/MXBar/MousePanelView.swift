@@ -51,7 +51,7 @@ struct MousePanelView: View {
 
     /// The buttons on the mouse.
     @ViewBuilder private var stage: some View {
-        if let panel = buttons.panel {
+        if let panel = buttons.shownPanel {
             ButtonMap(panel: panel)
         } else if buttons.isWorking {
             ProgressView()

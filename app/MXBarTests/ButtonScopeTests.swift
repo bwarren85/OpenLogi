@@ -14,6 +14,25 @@ enum ButtonFixture {
     }
 }
 
+/// Whose buttons are on show.
+struct BindingsPanelScopeTests {
+    private func panel(app: String?) -> BindingsPanel {
+        BindingsPanel(mouse: .master, app: app, controls: [], apps: ["com.apple.Safari"])
+    }
+
+    @Test func buttonsShowUnderTheirOwnProfile() {
+        #expect(panel(app: nil).showing(nil) != nil)
+        #expect(panel(app: "com.apple.Safari").showing("com.apple.Safari") != nil)
+    }
+
+    /// Between choosing a profile and its buttons arriving.
+    @Test func buttonsNeverShowUnderAnotherProfilesName() {
+        #expect(panel(app: nil).showing("com.apple.Safari") == nil)
+        #expect(panel(app: "com.apple.Safari").showing(nil) == nil)
+        #expect(panel(app: "com.apple.Safari").showing("com.apple.Mail") == nil)
+    }
+}
+
 /// What a callout says a button does (`docs/plans/phase-13.md`).
 struct ControlSummaryTests {
     private func action(_ label: String) -> ActionChoice { ButtonFixture.action(label) }

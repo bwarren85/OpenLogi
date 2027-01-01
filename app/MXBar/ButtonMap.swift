@@ -17,14 +17,18 @@ struct ButtonMap: View {
     private static let calloutWidth: CGFloat = 170
 
     var body: some View {
-        if let art = buttons.art, let image = buttons.artImage {
-            picture(art: art, image: image)
-        } else if buttons.artUnavailable {
-            calloutList(panel.controls)
-        } else {
-            ProgressView()
-                .accessibilityLabel("Loading the mouse’s picture")
+        Group {
+            if let art = buttons.art, let image = buttons.artImage {
+                picture(art: art, image: image)
+            } else if buttons.artUnavailable {
+                calloutList(panel.controls)
+            } else {
+                ProgressView()
+                    .accessibilityLabel("Loading the mouse’s picture")
+            }
         }
+        // An editor left open would be changing the profile before's button.
+        .onChange(of: buttons.app) { editing = nil }
     }
 
     // MARK: Picture
@@ -228,7 +232,7 @@ struct ActionInspector: View {
     let control: MouseControl
 
     var body: some View {
-        if let state = buttons.panel?.controls.first(where: { $0.control == control }) {
+        if let state = buttons.shownPanel?.controls.first(where: { $0.control == control }) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(control.label).font(.headline)
                 if let app = buttons.app {

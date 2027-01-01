@@ -62,6 +62,16 @@ struct ControlSummary: Equatable {
     }
 }
 
+extension BindingsPanel {
+    /// This, if it holds `app`'s buttons (all apps' for `nil`). Choosing
+    /// another profile names it before its buttons arrive, and until they do
+    /// the ones here belong to the profile before: not to be shown, or
+    /// changed, under the new one's name.
+    func showing(_ app: String?) -> BindingsPanel? {
+        self.app == app ? self : nil
+    }
+}
+
 extension ControlState {
     /// The app profile shown sets its own action for this control.
     var hasAppOverride: Bool { appOverride != nil || appOverrideDown != nil }

@@ -11,8 +11,12 @@ import Observation
 @Observable
 final class ButtonsModel {
     let mouse: MouseId
-    /// `nil` until the first read finishes.
+    /// `nil` until the first read finishes. After `show(app:)` it's still
+    /// the profile before's until the new one arrives: views use
+    /// `shownPanel`.
     private(set) var panel: BindingsPanel?
+    /// The buttons of the profile `app` names, once they're read.
+    var shownPanel: BindingsPanel? { panel?.showing(app) }
     private(set) var art: MouseArt?
     /// `art`'s render, decoded.
     private(set) var artImage: NSImage?
