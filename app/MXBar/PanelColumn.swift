@@ -29,6 +29,42 @@ struct PanelColumn<Content: View>: View {
     }
 }
 
+/// The settings beside a device as one glass surface, the column's full
+/// height: a header that stays put, and a section that scrolls under it.
+/// What's inside is rows and quiet fills, never glass.
+struct InspectorColumn<Header: View, Content: View>: View {
+    /// Changes when another section is shown, which starts from its top.
+    let section: AnyHashable
+    @ViewBuilder let header: Header
+    @ViewBuilder let content: Content
+
+    /// Between the surface's edge and what's in it.
+    private static var padding: CGFloat { 14 }
+    /// Between one group of rows and the next.
+    private static var groupGap: CGFloat { 18 }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Self.groupGap) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding([.horizontal, .bottom], Self.padding)
+        }
+        .id(section)
+        .safeAreaBar(edge: .top, spacing: 0) {
+            header.padding(Self.padding)
+        }
+        .frame(width: Design.panelColumnWidth)
+        .frame(maxHeight: .infinity)
+        // Rows scrolled to the surface's edge stop at its corners.
+        .clipShape(.rect(cornerRadius: Design.panelRadius, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Design.panelRadius, style: .continuous))
+        // In line with the banner above the stage and the bar under it.
+        .padding(.top, 12)
+        .padding(.bottom, 24)
+        .anchorPreference(key: PanelColumnBounds.self, value: .bounds) { $0 }
+    }
+}
+
 /// Where the page's `PanelColumn` is, for the light behind it.
 private struct PanelColumnBounds: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil

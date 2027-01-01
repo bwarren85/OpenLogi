@@ -7,8 +7,12 @@ import SwiftUI
 /// There is one stage, in every layout: only the space around it changes, so a
 /// live picture on it keeps running through a resize and as the panels come
 /// and go.
-struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>: View {
+struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: View, Panels: View>: View {
     private let hasPanels: Bool
+    /// What the panels' header is for, when there is one: the settings are
+    /// then one inspector, with `panels` as the section under the header.
+    private let section: AnyHashable?
+    private let panelHeader: PanelHeader
     private let deviceNotices: [WindowNotice]
     private let dismiss: (WindowNotice) -> Void
     private let backdrop: Backdrop
@@ -27,20 +31,24 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
     /// What the panels take from the window's trailing edge.
     private static var panelsWidth: CGFloat { Design.panelColumnWidth + panelInset }
 
-    /// Without `hasPanels` there is no column, whatever the toggle says.
-    init(hasPanels: Bool = true,
-         deviceNotices: [WindowNotice],
+    /// The settings as one inspector: `panelHeader` stays put, and `panels`
+    /// is the section `section` names, scrolling under it.
+    init(deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
+         section: some Hashable,
          @ViewBuilder backdrop: () -> Backdrop,
          @ViewBuilder stage: () -> Stage,
          @ViewBuilder bottomBar: () -> BottomBar,
+         @ViewBuilder panelHeader: () -> PanelHeader,
          @ViewBuilder panels: () -> Panels) {
-        self.hasPanels = hasPanels
+        hasPanels = true
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
+        self.section = AnyHashable(section)
         self.backdrop = backdrop()
         self.stage = stage()
         self.bottomBar = bottomBar()
+        self.panelHeader = panelHeader()
         self.panels = panels()
     }
 
@@ -51,7 +59,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
                 .padding(.trailing, layout.panels == .beside ? Self.panelsWidth : 0)
                 .overlay(alignment: .trailing) {
                     if layout.panels != .hidden {
-                        PanelColumn { panels }
+                        column
                             .padding(.trailing, Self.panelInset)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
@@ -61,6 +69,14 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
                 .stillLightBehindPanels()
                 // Outside the light, so it fades as the column slides.
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: panelsHidden)
+        }
+    }
+
+    @ViewBuilder private var column: some View {
+        if let section {
+            InspectorColumn(section: section) { panelHeader } content: { panels }
+        } else {
+            PanelColumn { panels }
         }
     }
 
@@ -89,6 +105,28 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, Panels: View>
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: deviceNotices.isEmpty)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension StageScaffold where PanelHeader == EmptyView {
+    /// The settings as separate panels in a column that scrolls. Without
+    /// `hasPanels` there is no column, whatever the toggle says.
+    init(hasPanels: Bool = true,
+         deviceNotices: [WindowNotice],
+         dismiss: @escaping (WindowNotice) -> Void,
+         @ViewBuilder backdrop: () -> Backdrop,
+         @ViewBuilder stage: () -> Stage,
+         @ViewBuilder bottomBar: () -> BottomBar,
+         @ViewBuilder panels: () -> Panels) {
+        self.hasPanels = hasPanels
+        self.deviceNotices = deviceNotices
+        self.dismiss = dismiss
+        section = nil
+        self.backdrop = backdrop()
+        self.stage = stage()
+        self.bottomBar = bottomBar()
+        panelHeader = EmptyView()
+        self.panels = panels()
     }
 }
 
