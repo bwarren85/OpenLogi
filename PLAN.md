@@ -218,7 +218,9 @@ A second independent review, of Phase 14, raised five more findings. All five he
 - A button changed while the hold-to-scroll settings are first being read is followed by another read (latent, as in Phase 14).
 - After a refused preview the Format controls offer only what can be picked, and claim nothing about a resolution.
 
-**Done when:** the merge checks at the end of `docs/plans/phase-14-1.md` pass on the real MX Brio and KVM, and the owner approves the branch for merging.
+**Done when:** the merge checks (section A of `docs/desk-checks.md`) pass on the real MX Brio and KVM, and the owner approves the branch for merging.
+
+Every desk check still open from Phases 11 to 14.1 is in `docs/desk-checks.md`, which replaces the lists at the ends of the phase plans.
 
 ## Optional / backlog
 
