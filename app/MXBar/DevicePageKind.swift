@@ -20,4 +20,9 @@ enum DevicePageKind: Equatable {
     /// Whether the page has settings panels to show or hide. The camera's has
     /// the light's without the camera; a mouse's has none without the mouse.
     var hasPanels: Bool { self != .mouseAway }
+
+    /// Whether a narrow window starts with the page's settings tucked away.
+    /// A mouse's button map needs the whole stage: its labels stand either
+    /// side of the mouse. The camera's picture is only dimmed under them.
+    var tucksPanelsWhenNarrow: Bool { self == .mouse }
 }

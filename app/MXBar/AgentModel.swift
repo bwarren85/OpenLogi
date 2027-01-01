@@ -14,6 +14,8 @@ final class AgentModel {
     /// The device the main window shows. A fresh launch starts on the first
     /// one: the Brio's page starts its camera, so it only opens when chosen.
     var selection = DeviceID.opening(requested: AgentModel.launchPage)
+    /// What the main window's pages and its panels toggle share.
+    let narrowPanels = NarrowPanels()
 
     /// Debug builds open on the page `MXBAR_OPEN` names (`master`, `anywhere`
     /// or `brio`), so a page can be checked without clicking into it.

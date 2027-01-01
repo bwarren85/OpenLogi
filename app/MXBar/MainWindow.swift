@@ -35,6 +35,9 @@ struct MainWindow: View {
             }
         }
         .onChange(of: showsCamera, initial: true) { if showsCamera { hasOpenedCamera = true } }
+        // The pages and the toolbar's toggle agree on whether the window is
+        // narrow, and on settings opened over a narrow page for the moment.
+        .environment(model.narrowPanels)
         .frame(minWidth: 720, minHeight: 540)
         .background { WindowFrameMemory(name: "MXBarMainWindow").accessibilityHidden(true) }
         .onAppear {

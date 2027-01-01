@@ -9,6 +9,9 @@ import SwiftUI
 /// and go.
 struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: View, Panels: View>: View {
     private let hasPanels: Bool
+    /// In a narrow window the settings start tucked away, and the toggle
+    /// opens them for the moment.
+    private let tucksPanelsWhenNarrow: Bool
     /// Which section `panels` is, under `panelHeader`. Always the same one
     /// on a page with no header.
     private let section: AnyHashable
@@ -21,6 +24,9 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
     private let panels: Panels
 
     @AppStorage(PanelsToggle.key) private var panelsHidden = false
+    /// The window's, shared with the toggle. Without one (a preview) the
+    /// saved choice is all there is.
+    @Environment(NarrowPanels.self) private var narrow: NarrowPanels?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Between the stage and the window's edges, the panels, the banner and
@@ -42,6 +48,7 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
          @ViewBuilder panelHeader: () -> PanelHeader,
          @ViewBuilder panels: () -> Panels) {
         hasPanels = true
+        tucksPanelsWhenNarrow = false
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
         self.section = AnyHashable(section)
@@ -54,7 +61,10 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
 
     var body: some View {
         GeometryReader { window in
-            let layout = StageLayout(windowWidth: window.size.width, panelsShown: hasPanels && !panelsHidden)
+            let isNarrow = StageLayout.isNarrow(window.size.width)
+            let choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow?.isOpen ?? false)
+            let isShown = hasPanels && choice.shows(isNarrow: isNarrow, tucksWhenNarrow: tucksPanelsWhenNarrow)
+            let layout = StageLayout(windowWidth: window.size.width, panelsShown: isShown)
             stageArea(layout.panels)
                 .padding(.trailing, layout.panels == .beside ? Self.panelsWidth : 0)
                 .overlay(alignment: .trailing) {
@@ -68,7 +78,8 @@ struct StageScaffold<Backdrop: View, Stage: View, BottomBar: View, PanelHeader: 
                 // Under the backdrop, so an opaque one hides it.
                 .stillLightBehindPanels()
                 // Outside the light, so it fades as the column slides.
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: panelsHidden)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: isShown)
+                .onChange(of: isNarrow, initial: true) { narrow?.widthChanged(isNarrow: isNarrow) }
         }
     }
 
@@ -108,6 +119,7 @@ extension StageScaffold where PanelHeader == EmptyView {
     /// The settings as one inspector with nothing above its groups. Without
     /// `hasPanels` there is no inspector, whatever the toggle says.
     init(hasPanels: Bool = true,
+         tucksPanelsWhenNarrow: Bool = false,
          deviceNotices: [WindowNotice],
          dismiss: @escaping (WindowNotice) -> Void,
          @ViewBuilder backdrop: () -> Backdrop,
@@ -115,6 +127,7 @@ extension StageScaffold where PanelHeader == EmptyView {
          @ViewBuilder bottomBar: () -> BottomBar,
          @ViewBuilder panels: () -> Panels) {
         self.hasPanels = hasPanels
+        self.tucksPanelsWhenNarrow = tucksPanelsWhenNarrow
         self.deviceNotices = deviceNotices
         self.dismiss = dismiss
         section = AnyHashable(0)
@@ -147,7 +160,9 @@ private struct ClearOfPanels: ViewModifier {
 
 /// Shows or hides the settings panels, in every device's page. In the toolbar
 /// and the View menu. Does nothing on a page with no panels, where it
-/// would change the saved choice with nothing to show for it.
+/// would change the saved choice with nothing to show for it. In a narrow
+/// window on a mouse's page it opens them for the moment instead, and the
+/// saved choice is left as it was.
 ///
 /// It checks when it's chosen instead of disabling itself: macOS only updates
 /// the View menu as it opens, so a command disabled while the mouse was away
@@ -160,9 +175,19 @@ struct PanelsToggle: View {
     @AppStorage(PanelsToggle.key) private var panelsHidden = false
 
     var body: some View {
-        let title = panelsHidden ? "Show Settings Panels" : "Hide Settings Panels"
+        let narrow = model.narrowPanels
+        let page = model.page(of: model.selection)
+        let choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow.isOpen)
+        let isShown = choice.shows(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+        let title = isShown ? "Hide Settings Panels" : "Show Settings Panels"
         Button(title, systemImage: "sidebar.trailing") {
-            if model.page(of: model.selection).hasPanels { panelsHidden.toggle() }
+            // Worked out again: the menu's copy of this may be an old one.
+            let page = model.page(of: model.selection)
+            guard page.hasPanels else { return }
+            var choice = PanelsChoice(isHidden: panelsHidden, isOpenWhileNarrow: narrow.isOpen)
+            choice.toggle(isNarrow: narrow.isNarrow, tucksWhenNarrow: page.tucksPanelsWhenNarrow)
+            panelsHidden = choice.isHidden
+            narrow.set(isOpen: choice.isOpenWhileNarrow)
         }
         .help(title)
     }

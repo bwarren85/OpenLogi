@@ -14,7 +14,8 @@ struct MousePanelView: View {
         let isAway = page == .mouseAway
         // One scaffold for both, so the page stays put as the mouse comes and
         // goes, which it does on every KVM switch.
-        StageScaffold(hasPanels: page.hasPanels, deviceNotices: notices(isAway: isAway), dismiss: dismiss) {
+        StageScaffold(hasPanels: page.hasPanels, tucksPanelsWhenNarrow: page.tucksPanelsWhenNarrow,
+                      deviceNotices: notices(isAway: isAway), dismiss: dismiss) {
         } stage: {
             if isAway {
                 AwayMouse(id: id)

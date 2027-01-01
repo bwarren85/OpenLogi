@@ -47,3 +47,77 @@ struct StageLayoutTests {
         #expect(clear.contains(CGPoint(x: x, y: 200)) == isClear)
     }
 }
+
+/// Whether a page's settings show (`docs/plans/phase-13.md`): a mouse's page
+/// tucks them away in a narrow window, and the toggle opens them for the
+/// moment.
+struct PanelsChoiceTests {
+    @Test func aWideWindowFollowsTheSavedChoice() {
+        #expect(PanelsChoice(isHidden: false).shows(isNarrow: false, tucksWhenNarrow: true))
+        #expect(!PanelsChoice(isHidden: true).shows(isNarrow: false, tucksWhenNarrow: true))
+    }
+
+    @Test func aNarrowPageThatDoesNotTuckFollowsTheSavedChoiceToo() {
+        #expect(PanelsChoice(isHidden: false).shows(isNarrow: true, tucksWhenNarrow: false))
+        #expect(!PanelsChoice(isHidden: true).shows(isNarrow: true, tucksWhenNarrow: false))
+    }
+
+    @Test func aNarrowPageThatTucksStartsWithThemAway() {
+        #expect(!PanelsChoice(isHidden: false).shows(isNarrow: true, tucksWhenNarrow: true))
+        #expect(!PanelsChoice(isHidden: true).shows(isNarrow: true, tucksWhenNarrow: true))
+    }
+
+    @Test func theToggleOpensThemForTheMomentAndLeavesTheSavedChoice() {
+        for saved in [false, true] {
+            var choice = PanelsChoice(isHidden: saved)
+            choice.toggle(isNarrow: true, tucksWhenNarrow: true)
+            #expect(choice.shows(isNarrow: true, tucksWhenNarrow: true))
+            #expect(choice.isHidden == saved)
+            choice.toggle(isNarrow: true, tucksWhenNarrow: true)
+            #expect(!choice.shows(isNarrow: true, tucksWhenNarrow: true))
+            #expect(choice.isHidden == saved)
+        }
+    }
+
+    @Test func theToggleChangesTheSavedChoiceEverywhereElse() {
+        var choice = PanelsChoice(isHidden: false)
+        choice.toggle(isNarrow: false, tucksWhenNarrow: true)
+        #expect(choice == PanelsChoice(isHidden: true))
+        choice.toggle(isNarrow: true, tucksWhenNarrow: false)
+        #expect(choice == PanelsChoice(isHidden: false))
+    }
+
+    /// Opened for the moment over a narrow mouse page, then the camera's tab:
+    /// its settings follow the saved choice, as they always have.
+    @Test func openedForTheMomentMeansNothingOnAPageThatDoesNotTuck() {
+        let choice = PanelsChoice(isHidden: true, isOpenWhileNarrow: true)
+        #expect(!choice.shows(isNarrow: true, tucksWhenNarrow: false))
+    }
+
+    @MainActor @Test func aChangeOfWidthPutsThemAwayAgain() {
+        let window = NarrowPanels()
+        window.widthChanged(isNarrow: true)
+        window.set(isOpen: true)
+        window.widthChanged(isNarrow: false)
+        #expect(!window.isOpen)
+        window.widthChanged(isNarrow: true)
+        #expect(!window.isOpen)
+    }
+
+    /// Every page of the window reports its width; the same news twice
+    /// doesn't close what was just opened.
+    @MainActor @Test func theSameWidthAgainLeavesThemOpen() {
+        let window = NarrowPanels()
+        window.widthChanged(isNarrow: true)
+        window.set(isOpen: true)
+        window.widthChanged(isNarrow: true)
+        #expect(window.isOpen)
+    }
+
+    @Test func onlyAMousesPageTucks() {
+        #expect(DevicePageKind.mouse.tucksPanelsWhenNarrow)
+        #expect(!DevicePageKind.mouseAway.tucksPanelsWhenNarrow)
+        #expect(!DevicePageKind.camera.tucksPanelsWhenNarrow)
+        #expect(!DevicePageKind.cameraAway.tucksPanelsWhenNarrow)
+    }
+}
