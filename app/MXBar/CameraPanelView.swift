@@ -194,7 +194,7 @@ private struct FramingGestures: ViewModifier {
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsZoomHint)
-            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The Framing controls do the same.")
+            .accessibilityHint("Drag to move the picture, pinch to zoom, double-click to reset. The controls in the Frame section do the same.")
     }
 
     /// The wheel zooms only while there's a camera and its picture is showing.

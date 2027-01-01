@@ -143,6 +143,9 @@ private struct PointEditor: View {
 
     var body: some View {
         let minute = light.schedule.curve.minute(of: point.id, sun: sun) ?? 0
+        // Said with each slider's value, so VoiceOver can tell them from
+        // the levels now, which have the same names.
+        let spokenTime = "At \(LightCurveChart.clock(minute)), "
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -168,14 +171,14 @@ private struct PointEditor: View {
                 .help(light.schedule.curve.canRemove ? "Delete this point" : "The curve needs at least 2 points")
             }
             CapsuleSliderRow(slider: .brightness(
-                point.brightness,
+                point.brightness, spokenPrefix: spokenTime,
                 drag: { setBrightness($0, light.dragCurve) },
                 adjust: { setBrightness($0) { light.adjustCurve($0, as: .changeBrightness(point.id)) } },
                 commit: { setBrightness($0) { light.commitCurve($0, as: .changeBrightness(point.id)) } })) {
                 SliderValue(text: "\(point.brightness)%")
             }
             CapsuleSliderRow(slider: .temperature(
-                point.kelvin,
+                point.kelvin, spokenPrefix: spokenTime,
                 drag: { setKelvin($0, light.dragCurve) },
                 adjust: { setKelvin($0) { light.adjustCurve($0, as: .changeTemperature(point.id)) } },
                 commit: { setKelvin($0) { light.commitCurve($0, as: .changeTemperature(point.id)) } })) {
