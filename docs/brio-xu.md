@@ -42,7 +42,7 @@ VideoControl interface 0. Standard entities: camera terminal (unit 1), processin
 - Before Options+ first ran in this session the camera was at `2` (65°): the setting is stored in the camera.
 - Other changes seen once and not repeated: unit 22 selector 1 bytes 4–5 went `0x0228` → `0x025a` on the first 90 → 78 change only.
 - Pan and tilt (`CT_PANTILT_ABSOLUTE`, ±72000 arc-seconds = ±20°) are digital: they only move the picture when zoomed in (zoom 100–400 = 1–4×). The camera reads back any value written, but moves its crop only in whole degrees: 0 to 2400 gave an identical picture and 3600 moved it, at 4× about 7% of the width per degree, so about 57 pan degrees span the picture at 1× (90°). Found in Phase 3b while adding drag-to-frame; dragging steps a degree at a time.
-- At 3840 × 2160, 78° and 65° stutter: the camera crops its sensor for them and can't keep the frame rate. Every lower resolution, at 24, 30 and 60 fps, stays smooth at all three. Found in Phase 3b. MXBar noted it under the field-of-view control until 2 Jan 2027, when the owner no longer saw it and had the note removed.
+- At 3840 × 2160, 78° and 65° stutter: the camera crops its sensor for them and can't keep the frame rate. Every lower resolution, at 24, 30 and 60 fps, stays smooth at all three. Found in Phase 3b. MXBar noted it under the field-of-view control until 2 Jan 2027, when the owner found 4K at 30 fps and 65° smooth and had the note removed. What made the difference isn't known.
 
 ## What Options+ writes when it opens
 
