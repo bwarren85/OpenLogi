@@ -369,3 +369,4 @@ Phase 14.2 (2 Jan 2027), which replaces the entries it contradicts:
 - What last set the zoom has the last word. A turn of the wheel waits 400 ms to be saved; a reset, a profile, a pinch or the slider in that time means it never is. Changing the field of view or moving the picture doesn't count.
 - The preview's resolution in memory is the latest pick while it's being saved, and what's saved otherwise. A pick that can't be saved shows the error, and the next start uses what's saved; the preview already running isn't changed.
 - (Phase 14.3) What's saved is kept for the camera that said so. Until a camera has said, its first automatic start waits, two seconds at most, and then opens at 720p. A Brio back under the same id doesn't wait, and nor does a pick.
+- (2 Jan 2027) The note that 4K can stutter at 78° and 65° is gone from the Frame section: the owner no longer sees it. The measurement stays in `docs/brio-xu.md`.

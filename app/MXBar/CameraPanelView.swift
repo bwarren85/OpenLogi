@@ -366,11 +366,10 @@ extension Fov {
 /// size it streams at, which doesn't wait for them.
 private struct FrameSection: View {
     @Environment(CameraModel.self) private var camera
-    @Environment(CameraPreview.self) private var preview
     let panel: CameraPanel?
 
     var body: some View {
-        SettingsGroup(title: "Framing", note: panel.map(note)) {
+        SettingsGroup(title: "Framing", note: panel == nil ? nil : Self.hint) {
             if let panel {
                 SettingRow(title: "Field of view") {
                     FovPicker(camera: camera, panel: panel)
@@ -394,15 +393,8 @@ private struct FrameSection: View {
         }
     }
 
-    /// How to frame by hand on the preview, plus a warning while a narrow
-    /// field of view is chosen at 4K: the camera crops its sensor for 78° and
-    /// 65° and can't keep that smooth (docs/brio-xu.md).
-    private func note(for panel: CameraPanel) -> String {
-        let hint = "Drag the preview to move the picture once zoomed in. Scroll or pinch on it to zoom, and double-click it to reset."
-        guard let fov = panel.fov, fov != .wide,
-              let mode = preview.activeMode, mode.width >= 3840 else { return hint }
-        return hint + "\n\nAt 4K the camera can't keep \(fov.label) smooth, so the picture may stutter. Use 1440p or lower for a narrower view."
-    }
+    /// How to frame by hand on the preview.
+    private static let hint = "Drag the preview to move the picture once zoomed in. Scroll or pinch on it to zoom, and double-click it to reset."
 }
 
 /// The size and rate the camera streams at, and who else that affects.

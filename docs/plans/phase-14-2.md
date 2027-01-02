@@ -225,7 +225,7 @@ None of these blocks the merge. Tell me about any that fails. Unless a row says 
 | 16 [ ] | Camera page open | KVM away and back | The same, and the bottom bar is at full height at once | Old values, an error, or a jump in layout |
 | 17 [ ] | A saved profile of your own | Turn the wheel over the picture and choose the profile at once | The profile's zoom stays | It zooms by itself |
 | 18 [ ] | The same | Rename it, then delete it, leaving the KVM alone | The list follows each time | The old name stays |
-| 19 [ ] | Frame | Try field of view, zoom, pan, tilt, Reset Framing, drag and wheel, and 4K's warning | Each does what it says | One does nothing |
+| 19 [ ] | Frame | Try field of view, zoom, pan, tilt, Reset Framing, drag and wheel | Each does what it says | One does nothing |
 | 20 [ ] | Image | Exposure and white balance to by hand and back; anti-flicker | The rows that depend on them dim and return | A dimmed row stays so |
 | 21 [ ] | Picture live | Change section; hide and show the panels (⌃⌘I) | The picture never flickers | It restarts |
 | 22 [ ] | Picture live | Choose your own profile, then a built-in one | The line about saving comes and goes; the picture keeps its size | The picture resizes |
