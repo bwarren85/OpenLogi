@@ -231,6 +231,15 @@ A third independent review raised five more findings; all held. Plan, verdicts, 
 
 **Done when:** the "before merging" checks in `docs/plans/phase-14-2.md` pass on the real MX Brio and KVM, and the owner approves the branch for merging.
 
+## Phase 14.3: whose resolution the preview opens at (added 2 Jan 2027)
+
+A fourth independent review left two findings, both about the preview's resolution; both held. Verdicts, changes and results are in `docs/plans/phase-14-3.md`. The desk checklist is still the one in `docs/plans/phase-14-2.md`.
+
+- A camera never starts at a resolution saved for another.
+- A pick that couldn't be saved, or was cut short by the camera going, is forgotten even when nothing is known to be saved.
+
+**Done when:** as Phase 14.2.
+
 ## Optional / backlog
 
 - Developer ID signing + notarisation, only if a future work Mac needs it (requires paid Apple Developer Program membership). Without it, the app won't open on a Mac that isn't yours without workarounds IT may not allow.
@@ -359,3 +368,4 @@ Phase 14.2 (2 Jan 2027), which replaces the entries it contradicts:
 - A change to the saved profiles or the preview's resolution that's still waiting when the camera changes is dropped, like every other call. (Phase 14.1 let the profiles' through as "not the camera's". They are: the bridge saves them under the serial number of whichever camera is there when the call runs.) Nothing is said: the profile is still listed when the camera returns, and the change can be made again.
 - What last set the zoom has the last word. A turn of the wheel waits 400 ms to be saved; a reset, a profile, a pinch or the slider in that time means it never is. Changing the field of view or moving the picture doesn't count.
 - The preview's resolution in memory is the latest pick while it's being saved, and what's saved otherwise. A pick that can't be saved shows the error, and the next start uses what's saved; the preview already running isn't changed.
+- (Phase 14.3) What's saved is kept for the camera that said so. Until a camera has said, its first automatic start waits, two seconds at most, and then opens at 720p. A Brio back under the same id doesn't wait, and nor does a pick.

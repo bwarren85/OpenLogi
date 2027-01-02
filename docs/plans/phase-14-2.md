@@ -115,11 +115,19 @@ An independent reading of the whole diff found nothing serious and three narrow 
 
 **Ready for hardware acceptance.** No known fault in the code blocks the merge. Ready to merge once the thirteen checks below pass; not before.
 
+## Corrections, 2 Jan 2027 (Phase 14.3)
+
+A fourth review checked these Results. They're left as written, with these corrections; what was done is in `docs/plans/phase-14-3.md`.
+
+1. **Two cameras swapped with no gap can go unnoticed for longer than a moment.** The bridge finds a camera's saved settings by its USB serial number, but tells the app only its name and capture id, and the capture id comes from the USB port and the model. Two identical cameras swapped on the same port between two scans can look like the same one. The bridge then holds the new camera and reports no change, so the app goes on showing the first one's settings, and changes made there are saved for the second, until a change is noticed. Nor are the second's saved settings written to it. This is accepted: Emmex is for one Brio.
+2. **Finding 3 wasn't fully closed.** Another camera could start at the last one's resolution before its own was read, and a pick that failed stayed if nothing was known to be saved. Both are fixed in Phase 14.3.
+3. **Check 49 was wrong about the camera's page.** Its panels don't tuck away under 920: they float over the picture. Corrected below, with additions to checks 5 and 15.
+
 ## At the desk: the one checklist
 
 This replaces every earlier list: Phases 11 to 14.1 and `docs/desk-checks.md`. Nothing here has been done yet. **Tick the checks here.** If one fails, note its number, what you saw and the exact words of any message.
 
-**Before you start.** The installed Emmex is older than these fixes, so this branch has to be installed first; ask for that. Plug in the KVM with the MX Brio, the light's dongle and the MX Master 4's receiver. Quit Logi Options+.
+**Before you start.** Emmex has to be installed from this branch after Phase 14.3, which came after the copy installed on 2 Jan 2027 (`d51ac981`); ask for that. Plug in the KVM with the MX Brio, the light's dongle and the MX Master 4's receiver. Quit Logi Options+.
 
 "The camera page" is the MX Brio tab; Frame, Light and Image are the three sections beside its picture. ⌘1 goes to the mouse and ⌘2 to the camera. "Switch the KVM away and back" means to the other computer and back to this Mac.
 
@@ -153,8 +161,8 @@ All thirteen block the merge: if one fails, don't merge. One Brio is enough for 
 
 **5. Emmex alone** [ ]
 - Prepare: nothing else using the camera. Choose 4K, then close the window.
-- Do: open the camera page.
-- Expect: the preview starts within a second or two, and Format says 4K.
+- Do: open the camera page. Then quit Emmex, open it again and go straight to the camera page.
+- Expect: both times the preview starts within a few seconds, and Format says 4K.
 - Failure: no picture, or another resolution.
 
 **6. Dragging the picture through a KVM switch** [ ]
@@ -213,7 +221,7 @@ None of these blocks the merge. Tell me about any that fails. Unless a row says 
 |---|---|---|---|---|
 | **Camera** | | | | |
 | 14 [ ] | Image | Drag a slider, press ⌘W before letting go, reopen | The slider is where you left it. Not known for certain | It's back where it was, or the picture and slider disagree |
-| 15 [ ] | Only if it's easy: a second USB port for the Brio | With the page open, move the Brio to the other port | The settings empty and fill again | Old values or an error stay |
+| 15 [ ] | Only if it's easy: a second USB port for the Brio | With the page open, move the Brio to the other port | The settings empty and fill again, and the preview comes back at your saved resolution | Old values, an error or another resolution stay |
 | 16 [ ] | Camera page open | KVM away and back | The same, and the bottom bar is at full height at once | Old values, an error, or a jump in layout |
 | 17 [ ] | A saved profile of your own | Turn the wheel over the picture and choose the profile at once | The profile's zoom stays | It zooms by itself |
 | 18 [ ] | The same | Rename it, then delete it, leaving the KVM alone | The list follows each time | The old name stays |
@@ -250,7 +258,7 @@ None of these blocks the merge. Tell me about any that fails. Unless a row says 
 | 46 [ ] | Editing › Safari, thumb wheel | Choose one turn | Both turns show as Safari's own | Only one does |
 | 47 [ ] | An app with its own scrolling | Add App…, then Remove; switch between apps | Choosing an app to edit changes nothing on the mouse; scrolling follows the app in front | Scrolling is the wrong app's |
 | 48 [ ] | Swipes on three or four thumb-side buttons | Make the window as small as it goes | Labels shorten and never overlap; each opens its editor | They overlap |
-| 49 [ ] | Settings showing | Narrow slowly past 1060, then widen; do it on the camera page past 920 | Settings tuck away at 1060 on the mouse's page and 920 on the camera's, and come back | The picture jumps or the settings don't return |
+| 49 [ ] | Settings showing | Narrow slowly past 1060, then widen; do it on the camera page past 920 | Below 1060 the mouse's settings tuck away. Below 920 the camera's float over the picture. Widening puts each back as you had it | The picture jumps, or the settings don't return |
 | 50 [ ] | Settings hidden | Resize past both widths, change pages, relaunch | They stay hidden; shown ones stay shown | The choice is forgotten |
 | 51 [ ] | Mouse settings | Open and close groups, relaunch; tracking speed; type a DPI; add and remove a preset | Groups stay as left; the mouse follows | A change is lost |
 | 52 [ ] | Mouse page | KVM away and back | The away page, then the map | Old buttons show |
