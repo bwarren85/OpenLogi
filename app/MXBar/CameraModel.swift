@@ -25,10 +25,14 @@ final class CameraModel {
     /// The same, for the queue: a call that waited there while the camera was
     /// replaced isn't made.
     @ObservationIgnored private let live = Mutex(CameraSettingsState().ticket)
-    /// Told what the preview should open at, when that's known to have
-    /// changed by anything but a pick made here.
-    @ObservationIgnored var onPreviewMode: ((PreviewMode?) -> Void)?
-    @ObservationIgnored private var preference = PreviewPreference()
+    /// Told what the preview should open at, whenever that may have changed.
+    @ObservationIgnored var onPreviewOpening: ((PreviewOpening) -> Void)?
+    @ObservationIgnored private var preference = PreviewPreference() {
+        didSet { onPreviewOpening?(preference.opening) }
+    }
+    /// How long the preview waits for a camera to say what's saved for it.
+    /// It's then opened at the usual resolution.
+    @ObservationIgnored private let patience: Duration
     /// Counts what has set the zoom, or is about to: see `ScrollZoom`.
     @ObservationIgnored private(set) var zoomChange = 0
 
@@ -45,8 +49,9 @@ final class CameraModel {
     @ObservationIgnored private var glideTimer: Timer?
     @ObservationIgnored private var glideWriteInFlight = false
 
-    init(bridge: Bridge?) {
+    init(bridge: Bridge?, patience: Duration = .seconds(2)) {
         self.bridge = bridge
+        self.patience = patience
     }
 
     /// Re-read the panel from the camera.
@@ -64,9 +69,19 @@ final class CameraModel {
             let now = state.ticket
             live.withLock { $0 = now }
             stopGlide()
-            if let mode = preference.connectionChanged() { onPreviewMode?(mode) }
+            preference.connectionChanged(to: id)
+            if id != nil, preference.opening == .awaited { limitWait(now) }
         }
         if id != nil { refresh() }
+    }
+
+    /// Settings that are slow to come mustn't keep the preview from starting.
+    private func limitWait(_ ticket: CameraSettingsState.Ticket) {
+        Task { [weak self, patience] in
+            try? await Task.sleep(for: patience)
+            guard let self, ticket == self.state.ticket else { return }
+            self.preference.stopWaiting()
+        }
     }
 
     func dismissProblem() { state.dismissProblem() }
@@ -142,28 +157,25 @@ final class CameraModel {
     func setPreviewMode(_ mode: PreviewMode) {
         guard let bridge else { return ignore() }
         let ticket = state.ticket
-        let pick = preference.picked()
+        let pick = preference.picked(mode)
         queue.async {
             let result = self.isLive(ticket) ? Result { try bridge.setPreviewMode(mode: mode) } : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(mode, pick, ticket, result) }
+                MainActor.assumeIsolated { self.finish(pick, ticket, result) }
             }
         }
     }
 
-    private func finish(_ mode: PreviewMode, _ pick: PreviewPreference.Moment,
-                        _ ticket: CameraSettingsState.Ticket, _ result: Result<Void, any Error>?) {
-        // Saved is saved, even if the camera has gone since: it's what the
-        // preview should open at when it's back. Another camera's own read
-        // comes after this, and replaces it.
-        if case .success = result { preference.wasSaved(mode) }
+    private func finish(_ pick: PreviewPreference.Pick, _ ticket: CameraSettingsState.Ticket,
+                        _ result: Result<Void, any Error>?) {
+        let isSaved = if case .success = result { true } else { false }
+        preference.answered(pick, isSaved: isSaved)
         guard ticket == state.ticket, let result else { return }
         switch result {
         case .success:
             state.succeeded(ticket)
         case .failure(let error):
             state.failed(ticket, describe(error))
-            if let saved = preference.failed(pick) { onPreviewMode?(saved) }
         }
     }
 
@@ -253,27 +265,26 @@ final class CameraModel {
     private func run(_ call: @escaping @Sendable (Bridge) throws -> CameraPanel) {
         guard let bridge else { return ignore() }
         let ticket = state.begin()
-        let asked = preference.now
         queue.async {
             let result = self.isLive(ticket) ? Result { try call(bridge) } : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(ticket, asked: asked, result) }
+                MainActor.assumeIsolated { self.finish(ticket, result) }
             }
         }
     }
 
     private func ignore() { ignoredCalls += 1 }
 
-    private func finish(_ ticket: CameraSettingsState.Ticket, asked: PreviewPreference.Moment,
-                        _ result: Result<CameraPanel, any Error>?) {
+    private func finish(_ ticket: CameraSettingsState.Ticket, _ result: Result<CameraPanel, any Error>?) {
         let reply: CameraSettingsState.Reply = switch result {
         case .success(let panel): .panel(panel)
         case .failure(let error): .failed(describe(error))
         case nil: .dropped
         }
-        // Nothing to announce from a camera that has since left.
-        guard let panel = state.finish(ticket, reply) else { return }
-        if let mode = preference.read(panel.previewMode, asked: asked) { onPreviewMode?(mode) }
+        let panel = state.finish(ticket, reply)
+        // A camera that has since left has nothing to say of this one.
+        guard ticket == state.ticket else { return }
+        if let panel { preference.read(panel.previewMode) } else { preference.stopWaiting() }
     }
 }
 

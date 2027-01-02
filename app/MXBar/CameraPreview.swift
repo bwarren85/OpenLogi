@@ -123,15 +123,16 @@ final class CameraPreview {
         restartIfShowing()
     }
 
-    /// The mode saved for the preview, used the next time it starts.
-    func setPreferred(_ mode: PreviewMode?) {
-        request.mode = mode
+    /// What to open at the next time the preview starts. One that's running
+    /// is left alone; one that was waiting for this starts.
+    func setOpening(_ opening: PreviewOpening) {
+        if request.open(opening) { start() }
     }
 
     /// Switch to `mode` now. The preview restarts and sets it, which also
     /// changes the picture in any other app using the camera.
     func choose(_ mode: PreviewMode) {
-        guard mode != activeMode else { return setPreferred(mode) }
+        guard mode != activeMode else { return setOpening(.at(mode)) }
         request.pick(mode, isShowing: viewers > 0)
         restartIfShowing()
     }
@@ -222,9 +223,10 @@ final class CameraPreview {
             return
         }
         status = .starting
+        // Held until what's saved for this camera is known: `setOpening`.
+        guard let preferred = request.start() else { return }
         generation += 1
         let generation = generation
-        let preferred = request.mode
         sessionQueue.async { [weak self] in
             guard let self else { return }
             let outcome = self.run(uniqueID: uniqueID, preferred: preferred, picked: picked,
@@ -237,6 +239,7 @@ final class CameraPreview {
 
     private func stop(then next: Status) {
         generation += 1
+        request.stopped()
         status = next
         // The session is only ever touched on `sessionQueue`, which is
         // where this closure runs.

@@ -17,6 +17,7 @@ final class FakeBridge: Bridge, @unchecked Sendable {
         var wheelHold: WheelHoldSetting?
         var failsWrites = false
         var failingReads = 0
+        var failingPanelReads = 0
         /// The serial of the camera that's plugged in.
         var camera: String? = "one"
         /// What's saved for each camera, by its serial.
@@ -60,6 +61,9 @@ final class FakeBridge: Bridge, @unchecked Sendable {
     func failWrites(_ fails: Bool = true) { state.withLock { $0.failsWrites = fails } }
     /// The next `count` reads of the mouse's settings fail.
     func failReads(_ count: Int) { state.withLock { $0.failingReads = count } }
+
+    /// The next `count` reads of the camera fail, as they answer.
+    func failPanelReads(_ count: Int) { state.withLock { $0.failingPanelReads = count } }
 
     /// Plug in the camera with this serial, or none.
     func plug(_ serial: String?) { state.withLock { $0.camera = serial } }
@@ -124,6 +128,11 @@ final class FakeBridge: Bridge, @unchecked Sendable {
     override func cameraPanel() throws -> CameraPanel {
         let panel = panel(try connected())
         did(.cameraPanel)
+        let fails = state.withLock { state in
+            defer { state.failingPanelReads = max(0, state.failingPanelReads - 1) }
+            return state.failingPanelReads > 0
+        }
+        if fails { throw CameraError.Camera(message: "No") }
         return panel
     }
 

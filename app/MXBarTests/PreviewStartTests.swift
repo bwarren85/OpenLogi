@@ -5,7 +5,7 @@ import Testing
 /// whose picture could change, and that the lock is always given back.
 struct PreviewStartTests {
     /// A camera that answers from a script and writes down what's done to it.
-    private final class Camera: PreviewHardware {
+    final class Camera: PreviewHardware {
         enum Step: Equatable { case use, lock, unlock, open, setFormat, close, run }
 
         private var uses: [CameraUse]
@@ -150,7 +150,7 @@ struct PreviewStartTests {
     /// Stopped or started again after each step that can take a while: the
     /// format is left alone and the lock is given back.
     @Test(arguments: [Camera.Step.use, .lock, .open])
-    private func aStartThatWasReplacedLeavesTheCameraAlone(step: Camera.Step) {
+    func aStartThatWasReplacedLeavesTheCameraAlone(step: Camera.Step) {
         for picked in [false, true] {
             let camera = Camera(.free)
             var isCurrent = true
